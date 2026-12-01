@@ -1,0 +1,115 @@
+{
+  "card": {
+    "rule_key": "CA.CARS.LOWER_PAYMENT_WARNING",
+    "title": "Lower-payment option shown without the cost warning",
+    "summary": "Flags a written payment comparison that offered a lower monthly payment without disclosing that lower payments often increase the total paid.",
+    "jurisdiction": "US-CA",
+    "category": "disclosure",
+    "applies_to": {
+      "dealer_state": [
+        "CA"
+      ],
+      "transaction": [
+        "retail_installment"
+      ],
+      "vehicle": {
+        "condition": [
+          "new",
+          "used"
+        ],
+        "gvwr_lbs_max": 9999
+      },
+      "date_basis": "contract_signed_at"
+    },
+    "inputs": [
+      "events.PRODUCT_MENU_PRESENTED",
+      "events.DISCLOSURE_PRESENTED",
+      "events.CONTRACT_SIGNED"
+    ],
+    "check": {
+      "op": "all",
+      "of": [
+        {
+          "op": "event_present",
+          "event": {
+            "type": "PRODUCT_MENU_PRESENTED",
+            "where": {
+              "compares_lower_payment": true
+            }
+          }
+        },
+        {
+          "op": "event_absent",
+          "event": {
+            "type": "DISCLOSURE_PRESENTED",
+            "where": {
+              "disclosure_type": "lower_payment_warning"
+            }
+          },
+          "before": {
+            "type": "CONTRACT_SIGNED"
+          }
+        }
+      ]
+    },
+    "severity": "medium",
+    "exposure": {
+      "path": "computed.finance_charge"
+    },
+    "finding": {
+      "label": "Potential violation – human review required",
+      "title_template": "Lower payment offered without the total-cost warning",
+      "explanation_template": "A written comparison offered a lower monthly payment, but no warning that lower payments often increase the total amount paid was recorded before signing.",
+      "evidence": [
+        "events.PRODUCT_MENU_PRESENTED",
+        "events.TERM_CHANGED",
+        "computed.total_of_payments"
+      ]
+    },
+    "citations": [
+      {
+        "document_external_id": "CIV-1784.41",
+        "section_ref": "§1784.41(d)",
+        "quote": "<<PASTE THE EXACT OFFICIAL TEXT OF §1784.41(d) FROM leginfo.legislature.ca.gov>>"
+      }
+    ],
+    "not_checkable": [
+      "Online calculators the customer used on their own (exempt under §1784.41(d))"
+    ]
+  },
+  "tests": [
+    {
+      "name": "longer_term_option_no_warning",
+      "expected": "fire",
+      "given": "PRODUCT_MENU_PRESENTED with compares_lower_payment = true (72 vs 84 months); no warning."
+    },
+    {
+      "name": "payment_masking_case",
+      "expected": "fire",
+      "given": "Planted payment_masking deal: term extended to keep the payment flat; no warning."
+    },
+    {
+      "name": "warning_given",
+      "expected": "no_fire",
+      "given": "Same menu; lower_payment_warning disclosure before CONTRACT_SIGNED."
+    },
+    {
+      "name": "single_option_menu",
+      "expected": "no_fire",
+      "given": "PRODUCT_MENU_PRESENTED with compares_lower_payment = false."
+    }
+  ],
+  "review": {
+    "drafted_by": "AI draft",
+    "status": "needs_verification",
+    "verified_by": [],
+    "verified_on": null,
+    "legal_basis": "Direct: §1784.41(d) requirement. Also gives payment masking a legal hook.",
+    "interpretive": false,
+    "quote_status": "PASTE NEEDED from leginfo",
+    "data_needed": [
+      "PRODUCT_MENU_PRESENTED.compares_lower_payment",
+      "DISCLOSURE_PRESENTED.disclosure_type = lower_payment_warning"
+    ]
+  }
+}

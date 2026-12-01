@@ -16,6 +16,8 @@ from app.core.db import UUIDPK, Base, CreatedAt, Hash64, Json
 ISSUE_TYPES: tuple[str, ...] = (
     "late_add_on", "payment_masking", "rate_after_approval", "missing_reason", "duplicate_coverage",
     "warranty_overlap", "gap_no_benefit", "price_outlier", "missing_disclosure", "fee_after_acceptance",
+    "ev_oil_change", "cat_marking_no_converter", "nitrogen_low_purity", "paint_voids_warranty",
+    "vsc_void_preexisting", "cancel_notice_missing",
 )  # fmt: skip
 
 

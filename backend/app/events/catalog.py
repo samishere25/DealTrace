@@ -71,6 +71,14 @@ class ManufacturerWarranty(Payload):
     in_service_date: date | None = None
 
 
+class VehicleHistory(Payload):
+    """Recorded condition history of a used vehicle (gold card CA.CARS.VSC_VOID_PREEXISTING)."""
+
+    prior_crash: bool = False
+    prior_flood: bool = False
+    prior_mechanical_issue: bool = False
+
+
 class VehicleSelected(Payload):
     vin: str = Field(min_length=17, max_length=17)
     year: int = Field(ge=1980, le=2100)
@@ -83,6 +91,9 @@ class VehicleSelected(Payload):
     msrp: Money
     book_value: Money | None = None  # missing book value is a planted data-quality case (insufficient_data)
     manufacturer_warranty: ManufacturerWarranty
+    fuel_type: Literal["gas", "hybrid", "ev", "diesel"] | None = None
+    has_catalytic_converter: bool | None = None  # false only for EVs
+    history: VehicleHistory | None = None  # used vehicles only
 
 
 class TradeInAdded(Payload):
@@ -192,12 +203,32 @@ class PaymentOption(Payload):
 class ProductMenuPresented(Payload):
     options: list[MenuOption]
     payment_options: list[PaymentOption] = []
+    # True when the menu compares a lower monthly payment (for example a longer term) with the current one.
+    compares_lower_payment: bool = False
+
+
+Pct = Annotated[
+    Decimal,
+    BeforeValidator(lambda v: _parse_decimal(v, 2, "percentage")),
+    PlainSerializer(lambda d: format(d, "f"), return_type=str),
+]
 
 
 class Coverage(Payload):
+    """What a product covers. Flags by product type (gold cards): MAINTENANCE oil_changes; THEFT vin_etching,
+    catalytic_converter_marking; TIRE_WHEEL nitrogen_fill, nitrogen_purity_pct; APPEARANCE voids_paint_warranty;
+    VSC excludes_preexisting."""
+
     max_benefit: Money | None = None
     deductible: Money | None = None
     description: str | None = None
+    oil_changes: bool | None = None
+    vin_etching: bool | None = None
+    catalytic_converter_marking: bool | None = None
+    nitrogen_fill: bool | None = None
+    nitrogen_purity_pct: Pct | None = None
+    voids_paint_warranty: bool | None = None
+    excludes_preexisting: bool | None = None
 
 
 class Consent(Payload):
@@ -236,8 +267,12 @@ class ProductDeclined(Payload):
 # --- disclosure, documents, contract ---------------------------------------------------------------
 
 
+DISCLOSURE_TYPES = ("total_price", "addon_not_required", "total_of_payments", "lower_payment_warning")
+DOC_TYPES = ("buyers_order", "retail_installment_contract", "cash_bill_of_sale", "three_day_cancel_notice")
+
+
 class DisclosurePresented(Payload):
-    disclosure_type: str
+    disclosure_type: str  # DISCLOSURE_TYPES; other values are kept as given
     version: str
     acknowledged: bool
 

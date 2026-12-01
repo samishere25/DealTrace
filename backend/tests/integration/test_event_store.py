@@ -72,7 +72,7 @@ def test_hero_deal_through_the_store(tenant: dict[str, Any], engines: Engines) -
         for i, (t, p, at) in enumerate(hero_events(str(tenant["dealer"])), 1)
     ]
     results = asyncio.run(_append_all(tenant["group"], events))
-    assert [r.event.seq for r in results] == list(range(1, 24))
+    assert [r.event.seq for r in results] == list(range(1, 26))
     with engines("owner").connect() as c:
         rows = c.execute(
             text("""SELECT version_no, computed->>'monthly_payment' AS pmt FROM deal_versions v
@@ -93,13 +93,13 @@ def test_hero_deal_through_the_store(tenant: dict[str, Any], engines: Engines) -
             "contracted",
             "547.26",
             "39402.96",
-            23,
+            25,
         )
         assert (
             c.execute(
                 text("SELECT count(*) FROM outbox WHERE dealer_group_id = :g"), {"g": tenant["group"]}
             ).scalar()
-            == 23
+            == 25
         )
 
 

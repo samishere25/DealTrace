@@ -1,0 +1,103 @@
+{
+  "card": {
+    "rule_key": "CA.CARS.PAINT_PROTECTION_VOIDS_WARRANTY",
+    "title": "Surface protection that voids the paint warranty",
+    "summary": "Flags a surface protection product that the product terms say would void the manufacturer's paint warranty.",
+    "jurisdiction": "US-CA",
+    "category": "add_on",
+    "applies_to": {
+      "dealer_state": [
+        "CA"
+      ],
+      "transaction": [
+        "retail_installment",
+        "cash"
+      ],
+      "vehicle": {
+        "condition": [
+          "new",
+          "used"
+        ],
+        "gvwr_lbs_max": 9999
+      },
+      "date_basis": "contract_signed_at"
+    },
+    "inputs": [
+      "products[APPEARANCE].coverage.voids_paint_warranty"
+    ],
+    "check": {
+      "op": "threshold",
+      "path": "products[APPEARANCE].coverage.voids_paint_warranty",
+      "cmp": "==",
+      "value": true
+    },
+    "severity": "high",
+    "exposure": {
+      "path": "products[APPEARANCE].price"
+    },
+    "finding": {
+      "label": "Potential violation – human review required",
+      "title_template": "Surface protection that voids the paint warranty",
+      "explanation_template": "A surface protection product priced at {products[APPEARANCE].price} is marked as voiding the manufacturer's paint warranty.",
+      "evidence": [
+        "products[APPEARANCE].price",
+        "products[APPEARANCE].coverage",
+        "state.vehicle.warranty_basic_remaining_months"
+      ]
+    },
+    "citations": [
+      {
+        "document_external_id": "CIV-1784.42",
+        "section_ref": "§1784.42(a)",
+        "quote": "A dealer may not charge for an add-on product or service if the vehicle purchaser or lessee would not benefit from the add-on product or service, including, as applicable, any of the following:"
+      },
+      {
+        "document_external_id": "CIV-1784.42",
+        "section_ref": "§1784.42(a)(7)",
+        "quote": "Surface protection product that renders the manufacturer's warranty for the paint job void."
+      }
+    ],
+    "not_checkable": [
+      "Whether the manufacturer would actually deny a paint claim; the check relies on the product terms"
+    ]
+  },
+  "tests": [
+    {
+      "name": "protection_voids_warranty",
+      "expected": "fire",
+      "given": "APPEARANCE product with voids_paint_warranty = true on a new vehicle."
+    },
+    {
+      "name": "protection_voids_warranty_used",
+      "expected": "fire",
+      "given": "Same on a used vehicle with paint warranty remaining."
+    },
+    {
+      "name": "protection_safe_for_warranty",
+      "expected": "no_fire",
+      "given": "APPEARANCE product with voids_paint_warranty = false."
+    },
+    {
+      "name": "no_appearance_product",
+      "expected": "no_fire",
+      "given": "No APPEARANCE product on the deal."
+    },
+    {
+      "name": "heavy_duty_pickup_out_of_scope",
+      "expected": "not_applicable",
+      "given": "Same facts as the first fire test, but the vehicle GVWR is 10,500 lbs."
+    }
+  ],
+  "review": {
+    "drafted_by": "AI draft",
+    "status": "needs_verification",
+    "verified_by": [],
+    "verified_on": null,
+    "legal_basis": "Direct: listed example §1784.42(a)(7).",
+    "interpretive": false,
+    "data_needed": [
+      "PRODUCT_ADDED.coverage.voids_paint_warranty (APPEARANCE)"
+    ],
+    "review_question": "Should the card also require that a manufacturer paint warranty is still in force?"
+  }
+}

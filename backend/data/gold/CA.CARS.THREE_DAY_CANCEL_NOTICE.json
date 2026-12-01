@@ -1,0 +1,140 @@
+{
+  "card": {
+    "rule_key": "CA.CARS.THREE_DAY_CANCEL_NOTICE",
+    "title": "Used-car 3-day cancellation notice missing",
+    "summary": "Flags an eligible used-vehicle sale where the separate '3-Day Right to Cancel' document was not provided before signing.",
+    "jurisdiction": "US-CA",
+    "category": "cancellation",
+    "applies_to": {
+      "dealer_state": [
+        "CA"
+      ],
+      "transaction": [
+        "retail_installment",
+        "cash"
+      ],
+      "vehicle": {
+        "condition": [
+          "used"
+        ],
+        "gvwr_lbs_max": 9999
+      },
+      "date_basis": "contract_signed_at"
+    },
+    "inputs": [
+      "state.vehicle.condition",
+      "state.vehicle_price",
+      "events.DOCUMENT_ATTACHED",
+      "events.CONTRACT_SIGNED"
+    ],
+    "check": {
+      "op": "all",
+      "of": [
+        {
+          "op": "threshold",
+          "path": "state.vehicle.condition",
+          "cmp": "==",
+          "value": "used"
+        },
+        {
+          "op": "threshold",
+          "path": "state.vehicle_price",
+          "cmp": "<=",
+          "value": {
+            "param": "max_price"
+          }
+        },
+        {
+          "op": "event_absent",
+          "event": {
+            "type": "DOCUMENT_ATTACHED",
+            "where": {
+              "doc_type": "three_day_cancel_notice"
+            }
+          },
+          "before": {
+            "type": "CONTRACT_SIGNED"
+          }
+        }
+      ]
+    },
+    "parameters": {
+      "max_price": {
+        "value": "50000.00",
+        "type": "money",
+        "tunable": false
+      }
+    },
+    "severity": "high",
+    "exposure": {
+      "path": "state.vehicle_price"
+    },
+    "finding": {
+      "label": "Potential violation – human review required",
+      "title_template": "3-day cancellation notice not provided",
+      "explanation_template": "A used vehicle sold for {state.vehicle_price} qualifies for the 3-day right to cancel, but no separate cancellation notice was recorded before signing.",
+      "evidence": [
+        "state.vehicle.condition",
+        "state.vehicle_price",
+        "events.DOCUMENT_ATTACHED"
+      ]
+    },
+    "citations": [
+      {
+        "document_external_id": "CIV-1784.43",
+        "section_ref": "§1784.43(a)(1)(A)",
+        "quote": "<<PASTE THE EXACT OFFICIAL TEXT OF §1784.43(a)(1)(A) FROM leginfo.legislature.ca.gov>>"
+      },
+      {
+        "document_external_id": "CIV-1784.43",
+        "section_ref": "§1784.43(b)",
+        "quote": "<<PASTE THE EXACT OFFICIAL TEXT OF §1784.43(b) FROM leginfo.legislature.ca.gov>>"
+      }
+    ],
+    "not_checkable": [
+      "Content of the notice (the nine required items)",
+      "First-page notice on the contract (§1784.43(e))",
+      "Auction sales (out of scope in the dataset)"
+    ]
+  },
+  "tests": [
+    {
+      "name": "used_30k_no_notice",
+      "expected": "fire",
+      "given": "Used vehicle at $30,000; no DOCUMENT_ATTACHED of type three_day_cancel_notice."
+    },
+    {
+      "name": "used_50k_no_notice",
+      "expected": "fire",
+      "given": "Used vehicle at exactly $50,000.00 (boundary); no notice."
+    },
+    {
+      "name": "used_with_notice",
+      "expected": "no_fire",
+      "given": "Used vehicle at $30,000; notice attached before CONTRACT_SIGNED."
+    },
+    {
+      "name": "used_over_limit",
+      "expected": "no_fire",
+      "given": "Used vehicle at $50,000.01; no notice."
+    },
+    {
+      "name": "new_vehicle",
+      "expected": "not_applicable",
+      "given": "New vehicle; no notice."
+    }
+  ],
+  "review": {
+    "drafted_by": "AI draft",
+    "status": "needs_verification",
+    "verified_by": [],
+    "verified_on": null,
+    "legal_basis": "Direct: §1784.43(a)(1)(A) and (b).",
+    "interpretive": true,
+    "quote_status": "PASTE NEEDED from leginfo",
+    "review_question": "Which amount does the $50,000 limit use (vehicle price, total price or cash price)? Set state.vehicle_price accordingly.",
+    "data_needed": [
+      "DOCUMENT_ATTACHED.doc_type = three_day_cancel_notice"
+    ]
+  }
+}

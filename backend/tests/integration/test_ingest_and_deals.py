@@ -68,9 +68,9 @@ def test_ingest_hero_and_read_it(api: TestClient) -> None:
     events = _hero_batch(api.headers["x-tenant-dealer"])
     r = api.post("/api/v1/ingest/events", json={"events": events}, headers={"X-API-Key": KEY})
     assert r.status_code == 200, r.text
-    assert r.json()["created"] == 23 and r.json()["errors"] == 0
+    assert r.json()["created"] == 25 and r.json()["errors"] == 0
     again = api.post("/api/v1/ingest/events", json={"events": events}, headers={"X-API-Key": KEY}).json()
-    assert again["duplicates"] == 23 and again["created"] == 0
+    assert again["duplicates"] == 25 and again["created"] == 0
 
     priya = _token(api, "priya.shah@harborline.example")
     deal = api.get("/api/v1/deals/DT-10482", headers=priya).json()
@@ -78,9 +78,9 @@ def test_ingest_hero_and_read_it(api: TestClient) -> None:
     assert deal["versions"][-1]["total_of_payments"] == 39402.96
     assert deal["customer_exposure"] == 5418.96
     timeline = api.get("/api/v1/deals/DT-10482/events", headers=priya).json()
-    assert len(timeline) == 23 and timeline[0]["prev_hash"] == "0" * 64
+    assert len(timeline) == 25 and timeline[0]["prev_hash"] == "0" * 64
     integrity = api.get("/api/v1/deals/DT-10482/integrity", headers=priya).json()
-    assert integrity["status"] == "verified" and integrity["checked"] == 23
+    assert integrity["status"] == "verified" and integrity["checked"] == 25
     listing = api.get("/api/v1/deals", headers=priya, params={"q": "RAV4"}).json()
     assert [d["id"] for d in listing["items"]] == ["DT-10482"]
 

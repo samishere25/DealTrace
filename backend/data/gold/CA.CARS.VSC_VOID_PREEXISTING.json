@@ -1,0 +1,138 @@
+{
+  "card": {
+    "rule_key": "CA.CARS.VSC_VOID_PREEXISTING",
+    "title": "Service contract void because of preexisting conditions",
+    "summary": "Flags a service contract that excludes preexisting conditions on a vehicle with a recorded crash, flood or mechanical condition.",
+    "jurisdiction": "US-CA",
+    "category": "add_on",
+    "applies_to": {
+      "dealer_state": [
+        "CA"
+      ],
+      "transaction": [
+        "retail_installment",
+        "cash"
+      ],
+      "vehicle": {
+        "condition": [
+          "new",
+          "used"
+        ],
+        "gvwr_lbs_max": 9999
+      },
+      "date_basis": "contract_signed_at"
+    },
+    "inputs": [
+      "products[VSC].coverage.excludes_preexisting",
+      "state.vehicle.history.prior_crash",
+      "state.vehicle.history.prior_flood",
+      "state.vehicle.history.prior_mechanical_issue"
+    ],
+    "check": {
+      "op": "all",
+      "of": [
+        {
+          "op": "product_present",
+          "product_type": "VSC"
+        },
+        {
+          "op": "threshold",
+          "path": "products[VSC].coverage.excludes_preexisting",
+          "cmp": "==",
+          "value": true
+        },
+        {
+          "op": "any",
+          "of": [
+            {
+              "op": "threshold",
+              "path": "state.vehicle.history.prior_crash",
+              "cmp": "==",
+              "value": true
+            },
+            {
+              "op": "threshold",
+              "path": "state.vehicle.history.prior_flood",
+              "cmp": "==",
+              "value": true
+            },
+            {
+              "op": "threshold",
+              "path": "state.vehicle.history.prior_mechanical_issue",
+              "cmp": "==",
+              "value": true
+            }
+          ]
+        }
+      ]
+    },
+    "severity": "high",
+    "exposure": {
+      "path": "products[VSC].price"
+    },
+    "finding": {
+      "label": "Potential violation – human review required",
+      "title_template": "Service contract likely void due to preexisting conditions",
+      "explanation_template": "A service contract priced at {products[VSC].price} excludes preexisting conditions, and the vehicle history records a prior crash, flood or mechanical condition.",
+      "evidence": [
+        "products[VSC].price",
+        "products[VSC].coverage",
+        "state.vehicle.history"
+      ]
+    },
+    "citations": [
+      {
+        "document_external_id": "CIV-1784.42",
+        "section_ref": "§1784.42(a)",
+        "quote": "A dealer may not charge for an add-on product or service if the vehicle purchaser or lessee would not benefit from the add-on product or service, including, as applicable, any of the following:"
+      },
+      {
+        "document_external_id": "CIV-1784.42",
+        "section_ref": "§1784.42(a)(4)",
+        "quote": "A service contract if the service contract is void due to preexisting conditions, including prior damage from a crash or flood or preexisting mechanical conditions."
+      }
+    ],
+    "not_checkable": [
+      "Whether the provider would actually void the contract; the check flags the combination for review"
+    ]
+  },
+  "tests": [
+    {
+      "name": "flood_vehicle_with_vsc",
+      "expected": "fire",
+      "given": "Used vehicle with history.prior_flood = true; VSC with excludes_preexisting = true."
+    },
+    {
+      "name": "crash_vehicle_with_vsc",
+      "expected": "fire",
+      "given": "Used vehicle with history.prior_crash = true; same VSC."
+    },
+    {
+      "name": "clean_history_with_vsc",
+      "expected": "no_fire",
+      "given": "Used vehicle with no history flags; same VSC."
+    },
+    {
+      "name": "flood_vehicle_vsc_covers_preexisting",
+      "expected": "no_fire",
+      "given": "history.prior_flood = true; VSC with excludes_preexisting = false."
+    },
+    {
+      "name": "heavy_duty_pickup_out_of_scope",
+      "expected": "not_applicable",
+      "given": "Same facts as the first fire test, but the vehicle GVWR is 10,500 lbs."
+    }
+  ],
+  "review": {
+    "drafted_by": "AI draft",
+    "status": "needs_verification",
+    "verified_by": [],
+    "verified_on": null,
+    "legal_basis": "Direct: listed example §1784.42(a)(4), using a proxy (contract excludes preexisting conditions + recorded condition).",
+    "interpretive": true,
+    "data_needed": [
+      "VEHICLE_SELECTED.history {prior_crash, prior_flood, prior_mechanical_issue}",
+      "PRODUCT_ADDED.coverage.excludes_preexisting (VSC)"
+    ]
+  }
+}

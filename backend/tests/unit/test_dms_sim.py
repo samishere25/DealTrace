@@ -54,7 +54,11 @@ def test_answer_key_has_all_three_kinds(tables: dict[str, Any]) -> None:
     assert set(labels.kind) <= {"planted", "hard_negative", "noise"}
     hero = labels[labels.deal_number == "DT-10482"]
     assert set(hero.issue_type) == {"late_add_on", "payment_masking", "warranty_overlap"}
-    assert set(hero.expected_rule_key) >= {"CA.CARS.ADDON_AFTER_TERMS_ACCEPTED"}
+    assert set(hero.expected_rule_key) == {
+        "DT.POLICY.ADDON_AFTER_TERMS_ACCEPTED",
+        "CA.CARS.LOWER_PAYMENT_WARNING",
+        "DT.POLICY.VSC_WARRANTY_OVERLAP",
+    }  # law lane for masking (lower-payment warning), policy lane for the other two
 
 
 def test_dates_fall_in_the_new_window(tables: dict[str, Any]) -> None:

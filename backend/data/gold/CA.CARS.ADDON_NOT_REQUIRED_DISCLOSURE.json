@@ -1,0 +1,117 @@
+{
+  "card": {
+    "rule_key": "CA.CARS.ADDON_NOT_REQUIRED_DISCLOSURE",
+    "title": "Missing 'add-on is not required' disclosure",
+    "summary": "Flags a deal where add-ons were presented in writing but the written 'not required' disclosure was never given before signing.",
+    "jurisdiction": "US-CA",
+    "category": "disclosure",
+    "applies_to": {
+      "dealer_state": [
+        "CA"
+      ],
+      "transaction": [
+        "retail_installment",
+        "cash"
+      ],
+      "vehicle": {
+        "condition": [
+          "new",
+          "used"
+        ],
+        "gvwr_lbs_max": 9999
+      },
+      "date_basis": "contract_signed_at"
+    },
+    "inputs": [
+      "events.PRODUCT_MENU_PRESENTED",
+      "events.DISCLOSURE_PRESENTED",
+      "events.CONTRACT_SIGNED"
+    ],
+    "check": {
+      "op": "all",
+      "of": [
+        {
+          "op": "event_present",
+          "event": {
+            "type": "PRODUCT_MENU_PRESENTED"
+          }
+        },
+        {
+          "op": "event_absent",
+          "event": {
+            "type": "DISCLOSURE_PRESENTED",
+            "where": {
+              "disclosure_type": "addon_not_required"
+            }
+          },
+          "before": {
+            "type": "CONTRACT_SIGNED"
+          }
+        }
+      ]
+    },
+    "severity": "medium",
+    "exposure": {
+      "path": "state.products_total"
+    },
+    "finding": {
+      "label": "Potential violation – human review required",
+      "title_template": "Add-ons presented without the 'not required' disclosure",
+      "explanation_template": "Add-on products were presented in writing, but no written disclosure that add-ons are not required was recorded before the contract was signed.",
+      "evidence": [
+        "events.PRODUCT_MENU_PRESENTED",
+        "events.DISCLOSURE_PRESENTED"
+      ]
+    },
+    "citations": [
+      {
+        "document_external_id": "CIV-1784.41",
+        "section_ref": "§1784.41(b)",
+        "quote": "<<PASTE THE EXACT OFFICIAL TEXT OF §1784.41(b) FROM leginfo.legislature.ca.gov>>"
+      }
+    ],
+    "not_checkable": [
+      "Whether the disclosure was clear and conspicuous",
+      "Whether it was also given in the negotiation language (Civ. Code §1632(b))"
+    ]
+  },
+  "tests": [
+    {
+      "name": "menu_without_disclosure",
+      "expected": "fire",
+      "given": "PRODUCT_MENU_PRESENTED, then CONTRACT_SIGNED, with no DISCLOSURE_PRESENTED of type addon_not_required."
+    },
+    {
+      "name": "disclosure_after_signing",
+      "expected": "fire",
+      "given": "The addon_not_required disclosure is recorded only after CONTRACT_SIGNED."
+    },
+    {
+      "name": "disclosure_before_signing",
+      "expected": "no_fire",
+      "given": "DISCLOSURE_PRESENTED (addon_not_required, acknowledged) before CONTRACT_SIGNED."
+    },
+    {
+      "name": "no_addons_presented",
+      "expected": "no_fire",
+      "given": "No PRODUCT_MENU_PRESENTED on the deal."
+    },
+    {
+      "name": "heavy_duty_pickup_out_of_scope",
+      "expected": "not_applicable",
+      "given": "Same facts as the first fire test, but the vehicle GVWR is 10,500 lbs."
+    }
+  ],
+  "review": {
+    "drafted_by": "AI draft",
+    "status": "needs_verification",
+    "verified_by": [],
+    "verified_on": null,
+    "legal_basis": "Direct: §1784.41(b) requirement.",
+    "interpretive": false,
+    "quote_status": "PASTE NEEDED from leginfo",
+    "data_needed": [
+      "DISCLOSURE_PRESENTED.disclosure_type = addon_not_required"
+    ]
+  }
+}

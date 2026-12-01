@@ -174,6 +174,9 @@ def validate(root, batch, cfg):
         ok = ("TERMS_ACCEPTED" in set(e.event_type) and str(r.monthly_payment) == "547.26" and str(r.total_of_payments) == "39402.96"
               and str(r.quoted_payment_at_price_acceptance) == "566.4" and str(r.amount_financed) == "31300.0")
         rows.append(_t("hero deal DT-10482 matches DATA.md (with TERMS_ACCEPTED)", f"{r.monthly_payment} / {r.total_of_payments} / {r.quoted_payment_at_price_acceptance}", "547.26 / 39402.96 / 566.40", bool(ok)))
+    # gold-card data (fuel mix, history, disclosures, notices, no accidental hits)
+    from .extras import validate_extras
+    rows.extend(validate_extras(deals, events, labels))
     # file hashes
     man = data["manifest"]
     hashes_ok = all(sha256(data["path"] / f) == h for f, h in man["file_sha256"].items())

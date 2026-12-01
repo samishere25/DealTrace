@@ -1,0 +1,122 @@
+{
+  "card": {
+    "rule_key": "CA.CARS.GAP_NO_POSSIBLE_PAYOUT",
+    "title": "GAP that can never pay out",
+    "summary": "Flags GAP when the simulated loan balance never exceeds the vehicle value, so the product cannot provide a benefit.",
+    "jurisdiction": "US-CA",
+    "category": "add_on",
+    "applies_to": {
+      "dealer_state": [
+        "CA"
+      ],
+      "transaction": [
+        "retail_installment"
+      ],
+      "vehicle": {
+        "condition": [
+          "new",
+          "used"
+        ],
+        "gvwr_lbs_max": 9999
+      },
+      "date_basis": "contract_signed_at"
+    },
+    "inputs": [
+      "products[GAP].price",
+      "benefit.gap.max_expected_payout"
+    ],
+    "check": {
+      "op": "all",
+      "of": [
+        {
+          "op": "product_present",
+          "product_type": "GAP"
+        },
+        {
+          "op": "benefit_simulation",
+          "product": "gap",
+          "metric": "max_expected_payout",
+          "cmp": "<=",
+          "value": {
+            "param": "min_payout"
+          }
+        }
+      ]
+    },
+    "parameters": {
+      "min_payout": {
+        "value": "0.00",
+        "type": "money",
+        "tunable": true,
+        "min": "0.00",
+        "max": "500.00"
+      }
+    },
+    "severity": "medium",
+    "exposure": {
+      "path": "products[GAP].price"
+    },
+    "finding": {
+      "label": "Potential violation – human review required",
+      "title_template": "GAP with no simulated payout",
+      "explanation_template": "GAP priced at {products[GAP].price}; the simulated payout never exceeds {param.min_payout} over {state.term_months} months.",
+      "evidence": [
+        "products[GAP].price",
+        "computed.ltv",
+        "benefit.gap.curve"
+      ]
+    },
+    "citations": [
+      {
+        "document_external_id": "CIV-1784.42",
+        "section_ref": "§1784.42(a)",
+        "quote": "A dealer may not charge for an add-on product or service if the vehicle purchaser or lessee would not benefit from the add-on product or service, including, as applicable, any of the following:"
+      },
+      {
+        "document_external_id": "CIV-1784.42",
+        "section_ref": "§1784.42(c)",
+        "quote": "This section does not prohibit a dealer from charging for an add-on product or service, such as a service contract, if the add-on product or service is selected by, and would benefit, the vehicle purchaser or lessee, even if the vehicle purchaser or lessee ultimately does not choose to use the add-on product or service, and even if the vehicle purchaser or lessee does not use the add-on product or service because a coverage event does not occur."
+      }
+    ],
+    "not_checkable": [
+      "Whether the GAP agreement complies with Civ. Code §2982, §2982.2 or §2982.12 (§1784.42(a)(3)); needs its own card after those sections are read",
+      "Depreciation assumptions behind the simulation"
+    ]
+  },
+  "tests": [
+    {
+      "name": "gap_ltv_0_70",
+      "expected": "fire",
+      "given": "Financed deal, LTV 0.70, 60 months; GAP sold. Simulated balance stays below value."
+    },
+    {
+      "name": "gap_ltv_0_80",
+      "expected": "fire",
+      "given": "Same with LTV 0.80."
+    },
+    {
+      "name": "gap_ltv_1_20",
+      "expected": "no_fire",
+      "given": "LTV 1.20, 72 months; GAP sold. Simulation shows a payout in early months."
+    },
+    {
+      "name": "no_gap",
+      "expected": "no_fire",
+      "given": "LTV 0.70; no GAP on the deal."
+    },
+    {
+      "name": "missing_book_value",
+      "expected": "insufficient_data",
+      "given": "GAP sold but VEHICLE_SELECTED has no book_value."
+    }
+  ],
+  "review": {
+    "drafted_by": "AI draft",
+    "status": "needs_verification",
+    "verified_by": [],
+    "verified_on": null,
+    "legal_basis": "Interpretive: general 'would not benefit' rule in §1784.42(a), limited by the §1784.42(c) exception. Not a listed example.",
+    "interpretive": true,
+    "review_question": "Does a GAP that cannot pay out under the dealer's own depreciation assumptions count as 'would not benefit'? If the reviewers disagree, keep this as a policy signal and do not activate it."
+  }
+}

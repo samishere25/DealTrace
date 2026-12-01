@@ -508,9 +508,20 @@ def render(pl, cfg, seed, batch_id):
         return {"from": conv(a), "to": conv(b), "reason_code": reason}
 
     def product_body(code, p, product_id):
+        cov = p.get("coverage")
+        if cov is None and "fuel_type" in pl:
+            from .extras import default_coverage
+            cov = default_coverage(code, pl, 1.0, 0.0)  # duplicate products: the clean, deterministic coverage
+        cov = {k: v for k, v in (cov or {}).items() if v is not None} or None
         return dict(product_id=product_id, product_type=PTYPE[code], provider=p["provider"], price=p["price"],
-                    dealer_cost=p.get("cost"), term_months=p["term_months"], term_miles=p["term_miles"], coverage=None,
+                    dealer_cost=p.get("cost"), term_months=p["term_months"], term_miles=p["term_miles"], coverage=cov,
                     consent=None)
+
+    def mark(at, seq, typ, code=None):
+        """Markers for extras.py constructs: the event that shows the planted issue or hard negative."""
+        for c in pl["constructs"]:
+            if c.get("marker_at") == at and "marker" not in c and (code is None or c.get("product_code") == code):
+                c["marker"] = (seq, typ)
 
     def stamp_consent(method):
         """Consent is captured at the moment of adding (SYNTHETIC_DATA_SPEC 5, step 12)."""
@@ -524,6 +535,8 @@ def render(pl, cfg, seed, batch_id):
     vp = dict(vin=pl["vin"], year=pl["model_year"], make=pl["make"], model=pl["model"], trim=pl["trim"], condition=pl["condition"],
               odometer=pl["odometer"], gvwr_lbs=pl["gvwr"], msrp=pl["msrp"], book_value=pl["book"],
               manufacturer_warranty=dict(months=pl["wr_months"], miles=pl["wr_miles"], in_service_date=None))
+    if "fuel_type" in pl:
+        vp.update(fuel_type=pl["fuel_type"], has_catalytic_converter=pl["has_catalytic_converter"], history=pl["history"])
     s = add("VEHICLE_SELECTED", "user", sp, vp, 10, 60)
     mk("noise_no_book", s, "VEHICLE_SELECTED")
     if pl["trade_acv"] is not None:
@@ -585,9 +598,11 @@ def render(pl, cfg, seed, batch_id):
                 at=t + timedelta(seconds=int(rng.integers(20, 110))))
     # 11-12 products
     menu = [p for k, p in pl["prods"].items()]
-    add("PRODUCT_MENU_PRESENTED", "user", fm, dict(options=[dict(product_type=PTYPE[p["code"]], price=p["price"],
+    s_menu = add("PRODUCT_MENU_PRESENTED", "user", fm, dict(options=[dict(product_type=PTYPE[p["code"]], price=p["price"],
                                                                  term_months=p["term_months"]) for p in menu],
-                                                   payment_options=[]), 2, 8)
+                                                   payment_options=[],
+                                                   compares_lower_payment=bool(pl.get("compares_lower_payment"))), 2, 8)
+    mark("menu", s_menu, "PRODUCT_MENU_PRESENTED")
     pid = lambda k: f"P-{100000 + pl['idx'] * 10 + k}"
     pids = {code: pid(n) for n, code in enumerate(PCODES)}
     ev_added, ev_removed = {}, {}
@@ -602,6 +617,8 @@ def render(pl, cfg, seed, batch_id):
             stamp_consent(p["consent_method"])
             live_ids.append(pids[code])
             ev_added[code] = (s, t)
+            if not p["removed"]:
+                mark("product", s, "PRODUCT_ADDED", code)
             if p["removed"]:
                 ptot -= p["price"]
                 add("PRODUCT_REMOVED", "customer", "CUSTOMER", dict(product_id=pids[code], reason_code="customer_request"), 2, 9)
@@ -643,11 +660,20 @@ def render(pl, cfg, seed, batch_id):
             add("DOWN_PAYMENT_CHANGED", "customer", "CUSTOMER", chg(down_prop, pl["down"], "customer_request"), 2, 8)
     # 14-15 disclosure + acceptance
     acc = dm_math(pl, accept_stage=True)
-    disc_flag = pl["flags"].get("disclosure")
-    if disc_flag != "missing":
-        s = add("DISCLOSURE_PRESENTED", "user", fm, dict(disclosure_type="itemized_price_and_products", version="v1",
-                                                         acknowledged=(disc_flag != "not_acknowledged")), 2, 8)
-        mk("missing_disclosure", s, "DISCLOSURE_PRESENTED")
+    # Required disclosures (gold cards): itemised total price, add-ons are optional, total of payments when
+    # financed, and the lower-payment warning when the menu compares a lower payment. Planted cases omit one.
+    omit = pl.get("disclosure_omit", set())
+    required = ["total_price", "addon_not_required"] + (["total_of_payments"] if financed else []) + (
+        ["lower_payment_warning"] if pl.get("compares_lower_payment") else [])
+    first_disc = True
+    for dt in required:
+        if dt in omit:
+            continue
+        s = add("DISCLOSURE_PRESENTED", "user", fm, dict(disclosure_type=dt, version="v1", acknowledged=True),
+                2 if first_disc else 0.2, 8 if first_disc else 1.0)
+        first_disc = False
+        if dt == "lower_payment_warning":
+            mark("warning", s, "DISCLOSURE_PRESENTED")
     ta = dict(total_price=acc["total_due"], product_ids=list(live_ids), apr=None, term_months=None, monthly_payment=None,
               acceptance_method="e_signature")
     if financed:
@@ -678,6 +704,8 @@ def render(pl, cfg, seed, batch_id):
         down_c = down_c + pl["post"]["down_up"]
     final = dm_math(pl, apr=apr_c, term=term_c, down=down_c) if financed else dm_math(pl)
     docs = [("buyers_order", None), ("retail_installment_contract" if financed else "cash_bill_of_sale", None)]
+    if pl.get("cancel_notice"):
+        docs.append(("three_day_cancel_notice", None))  # CARS Act notice for used vehicles at or below $50,000
     for p in in_contract(pl):
         docs.append(("product_contract", p["code"]))
     for dtype, pc in docs:
@@ -691,6 +719,7 @@ def render(pl, cfg, seed, batch_id):
         if typ == "PRODUCT_ADDED":
             stamp_consent(consent_method)
             live_ids.append(payload["product_id"])
+            mark("product", s, "PRODUCT_ADDED", tag[1] if tag else None)
         if tag and tag[0] in C:
             key, code = tag
             if key == "late_add_on":
@@ -709,6 +738,7 @@ def render(pl, cfg, seed, batch_id):
     signed_at = t
     if "missing_disclosure" in C and "marker" not in C["missing_disclosure"]:
         mk("missing_disclosure", s_sign, "CONTRACT_SIGNED")
+    mark("contract", s_sign, "CONTRACT_SIGNED")
     status = "contracted"
     eligible = pl["condition"] == "used" and pl["price"] <= 50000 and pl["deal_date"] >= CARS_DATE
     if (eligible and rng.random() < A["cancel_share_eligible"]):
@@ -798,10 +828,14 @@ def _exposures(pl, C, final, l0, q_pay):
         elif base == "gap_no_benefit":
             c["exposure"] = c.get("price", D(0))
         elif base == "missing_disclosure":
-            c["exposure"] = final["ptot"]
+            # Exposure follows the card: products_total for the add-on disclosure, finance_charge for the financing ones.
+            if c.get("variant") in ("total_of_payments", "lower_payment_warning") and final.get("finance_charge") is not None:
+                c["exposure"] = final["finance_charge"]
+            else:
+                c["exposure"] = final["ptot"]
         elif base == "price_outlier":
             c["exposure"] = max(D(0), c.get("price", D(0)) - D(int(c.get("median", 0))))
-        else:
+        elif "exposure" not in c:  # extras.py sets exposure for the gold-card issues itself
             c["exposure"] = D(0)
 
 

@@ -70,6 +70,8 @@ def empty_state(tax_rate: Decimal = Decimal("0")) -> State:
         "finance": {"apr": None, "term_months": None, "down_payment": "0.00", "lender_ref": None},
         "credit_apps": [], "lender_decisions": [], "menu": None, "products": {}, "removed_products": {}, "declined": [],
         "disclosures": [], "documents": [], "notes": [], "contract": None, "cancellation": None, "unwound": None,
+        "apr": None, "term_months": None, "down_payment": "0.00", "products_total": None, "fees_total": None,
+        "total_price": None,
         "last_seq": 0, "last_event_type": None, "last_event_at": None,
         "version_no": 0, "material_kind": None,
     }  # fmt: skip
@@ -220,7 +222,13 @@ def apply(state: State, event: ProjectorEvent) -> Projection:
 
     _advance_version(s, t, before != _material_snapshot(s))
     s.update(last_seq=event.seq, last_event_type=t, last_event_at=at)
-    return Projection(state=s, computed=computed_values(s), version_no=s["version_no"])
+    computed = computed_values(s)
+    # Rule cards read these as state.<field> (spec 9.2): mirror the finance terms and the totals at the top level.
+    fin = s["finance"]
+    s.update(apr=fin["apr"], term_months=fin["term_months"], down_payment=fin["down_payment"],
+             products_total=computed["products_total"], fees_total=computed["fees_total"],
+             total_price=computed["total_price"])  # fmt: skip
+    return Projection(state=s, computed=computed, version_no=s["version_no"])
 
 
 def _advance_version(s: State, event_type: str, changed: bool) -> None:

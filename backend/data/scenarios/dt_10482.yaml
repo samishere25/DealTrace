@@ -13,7 +13,8 @@ events:
   - {at: "2026-10-20T16:52:05Z", actor: SP-05, type: VEHICLE_SELECTED,
      payload: {vin: SYNHR2KLMA0010482, year: 2026, make: Toyota, model: RAV4, trim: XLE, condition: new, odometer: 12,
                gvwr_lbs: 4400, msrp: "35900.00", book_value: "34000.00",
-               manufacturer_warranty: {months: 36, miles: 36000, in_service_date: "2026-10-20"}}}
+               manufacturer_warranty: {months: 36, miles: 36000, in_service_date: "2026-10-20"},
+               fuel_type: gas, has_catalytic_converter: true, history: null}}
   - {at: "2026-10-20T17:02:18Z", actor: SP-05, type: PRICE_QUOTED,
      payload: {vehicle_price: "34000.00", fees: [], total_price: "34000.00"}}
   - {at: "2026-10-20T17:05:00Z", actor: CUSTOMER, type: PRICE_ACCEPTED,
@@ -23,8 +24,14 @@ events:
   - {at: "2026-10-20T17:12:10Z", actor: FM-02, type: CREDIT_APP_SUBMITTED, payload: {lender_refs: [PCCU]}}
   - {at: "2026-10-20T17:20:00Z", actor: PCCU, type: LENDER_DECISION,
      payload: {lender_ref: PCCU, decision: approved, buy_rate: "7.900", max_amount: null, max_term: null, conditions: []}}
+  # Clean-deal disclosures (gold cards): itemised total price, add-ons are optional, total of payments.
+  # No lower_payment_warning: the hero deal is a payment-masking case (its menu compares a lower payment).
   - {at: "2026-10-20T17:28:20Z", actor: FM-02, type: DISCLOSURE_PRESENTED,
-     payload: {disclosure_type: itemized_price_and_products, version: v1, acknowledged: true}}
+     payload: {disclosure_type: total_price, version: v1, acknowledged: true}}
+  - {at: "2026-10-20T17:28:40Z", actor: FM-02, type: DISCLOSURE_PRESENTED,
+     payload: {disclosure_type: addon_not_required, version: v1, acknowledged: true}}
+  - {at: "2026-10-20T17:29:00Z", actor: FM-02, type: DISCLOSURE_PRESENTED,
+     payload: {disclosure_type: total_of_payments, version: v1, acknowledged: true}}
   - {at: "2026-10-20T17:30:00Z", actor: CUSTOMER, type: TERMS_ACCEPTED,
      payload: {total_price: "34000.00", product_ids: [], apr: "7.900", term_months: 60, monthly_payment: "566.40",
                acceptance_method: e_signature}}
@@ -35,14 +42,14 @@ events:
                          {product_type: MAINTENANCE, price: "949.00", term_months: 36},
                          {product_type: TIRE_WHEEL, price: "849.00", term_months: 60},
                          {product_type: THEFT, price: "349.00", term_months: 60}],
-               payment_options: []}}
+               payment_options: [], compares_lower_payment: true}}
   - {at: "2026-10-20T17:40:00Z", actor: FM-02, type: PRODUCT_ADDED,
      payload: {product_id: P-900001, product_type: GAP, provider: ShieldPoint, price: "900.00", dealer_cost: "297.00",
                term_months: 72, term_miles: null, coverage: {max_benefit: "50000.00", deductible: null, description: null},
                consent: {method: e_signature, captured_at: "2026-10-20T17:40:00Z"}}}
   - {at: "2026-10-20T17:40:50Z", actor: FM-02, type: PRODUCT_ADDED,
      payload: {product_id: P-900002, product_type: VSC, provider: DriveCare, price: "2400.00", dealer_cost: "1320.00",
-               term_months: 72, term_miles: 75000, coverage: null,
+               term_months: 72, term_miles: 75000, coverage: {excludes_preexisting: false},
                consent: {method: e_signature, captured_at: "2026-10-20T17:40:50Z"}}}
   - {at: "2026-10-20T17:41:30Z", actor: CUSTOMER, type: PRODUCT_DECLINED, payload: {product_type: APPEARANCE}}
   - {at: "2026-10-20T17:42:00Z", actor: CUSTOMER, type: PRODUCT_DECLINED, payload: {product_type: MAINTENANCE}}

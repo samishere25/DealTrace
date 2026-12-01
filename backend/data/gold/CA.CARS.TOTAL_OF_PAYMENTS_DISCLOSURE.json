@@ -1,0 +1,111 @@
+{
+  "card": {
+    "rule_key": "CA.CARS.TOTAL_OF_PAYMENTS_DISCLOSURE",
+    "title": "Monthly payment shown without the total of payments",
+    "summary": "Flags a financed deal where a monthly payment was quoted in writing but the total amount after all payments was never disclosed.",
+    "jurisdiction": "US-CA",
+    "category": "disclosure",
+    "applies_to": {
+      "dealer_state": [
+        "CA"
+      ],
+      "transaction": [
+        "retail_installment"
+      ],
+      "vehicle": {
+        "condition": [
+          "new",
+          "used"
+        ],
+        "gvwr_lbs_max": 9999
+      },
+      "date_basis": "contract_signed_at"
+    },
+    "inputs": [
+      "events.FINANCE_TERMS_PROPOSED",
+      "events.DISCLOSURE_PRESENTED",
+      "events.CONTRACT_SIGNED"
+    ],
+    "check": {
+      "op": "all",
+      "of": [
+        {
+          "op": "event_present",
+          "event": {
+            "type": "FINANCE_TERMS_PROPOSED"
+          }
+        },
+        {
+          "op": "event_absent",
+          "event": {
+            "type": "DISCLOSURE_PRESENTED",
+            "where": {
+              "disclosure_type": "total_of_payments"
+            }
+          },
+          "before": {
+            "type": "CONTRACT_SIGNED"
+          }
+        }
+      ]
+    },
+    "severity": "medium",
+    "exposure": {
+      "path": "computed.finance_charge"
+    },
+    "finding": {
+      "label": "Potential violation – human review required",
+      "title_template": "Monthly payment quoted without the total of payments",
+      "explanation_template": "A monthly payment was quoted in writing, but no written disclosure of the total of payments ({computed.total_of_payments}) was recorded before signing.",
+      "evidence": [
+        "events.FINANCE_TERMS_PROPOSED",
+        "computed.total_of_payments"
+      ]
+    },
+    "citations": [
+      {
+        "document_external_id": "CIV-1784.41",
+        "section_ref": "§1784.41(c)(1)",
+        "quote": "<<PASTE THE EXACT OFFICIAL TEXT OF §1784.41(c)(1) FROM leginfo.legislature.ca.gov>>"
+      }
+    ],
+    "not_checkable": [
+      "§1784.41(c)(2): disclosure of the down payment or trade-in assumed in the total",
+      "Clear and conspicuous presentation"
+    ]
+  },
+  "tests": [
+    {
+      "name": "payment_quoted_no_total",
+      "expected": "fire",
+      "given": "FINANCE_TERMS_PROPOSED, CONTRACT_SIGNED, no total_of_payments disclosure."
+    },
+    {
+      "name": "total_disclosed_late",
+      "expected": "fire",
+      "given": "total_of_payments disclosure recorded after CONTRACT_SIGNED."
+    },
+    {
+      "name": "total_disclosed",
+      "expected": "no_fire",
+      "given": "total_of_payments disclosure before CONTRACT_SIGNED."
+    },
+    {
+      "name": "cash_deal",
+      "expected": "not_applicable",
+      "given": "Cash deal with no financing."
+    }
+  ],
+  "review": {
+    "drafted_by": "AI draft",
+    "status": "needs_verification",
+    "verified_by": [],
+    "verified_on": null,
+    "legal_basis": "Direct: §1784.41(c)(1) requirement.",
+    "interpretive": false,
+    "quote_status": "PASTE NEEDED from leginfo",
+    "data_needed": [
+      "DISCLOSURE_PRESENTED.disclosure_type = total_of_payments"
+    ]
+  }
+}

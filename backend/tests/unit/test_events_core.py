@@ -130,16 +130,16 @@ def test_hero_status_and_anchors() -> None:
     final = _hero_projections()[-1].state
     assert final["status"] == "contracted"
     assert final["price_accepted"]["seq"] == 5
-    assert final["terms_accepted"]["seq"] == 10
+    assert final["terms_accepted"]["seq"] == 12
     assert sorted(final["products"]) == ["P-900001", "P-900002"]
-    assert final["products"]["P-900001"]["added_seq"] == 12
+    assert final["products"]["P-900001"]["added_seq"] == 14
     assert [d["product_type"] for d in final["declined"]] == [
         "APPEARANCE",
         "MAINTENANCE",
         "TIRE_WHEEL",
         "THEFT",
     ]
-    assert final["last_seq"] == 23
+    assert final["last_seq"] == 25
 
 
 def test_apply_never_mutates_its_input() -> None:
@@ -155,7 +155,7 @@ def test_apply_never_mutates_its_input() -> None:
 def test_removing_a_product_lowers_the_payment_and_opens_a_version() -> None:
     projections = _hero_projections()
     state = projections[-1].state
-    removed = apply(state, ProjectorEvent(24, "PRODUCT_REMOVED", {"product_id": "P-900001", "reason_code": "customer_request"},
+    removed = apply(state, ProjectorEvent(26, "PRODUCT_REMOVED", {"product_id": "P-900001", "reason_code": "customer_request"},
                                           datetime(2026, 10, 20, 18, 30, tzinfo=UTC)))  # fmt: skip
     assert removed.version_no == 4
     assert Decimal(removed.computed["amount_financed"] or "0") == Decimal("30400.00")

@@ -1,0 +1,115 @@
+{
+  "card": {
+    "rule_key": "CA.CARS.EV_OIL_CHANGE",
+    "title": "Oil-change plan sold on an electric vehicle",
+    "summary": "Flags a maintenance product that includes oil changes on a deal for an electric vehicle.",
+    "jurisdiction": "US-CA",
+    "category": "add_on",
+    "applies_to": {
+      "dealer_state": [
+        "CA"
+      ],
+      "transaction": [
+        "retail_installment",
+        "cash"
+      ],
+      "vehicle": {
+        "condition": [
+          "new",
+          "used"
+        ],
+        "gvwr_lbs_max": 9999
+      },
+      "date_basis": "contract_signed_at"
+    },
+    "inputs": [
+      "state.vehicle.fuel_type",
+      "products[MAINTENANCE].coverage.oil_changes"
+    ],
+    "check": {
+      "op": "all",
+      "of": [
+        {
+          "op": "threshold",
+          "path": "state.vehicle.fuel_type",
+          "cmp": "==",
+          "value": "ev"
+        },
+        {
+          "op": "threshold",
+          "path": "products[MAINTENANCE].coverage.oil_changes",
+          "cmp": "==",
+          "value": true
+        }
+      ]
+    },
+    "severity": "high",
+    "exposure": {
+      "path": "products[MAINTENANCE].price"
+    },
+    "finding": {
+      "label": "Potential violation – human review required",
+      "title_template": "Oil changes charged on an electric vehicle",
+      "explanation_template": "A maintenance plan priced at {products[MAINTENANCE].price} includes oil changes, but the vehicle is electric.",
+      "evidence": [
+        "state.vehicle.fuel_type",
+        "products[MAINTENANCE].price",
+        "products[MAINTENANCE].coverage"
+      ]
+    },
+    "citations": [
+      {
+        "document_external_id": "CIV-1784.42",
+        "section_ref": "§1784.42(a)",
+        "quote": "A dealer may not charge for an add-on product or service if the vehicle purchaser or lessee would not benefit from the add-on product or service, including, as applicable, any of the following:"
+      },
+      {
+        "document_external_id": "CIV-1784.42",
+        "section_ref": "§1784.42(a)(5)",
+        "quote": "Oil changes for electric vehicles."
+      }
+    ],
+    "not_checkable": [
+      "Whether the plan was described differently out loud"
+    ]
+  },
+  "tests": [
+    {
+      "name": "ev_with_oil_change_plan",
+      "expected": "fire",
+      "given": "New EV; MAINTENANCE product sold with coverage.oil_changes = true."
+    },
+    {
+      "name": "used_ev_with_oil_change_plan",
+      "expected": "fire",
+      "given": "Used EV; MAINTENANCE product with oil_changes = true added after TERMS_ACCEPTED."
+    },
+    {
+      "name": "gas_car_with_oil_change_plan",
+      "expected": "no_fire",
+      "given": "Gasoline vehicle; same MAINTENANCE product with oil_changes = true."
+    },
+    {
+      "name": "ev_with_rotation_only_plan",
+      "expected": "no_fire",
+      "given": "EV; MAINTENANCE product with oil_changes = false (tire rotations only)."
+    },
+    {
+      "name": "heavy_duty_pickup_out_of_scope",
+      "expected": "not_applicable",
+      "given": "Same facts as the first fire test, but the vehicle GVWR is 10,500 lbs."
+    }
+  ],
+  "review": {
+    "drafted_by": "AI draft",
+    "status": "needs_verification",
+    "verified_by": [],
+    "verified_on": null,
+    "legal_basis": "Direct: listed example §1784.42(a)(5).",
+    "interpretive": false,
+    "data_needed": [
+      "VEHICLE_SELECTED.fuel_type",
+      "PRODUCT_ADDED.coverage.oil_changes (MAINTENANCE)"
+    ]
+  }
+}

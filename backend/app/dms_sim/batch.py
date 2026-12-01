@@ -111,11 +111,16 @@ def build(cfg, batch_id, seed, n, deal_start, with_hero):
     cfg = calibrate(cfg, seed, n_gen, deal_start, cal)
     A = cfg["A"]
     plans = [g.build_plan(i, seed, cfg, cal, deal_start) for i in range(n_gen)]
+    from .extras import assign_extras, enrich
+    for pl in plans:
+        enrich(pl, seed)  # gold-card attributes from their own random stream
     issues.assign(plans, seed, cfg, hero_keys=(("late_add_on", "payment_masking", "warranty_overlap") if with_hero else ()))
     deals, prods, events, labels = [], [], [], []
     for pl in plans:
         for c in pl["constructs"]:
             g.apply_construct(pl, c, cfg, seed)
+    # After apply_construct, so the pools see each product's final state (sold, removed, added late).
+    cfg["extra_counts"] = assign_extras(plans, seed, cfg)
     for pl in plans:
         deal, pr, ev, _ = g.render(pl, cfg, seed, batch_id)
         deals.append(deal); prods += pr; events += ev

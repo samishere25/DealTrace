@@ -1,0 +1,113 @@
+{
+  "card": {
+    "rule_key": "CA.CARS.CAT_MARKING_NO_CONVERTER",
+    "title": "Catalytic converter marking on a vehicle without one",
+    "summary": "Flags a catalytic converter marking product sold for a vehicle that has no catalytic converter, such as an EV.",
+    "jurisdiction": "US-CA",
+    "category": "add_on",
+    "applies_to": {
+      "dealer_state": [
+        "CA"
+      ],
+      "transaction": [
+        "retail_installment",
+        "cash"
+      ],
+      "vehicle": {
+        "condition": [
+          "new",
+          "used"
+        ],
+        "gvwr_lbs_max": 9999
+      },
+      "date_basis": "contract_signed_at"
+    },
+    "inputs": [
+      "products[THEFT].coverage.catalytic_converter_marking",
+      "state.vehicle.has_catalytic_converter"
+    ],
+    "check": {
+      "op": "all",
+      "of": [
+        {
+          "op": "threshold",
+          "path": "products[THEFT].coverage.catalytic_converter_marking",
+          "cmp": "==",
+          "value": true
+        },
+        {
+          "op": "threshold",
+          "path": "state.vehicle.has_catalytic_converter",
+          "cmp": "==",
+          "value": false
+        }
+      ]
+    },
+    "severity": "high",
+    "exposure": {
+      "path": "products[THEFT].price"
+    },
+    "finding": {
+      "label": "Potential violation – human review required",
+      "title_template": "Catalytic converter marking on a vehicle without a converter",
+      "explanation_template": "A theft product priced at {products[THEFT].price} includes catalytic converter marking, but the vehicle has no catalytic converter.",
+      "evidence": [
+        "state.vehicle.fuel_type",
+        "state.vehicle.has_catalytic_converter",
+        "products[THEFT].coverage"
+      ]
+    },
+    "citations": [
+      {
+        "document_external_id": "CIV-1784.42",
+        "section_ref": "§1784.42(a)",
+        "quote": "A dealer may not charge for an add-on product or service if the vehicle purchaser or lessee would not benefit from the add-on product or service, including, as applicable, any of the following:"
+      },
+      {
+        "document_external_id": "CIV-1784.42",
+        "section_ref": "§1784.42(a)(6)",
+        "quote": "Catalytic converter markings for a vehicle that does not have a catalytic converter."
+      }
+    ],
+    "not_checkable": []
+  },
+  "tests": [
+    {
+      "name": "ev_with_cat_marking",
+      "expected": "fire",
+      "given": "EV (has_catalytic_converter = false); THEFT product with catalytic_converter_marking = true."
+    },
+    {
+      "name": "ev_with_cat_marking_bundle",
+      "expected": "fire",
+      "given": "EV; theft bundle with VIN etching and catalytic_converter_marking = true."
+    },
+    {
+      "name": "gas_car_with_cat_marking",
+      "expected": "no_fire",
+      "given": "Gasoline vehicle (has_catalytic_converter = true); same product."
+    },
+    {
+      "name": "ev_with_vin_etching_only",
+      "expected": "no_fire",
+      "given": "EV; THEFT product with vin_etching = true and catalytic_converter_marking = false."
+    },
+    {
+      "name": "heavy_duty_pickup_out_of_scope",
+      "expected": "not_applicable",
+      "given": "Same facts as the first fire test, but the vehicle GVWR is 10,500 lbs."
+    }
+  ],
+  "review": {
+    "drafted_by": "AI draft",
+    "status": "needs_verification",
+    "verified_by": [],
+    "verified_on": null,
+    "legal_basis": "Direct: listed example §1784.42(a)(6).",
+    "interpretive": false,
+    "data_needed": [
+      "VEHICLE_SELECTED.has_catalytic_converter",
+      "PRODUCT_ADDED.coverage.catalytic_converter_marking (THEFT)"
+    ]
+  }
+}

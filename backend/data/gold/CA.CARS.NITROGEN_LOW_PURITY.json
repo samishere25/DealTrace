@@ -1,0 +1,124 @@
+{
+  "card": {
+    "rule_key": "CA.CARS.NITROGEN_LOW_PURITY",
+    "title": "Nitrogen tire fill below 95% purity",
+    "summary": "Flags a nitrogen-filled tire product whose stated nitrogen purity is below the minimum.",
+    "jurisdiction": "US-CA",
+    "category": "add_on",
+    "applies_to": {
+      "dealer_state": [
+        "CA"
+      ],
+      "transaction": [
+        "retail_installment",
+        "cash"
+      ],
+      "vehicle": {
+        "condition": [
+          "new",
+          "used"
+        ],
+        "gvwr_lbs_max": 9999
+      },
+      "date_basis": "contract_signed_at"
+    },
+    "inputs": [
+      "products[TIRE_WHEEL].coverage.nitrogen_fill",
+      "products[TIRE_WHEEL].coverage.nitrogen_purity_pct"
+    ],
+    "check": {
+      "op": "all",
+      "of": [
+        {
+          "op": "threshold",
+          "path": "products[TIRE_WHEEL].coverage.nitrogen_fill",
+          "cmp": "==",
+          "value": true
+        },
+        {
+          "op": "threshold",
+          "path": "products[TIRE_WHEEL].coverage.nitrogen_purity_pct",
+          "cmp": "<",
+          "value": {
+            "param": "min_purity_pct"
+          }
+        }
+      ]
+    },
+    "parameters": {
+      "min_purity_pct": {
+        "value": "95",
+        "type": "ratio",
+        "tunable": false
+      }
+    },
+    "severity": "high",
+    "exposure": {
+      "path": "products[TIRE_WHEEL].price"
+    },
+    "finding": {
+      "label": "Potential violation – human review required",
+      "title_template": "Nitrogen tire product below 95% purity",
+      "explanation_template": "A tire product priced at {products[TIRE_WHEEL].price} states {products[TIRE_WHEEL].coverage.nitrogen_purity_pct}% nitrogen purity.",
+      "evidence": [
+        "products[TIRE_WHEEL].price",
+        "products[TIRE_WHEEL].coverage"
+      ]
+    },
+    "citations": [
+      {
+        "document_external_id": "CIV-1784.42",
+        "section_ref": "§1784.42(a)",
+        "quote": "A dealer may not charge for an add-on product or service if the vehicle purchaser or lessee would not benefit from the add-on product or service, including, as applicable, any of the following:"
+      },
+      {
+        "document_external_id": "CIV-1784.42",
+        "section_ref": "§1784.42(a)(1)",
+        "quote": "Nitrogen-filled tire-related products or services that contain less than 95-percent nitrogen purity."
+      }
+    ],
+    "not_checkable": [
+      "Actual purity of the gas in the tires; only the stated product specification is checked"
+    ]
+  },
+  "tests": [
+    {
+      "name": "nitrogen_90_pct",
+      "expected": "fire",
+      "given": "TIRE_WHEEL product with nitrogen_fill = true and nitrogen_purity_pct = 90."
+    },
+    {
+      "name": "nitrogen_94_9_pct",
+      "expected": "fire",
+      "given": "Same, purity 94.9 (boundary)."
+    },
+    {
+      "name": "nitrogen_95_pct",
+      "expected": "no_fire",
+      "given": "Same, purity 95 exactly (boundary, allowed)."
+    },
+    {
+      "name": "tire_wheel_without_nitrogen",
+      "expected": "no_fire",
+      "given": "TIRE_WHEEL product with nitrogen_fill = false."
+    },
+    {
+      "name": "heavy_duty_pickup_out_of_scope",
+      "expected": "not_applicable",
+      "given": "Same facts as the first fire test, but the vehicle GVWR is 10,500 lbs."
+    }
+  ],
+  "review": {
+    "drafted_by": "AI draft",
+    "status": "needs_verification",
+    "verified_by": [],
+    "verified_on": null,
+    "legal_basis": "Direct: listed example §1784.42(a)(1).",
+    "interpretive": false,
+    "data_needed": [
+      "PRODUCT_ADDED.coverage.nitrogen_fill",
+      "PRODUCT_ADDED.coverage.nitrogen_purity_pct (TIRE_WHEEL)"
+    ],
+    "note": "min_purity_pct is fixed by statute, so it is not tunable."
+  }
+}

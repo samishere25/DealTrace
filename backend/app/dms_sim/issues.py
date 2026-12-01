@@ -9,27 +9,46 @@ import numpy as np
 from .generator import CARS_DATE, rs
 from .calc import D
 
+# Expected rule per issue. Law lane: CA.CARS.* gold cards. Policy lane (no confirmed CARS Act section):
+# DT.POLICY.* checks under docs/policies/DEALTRACE_POLICY_v1.md. payment_masking expects the CARS card
+# CA.CARS.LOWER_PAYMENT_WARNING (user decision: "Both"; DT.POLICY.PAYMENT_MASKING fires too).
 RULE = {
-    "late_add_on": "CA.CARS.ADDON_AFTER_TERMS_ACCEPTED",
-    "fee_after_acceptance": "CA.CARS.FEE_AFTER_PRICE_ACCEPTED",
-    "payment_masking": "CA.CARS.PAYMENT_MASKING",
-    "rate_after_approval": "CA.FIN.RATE_UP_AFTER_APPROVAL",
-    "missing_reason": "CA.FIN.RATE_CHANGE_NO_REASON",
-    "duplicate_coverage": "CA.CARS.DUPLICATE_COVERAGE",
-    "warranty_overlap": "CA.CARS.VSC_WARRANTY_OVERLAP",
-    "gap_no_benefit": "CA.CARS.GAP_NO_BENEFIT",
-    "missing_disclosure": "CA.CARS.DISCLOSURE_MISSING",
+    "late_add_on": "DT.POLICY.ADDON_AFTER_TERMS_ACCEPTED",
+    "fee_after_acceptance": "DT.POLICY.FEE_AFTER_PRICE_ACCEPTED",
+    "payment_masking": "CA.CARS.LOWER_PAYMENT_WARNING",
+    "rate_after_approval": "DT.POLICY.RATE_UP_AFTER_APPROVAL",
+    "missing_reason": "DT.POLICY.RATE_CHANGE_NO_REASON",
+    "duplicate_coverage": "DT.POLICY.DUPLICATE_COVERAGE",
+    "warranty_overlap": "DT.POLICY.VSC_WARRANTY_OVERLAP",
+    "gap_no_benefit": "CA.CARS.GAP_NO_POSSIBLE_PAYOUT",
+    "missing_disclosure": "CA.CARS.ADDON_NOT_REQUIRED_DISCLOSURE",  # by variant, see DISCLOSURE_RULE
     "price_outlier": None,
+    "ev_oil_change": "CA.CARS.EV_OIL_CHANGE",
+    "cat_marking_no_converter": "CA.CARS.CAT_MARKING_NO_CONVERTER",
+    "nitrogen_low_purity": "CA.CARS.NITROGEN_LOW_PURITY",
+    "paint_voids_warranty": "CA.CARS.PAINT_PROTECTION_VOIDS_WARRANTY",
+    "vsc_void_preexisting": "CA.CARS.VSC_VOID_PREEXISTING",
+    "cancel_notice_missing": "CA.CARS.THREE_DAY_CANCEL_NOTICE",
+}
+DISCLOSURE_RULE = {
+    "addon_not_required": "CA.CARS.ADDON_NOT_REQUIRED_DISCLOSURE",
+    "total_of_payments": "CA.CARS.TOTAL_OF_PAYMENTS_DISCLOSURE",
+    "lower_payment_warning": "CA.CARS.LOWER_PAYMENT_WARNING",
+    "lower_payment_compared_with_warning": "CA.CARS.LOWER_PAYMENT_WARNING",
 }
 SEVERITY = {
-    "late_add_on": "high", "fee_after_acceptance": "high", "payment_masking": "high", "rate_after_approval": "high",
+    "late_add_on": "high", "fee_after_acceptance": "high", "payment_masking": "medium", "rate_after_approval": "high",
     "missing_reason": "low", "duplicate_coverage": "medium", "warranty_overlap": "medium", "gap_no_benefit": "medium",
-    "missing_disclosure": "high", "price_outlier": "info",
+    "missing_disclosure": "medium", "price_outlier": "info", "ev_oil_change": "high", "cat_marking_no_converter": "high",
+    "nitrogen_low_purity": "high", "paint_voids_warranty": "high", "vsc_void_preexisting": "high",
+    "cancel_notice_missing": "high",
 }
 GROUP_A = {"late_add_on", "payment_masking", "duplicate_coverage", "gap_no_benefit", "price_outlier", "warranty_overlap"}
 GROUP_B = {"fee_after_acceptance", "rate_after_approval", "missing_reason", "missing_disclosure"}
-CARS_TYPES = {"late_add_on", "fee_after_acceptance", "payment_masking", "duplicate_coverage", "warranty_overlap", "gap_no_benefit",
-              "missing_disclosure", "price_outlier"}
+# Issues judged by the CARS Act (operative 2026-10-01): earlier deals are labelled not_in_effect. Policy checks
+# apply to every deal (the internal policy was adopted 2026-01-01).
+CARS_TYPES = {"payment_masking", "gap_no_benefit", "missing_disclosure", "ev_oil_change", "cat_marking_no_converter",
+              "nitrogen_low_purity", "paint_voids_warranty", "vsc_void_preexisting", "cancel_notice_missing"}
 VARIANTS = {
     "late_add_on": [("after_terms", 0.6), ("no_consent", 0.4)],
     "fee_after_acceptance": [("one_fee", 0.5), ("two_fees", 0.5)],
@@ -39,7 +58,7 @@ VARIANTS = {
     "duplicate_coverage": [("same_provider", 0.5), ("different_provider", 0.5)],
     "warranty_overlap": [("overlap_24_36", 1.0)],
     "gap_no_benefit": [("ltv_0.60_0.80", 1.0)],
-    "missing_disclosure": [("missing", 0.5), ("not_acknowledged", 0.5)],
+    "missing_disclosure": [("addon_not_required", 0.4), ("total_of_payments", 0.3), ("lower_payment_warning", 0.3)],
     "price_outlier": [("outlier", 1.0)],
 }
 HN_KEYS = ["hn_added_removed", "hn_apr_lowered", "hn_customer_restructure", "hn_gap_high_ltv", "hn_vsc_expired",
@@ -187,7 +206,8 @@ def label_rows(plans, batch_id):
             if marker is None:
                 raise RuntimeError(f"construct {key} on {pl['deal_number']} has no marker")
             if key.startswith("hn_") or key.startswith("noise_"):
-                issue = HN_META.get(key, (None, None))[0]
+                from .extras import EXTRA_HN
+                issue = {**HN_META, **EXTRA_HN}.get(key, (None, None))[0]
                 if key == "noise_no_book":
                     issue = "gap_no_benefit"
                 elif key == "noise_data_entry":
@@ -195,6 +215,8 @@ def label_rows(plans, batch_id):
             else:
                 issue = key
             rule = RULE.get(issue)
+            if issue == "missing_disclosure":
+                rule = DISCLOSURE_RULE.get(c["variant"], rule)
             sev, result = None, "no_fire"
             details = {}
             if kind == "planted":
