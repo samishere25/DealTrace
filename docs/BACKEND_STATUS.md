@@ -9,6 +9,7 @@ the "Done when" checks that need the running stack are listed here and run in on
 | 0 Skeleton and infrastructure | phase 0 | done | done (stack healthy, health ok, Jaeger trace, make check) |
 | 1 Database schema | phase 1 | done | done (31 schema tests, upgrade/downgrade cycle) |
 | 2 Auth, tenancy, audit | phase 2 | done | pending |
+| 3 Event store and finance engine | phase 3 | done (hero v1-v3 via projector, finance cross-check) | pending |
 
 ## Pending Docker pass
 
@@ -25,3 +26,10 @@ Phase 2 items to confirm:
   IP rate limit, tenant isolation, F&I dealer scope, audit chain, X-API-Key.
 - Migration 0012 (`dealers.city`, `dealtrace_api_client_by_key`) on the compose database.
 - `dealtrace users create` against the compose database (seed users arrive in phase 4).
+
+Phase 3 items to confirm:
+- `tests/integration/test_event_store.py`: hero deal through the store (versions and deal_current), idempotent
+  retry, 20 parallel appends give seq 1 to 20 with an intact chain, the tamper is reported at the exact seq,
+  `rebuild-projections --check` finds no differences, checkpoint written and verified.
+- Worker: `outbox.sweep` every 10 s and `events.checkpoint` every 15 min run in the `beat` container.
+- CLI: `dealtrace verify --deal DT-10482` and `dealtrace rebuild-projections --check`.

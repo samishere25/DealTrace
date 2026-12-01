@@ -44,3 +44,17 @@ this file together.
 | Lockout keys | Redis | Counters keyed by a SHA-256 prefix of the lower-cased email | Emails never sit in Redis. |
 | `User.role` in `/me` | Frontend shows one title | Highest of admin > compliance officer > legal reviewer > auditor > F&I manager, plus a `roles` list | The frontend type has a single `role` string; `roles` gives the full set. |
 | Notes on findings (13.3) | Row shows two marks | Compliance officer everywhere, F&I manager for own dealers | Spec 8.3: "An F&I manager can add notes and documents ... An auditor can only read." |
+
+## Phase 3
+
+| Topic | Spec | Built | Why |
+|---|---|---|---|
+| Material version (`version_no`) | Increases only on events that change price, products, fees, rate, term or down payment | Version 0 while quoting; PRICE_ACCEPTED opens v1 and the first finance terms complete it; later, a change opens a new version unless the previous material change was of the same kind | Reproduces the frontend's hero versions exactly (v1 566.40, v2 GAP + service contract 633.15, v3 term 72 547.26): two products added from one menu are one version. |
+| Sales tax base | "Tax uses the dealer's synthetic rate" | Vehicle price x rate; fees and products untaxed | Matches the dataset generator (README note 3). Fee taxability is not confirmed with CDTFA. |
+| Tax rate source | calibration.yaml (phase 4) | `append(..., tax_rate_for_dealer=...)`, default 0; the rate is stored in the deal's first state | A rebuild never depends on today's configuration. Phase 4 wires calibration.yaml in. |
+| Advisory lock key | `hashtextextended(deal_id::text, 0)` | `hashtextextended('<dealer_group_id>:<deal_number>', 0)` | DEAL_CREATED must be serialised before the deal row (and its id) exists. Same effect: one writer per deal. |
+| `total_price` in deal_current | Listed, not defined | vehicle price + fees + sales tax + products | The customer's cash price before down payment and trade. |
+| Catalog details not in 5.3 | — | `VEHICLE_SELECTED.book_value` (10.1 says it lives there); `PRODUCT_ADDED.coverage` = {max_benefit, deductible, description}; `consent` optional (planted no-consent cases); `CONTRACT_SIGNED.final_terms` optional for cash deals; `PRODUCT_MENU_PRESENTED.payment_options` = [{term_months, monthly_payment, apr}] | Every field typed, so no free-form numbers (floats) can enter a hash. |
+| Money and rate input | Strings with 2 and 3 decimals | Strings or integers accepted; JSON numbers with a fraction refused; more decimals than allowed refused | Floats never reach a hash; integers are exact. |
+| Merkle details | Leaves sorted by deal_id; odd leaf paired with itself | Empty group = genesis hash; one leaf = that leaf; first checkpoint chains from the genesis hash | Edge cases the spec leaves open. |
+| Hash test vectors | Five vectors | `tests/fixtures/hash_vectors.json`, generated independently with `json.dumps(sort_keys=True)` on ASCII data | For such data that equals RFC 8785, so the vectors check our implementation against a second one. |

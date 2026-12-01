@@ -60,6 +60,52 @@ def users_create(
     typer.echo(f"{what} {email}: role {result.role}" + (f" at dealer {dealer}" if dealer else ""))
 
 
+@app.command("rebuild-projections")
+def rebuild_projections(
+    check: Annotated[bool, typer.Option("--check", help="Compare only; write nothing")] = False,
+) -> None:
+    """Rebuild deal_versions and deal_current from deal_events (runs as dealtrace_owner)."""
+    from app.core.db import sync_tenant_session
+    from app.events.rebuild import rebuild
+
+    with sync_tenant_session(None, role="owner") as session:
+        report = rebuild(session, check_only=check)
+    typer.echo(f"{report.deals} deals, {report.versions} versions; {len(report.mismatches)} differences")
+    for line in report.mismatches[:50]:
+        typer.echo(f"  {line}")
+    if check and report.mismatches:
+        raise typer.Exit(1)
+
+
+@app.command()
+def verify(deal: Annotated[str, typer.Option("--deal", help="Deal number, e.g. DT-10482")]) -> None:
+    """Recompute a deal's hash chain from seq 1 and report verified or the first broken seq."""
+    from sqlalchemy import select
+
+    from app.core.db import sync_tenant_session
+    from app.events.integrity import verify_deal_sync
+    from app.events.models import Deal
+
+    with sync_tenant_session(None, role="owner") as session:
+        deals = list(session.execute(select(Deal).where(Deal.deal_number == deal)).scalars())
+        if not deals:
+            typer.echo(f"No deal {deal}.", err=True)
+            raise typer.Exit(1)
+        broken = False
+        for d in deals:
+            r = verify_deal_sync(session, d.id)
+            if r.status == "verified":
+                typer.echo(f"{deal}: verified ({r.checked} events, head {r.head_hash[:12]})")
+            else:
+                broken = True
+                typer.echo(
+                    f"{deal}: BROKEN at seq {r.first_bad_seq} ({r.reason}); "
+                    f"expected {r.expected_hash}, stored {r.stored_hash}"
+                )
+    if broken:
+        raise typer.Exit(2)
+
+
 @app.callback()
 def main() -> None:
     """DealTrace backend commands."""

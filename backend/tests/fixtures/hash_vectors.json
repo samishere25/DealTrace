@@ -1,0 +1,125 @@
+{
+  "algorithm": "sha256 over RFC 8785 canonical JSON of the spec 5.4 envelope",
+  "vectors": [
+    {
+      "name": "genesis",
+      "envelope": {
+        "deal_id": "0193a000-0000-7000-8000-00000000a001",
+        "seq": 1,
+        "event_type": "DEAL_CREATED",
+        "schema_version": 1,
+        "occurred_at": "2026-10-20T16:31:12.000000Z",
+        "recorded_at": "2026-10-20T16:31:12.250000Z",
+        "actor_type": "dms",
+        "actor_id": "SP-05",
+        "source": "dms_simulator",
+        "payload": {
+          "channel": "showroom",
+          "deal_number": "DT-10482",
+          "dealer_id": "0193a000-0000-7000-8000-0000000000d1",
+          "salesperson_ref": "SP-05"
+        },
+        "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "hash": "1ee5542490b68c485f66ca1dc154db6c5b5737c576822a8226cf4db0f796c634"
+    },
+    {
+      "name": "money_and_fees",
+      "envelope": {
+        "deal_id": "0193a000-0000-7000-8000-00000000a001",
+        "seq": 2,
+        "event_type": "PRICE_ACCEPTED",
+        "schema_version": 1,
+        "occurred_at": "2026-10-20T17:05:00.000000Z",
+        "recorded_at": "2026-10-20T17:05:00.500000Z",
+        "actor_type": "dms",
+        "actor_id": "SP-05",
+        "source": "dms_simulator",
+        "payload": {
+          "acceptance_method": "e_signature",
+          "fees": [
+            {
+              "amount": "85.00",
+              "code": "doc_fee"
+            }
+          ],
+          "total_price": "34085.00",
+          "vehicle_price": "34000.00"
+        },
+        "prev_hash": "1ee5542490b68c485f66ca1dc154db6c5b5737c576822a8226cf4db0f796c634"
+      },
+      "hash": "6c5aa8c9913579e38664c4c3988a9025c4b824b4c56a362df75b3afc601b22b7"
+    },
+    {
+      "name": "rate_change_from_to",
+      "envelope": {
+        "deal_id": "0193a000-0000-7000-8000-00000000a001",
+        "seq": 3,
+        "event_type": "RATE_CHANGED",
+        "schema_version": 1,
+        "occurred_at": "2026-10-20T17:21:00.000000Z",
+        "recorded_at": "2026-10-20T17:21:00.000001Z",
+        "actor_type": "dms",
+        "actor_id": "SP-05",
+        "source": "dms_simulator",
+        "payload": {
+          "from": "6.625",
+          "reason_code": "dealer_participation",
+          "to": "7.125"
+        },
+        "prev_hash": "6c5aa8c9913579e38664c4c3988a9025c4b824b4c56a362df75b3afc601b22b7"
+      },
+      "hash": "1a27b00bb934b55c0467dda33e01057c18e10af2fd1b16a3990549e9880ce422"
+    },
+    {
+      "name": "nested_and_nulls",
+      "envelope": {
+        "deal_id": "0193a000-0000-7000-8000-00000000a001",
+        "seq": 4,
+        "event_type": "PRODUCT_ADDED",
+        "schema_version": 1,
+        "occurred_at": "2026-10-20T17:40:00.000000Z",
+        "recorded_at": "2026-10-20T17:40:01.000000Z",
+        "actor_type": "user",
+        "actor_id": "FM-02",
+        "source": "dms_simulator",
+        "payload": {
+          "consent": {
+            "captured_at": "2026-10-20T17:40:00.000000Z",
+            "method": "e_signature"
+          },
+          "coverage": null,
+          "dealer_cost": "297.00",
+          "price": "900.00",
+          "product_id": "P-900001",
+          "product_type": "GAP",
+          "provider": "ShieldPoint",
+          "term_miles": null,
+          "term_months": 72
+        },
+        "prev_hash": "1a27b00bb934b55c0467dda33e01057c18e10af2fd1b16a3990549e9880ce422"
+      },
+      "hash": "47b7b56b16e6871555caec7ca3bb60601213bfb974ab748222e08062f6f26640"
+    },
+    {
+      "name": "api_note",
+      "envelope": {
+        "deal_id": "0193a000-0000-7000-8000-00000000a001",
+        "seq": 5,
+        "event_type": "NOTE_ADDED",
+        "schema_version": 1,
+        "occurred_at": "2026-10-20T17:50:00.000000Z",
+        "recorded_at": "2026-10-20T17:50:00.000000Z",
+        "actor_type": "user",
+        "actor_id": "FM-02",
+        "source": "api",
+        "payload": {
+          "reason_code": "customer_request",
+          "text": "Customer asked to compare 60 and 72 months."
+        },
+        "prev_hash": "47b7b56b16e6871555caec7ca3bb60601213bfb974ab748222e08062f6f26640"
+      },
+      "hash": "718d706542f30084aedb408033662413a25472024694e4d66cb3e907ffc8b3a1"
+    }
+  ]
+}
