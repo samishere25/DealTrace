@@ -51,6 +51,52 @@ def events_checkpoint() -> int:
     return written
 
 
+@celery_app.task(name="synthetic.generate")
+def synthetic_generate(job_id: str) -> dict[str, object]:
+    """Generate a synthetic batch and post it through ingestion; progress lives in job_runs.stats."""
+    from uuid import UUID
+
+    from app.audit.models import JobRun
+    from app.core import clock
+    from app.core.config import get_settings
+    from app.dms_sim.seed import generate_and_post, tenant_for_group
+
+    def update(**changes: object) -> None:
+        with sync_tenant_session(None) as s:
+            job = s.get(JobRun, UUID(job_id))
+            if job is not None:
+                job.stats = {**(job.stats or {}), **changes}
+                if "status" in changes:
+                    job.status = str(changes["status"])
+                    job.finished_at = clock.now()
+
+    with sync_tenant_session(None) as s:
+        job = s.get(JobRun, UUID(job_id))
+        if job is None:
+            return {"error": "job not found"}
+        stats = dict(job.stats or {})
+    params = stats.get("params", {})
+    last = {"pct": -1}
+
+    def progress(stage: str, fraction: float) -> None:
+        pct = int(fraction * 100)
+        if pct != last["pct"]:
+            last["pct"] = pct
+            update(stage=stage, progress=pct)
+
+    try:
+        tenant = tenant_for_group(UUID(stats["dealer_group_id"]))
+        result = generate_and_post(
+            get_settings(), tenant, batch_label=f"job-{job_id[:8]}", seed=int(params["seed"]),
+            deals=int(params["deal_count"]), with_hero=False, progress=progress,
+        )  # fmt: skip
+        update(stage="done", progress=100, result=result, status="succeeded")
+        return result
+    except Exception as exc:
+        update(stage="failed", error=f"{type(exc).__name__}: {exc}"[:500], status="failed")
+        raise
+
+
 def enqueue_outbox(outbox_id: int | None) -> None:
     """Called after the append transaction commits. A broker outage is not an error: the sweeper retries."""
     if outbox_id is None:

@@ -57,6 +57,8 @@ dependencies = [
     "opentelemetry-instrumentation-httpx>=0.49b0",
     "opentelemetry-instrumentation-redis>=0.49b0",
     "structlog>=24.4",
+    "pyarrow>=26.0.1",
+    "pyyaml>=6.0.4",
 ]
 
 [project.scripts]
@@ -88,7 +90,13 @@ packages = ["app"]
 [tool.ruff]
 line-length = 110
 target-version = "py311"
-extend-exclude = ["alembic/versions"]
+# The generator modules were ported from dealtrace_synthetic/ (untyped, its own style). Only their event output
+# changed; they are covered by tests/unit/test_dms_sim.py instead of lint and strict typing.
+extend-exclude = [
+    "alembic/versions",
+    "app/dms_sim/batch.py", "app/dms_sim/calc.py", "app/dms_sim/export.py", "app/dms_sim/generator.py",
+    "app/dms_sim/issues.py", "app/dms_sim/reference.py", "app/dms_sim/validate.py",
+]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "S", "ASYNC"]
@@ -107,8 +115,13 @@ packages = ["app"]
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["testcontainers.*", "deepdiff.*", "selectolax.*", "feedparser.*", "pdfplumber.*", "uuid6.*", "rfc8785.*", "pgvector.*", "sklearn.*", "xgboost.*", "joblib.*", "networkx.*"]
+module = ["testcontainers.*", "deepdiff.*", "selectolax.*", "feedparser.*", "pdfplumber.*", "uuid6.*", "rfc8785.*", "pgvector.*", "sklearn.*", "xgboost.*", "joblib.*", "networkx.*", "pandas.*", "pyarrow.*", "yaml.*"]
 ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# Ported generator modules (see [tool.ruff] extend-exclude).
+module = ["app.dms_sim.batch", "app.dms_sim.calc", "app.dms_sim.export", "app.dms_sim.generator", "app.dms_sim.issues", "app.dms_sim.reference", "app.dms_sim.validate"]
+ignore_errors = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

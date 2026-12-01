@@ -1,0 +1,6 @@
+dealer_code,name,city,dmv_partner,doc_fee,tax_rate,tax_rate_as_of,volume_weight,timezone
+HM-SJ,Harborline Motors San Jose,San Jose,True,85,10.0,2026-10-01,0.25,America/Los_Angeles
+HM-FR,Harborline Motors Fresno,Fresno,True,85,8.35,2026-10-01,0.15,America/Los_Angeles
+BA-OAK,Bayview Auto Oakland,Oakland,True,85,10.75,2026-10-01,0.2,America/Los_Angeles
+SV-SAC,Sierra Vista Auto Sacramento,Sacramento,True,85,8.75,2026-10-01,0.18,America/Los_Angeles
+CM-SD,Coastline Motors San Diego,San Diego,True,85,7.75,2026-10-01,0.22,America/Los_Angeles

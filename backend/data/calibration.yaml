@@ -1,0 +1,333 @@
+version: 1
+notes: 'Targets carry source, as_of and tolerance. Everything under assumptions is
+  an assumption (assumption: true) and is labelled as such in any report.'
+sales_tax:
+  source: https://cdtfa.ca.gov/taxes-and-fees/rates.aspx?os=os
+  as_of: '2026-10-01'
+  note: CDTFA city rates effective 2026-10-01 applied to ALL deals (Jul-Nov 2026).
+    Rates for Jul-Sep may differ; taxable base is the vehicle price only (matches
+    the spec's example deal); confirm taxability of fees and trade-in treatment with
+    CDTFA before relying on tax amounts.
+targets:
+  new_avg_transaction_price:
+    value: 51109
+    tol_pct: 5
+    source: Kelley Blue Book, Oct 2026
+    as_of: 2026-10
+  new_avg_msrp:
+    value: 52933
+    tol_pct: 5
+    source: Kelley Blue Book, Oct 2026
+    as_of: 2026-10
+  new_incentive_share_of_msrp:
+    value: 0.068
+    tol_pct: 5
+    source: Kelley Blue Book / ConsumerAffairs, Oct 2026
+    as_of: 2026-10
+    note: measured as (MSRP - price) / MSRP
+  used_avg_price:
+    value: 27133
+    tol_pct: 5
+    source: Cox Automotive (listing), Oct 2026
+    as_of: 2026-10
+  new_amount_financed:
+    value: 44664
+    tol_pct: 7
+    source: Edmunds, Q3 2026
+    as_of: 2026-Q3
+  new_apr:
+    value: 7.0
+    tol_abs: 0.5
+    source: Edmunds, Q3 2026
+    as_of: 2026-Q3
+  new_term_months:
+    value: 70.5
+    tol_abs: 1.5
+    source: Edmunds, Q3 2026
+    as_of: 2026-Q3
+  new_monthly_payment:
+    value: 787
+    tol_pct: 7
+    source: Edmunds, Q3 2026
+    as_of: 2026-Q3
+    note: tolerance not stated in spec; same 7% as amount financed
+  new_down_payment:
+    value: 5554
+    tol_pct: 7
+    source: Edmunds, Q3 2026
+    as_of: 2026-Q3
+    note: tolerance not stated in spec; same 7% as amount financed
+  new_share_84_plus:
+    value: 0.255
+    tol_abs: 0.03
+    source: Edmunds, Q3 2026
+    as_of: 2026-Q3
+  used_amount_financed:
+    value: 30703
+    tol_pct: 7
+    source: Edmunds via Fortune, Oct 2026
+    as_of: 2026-10
+  used_apr:
+    value: 10.6
+    tol_abs: 0.7
+    source: Edmunds via Fortune, Oct 2026
+    as_of: 2026-10
+  used_term_months:
+    value: 67.9
+    tol_abs: 1.5
+    source: Experian, Q2 2026
+    as_of: 2026-Q2
+  new_credit_score:
+    value: 751
+    tol_abs: 15
+    source: Experian, Q2 2026
+    as_of: 2026-Q2
+  used_credit_score:
+    value: 688
+    tol_abs: 15
+    source: Experian, Q2 2026
+    as_of: 2026-Q2
+  fi_gross_per_deal:
+    value: 1989
+    tol_pct: 15
+    source: StoneEagle, H1 2026
+    as_of: 2026-H1
+  products_per_deal:
+    value: 1.55
+    tol_abs: 0.1
+    source: StoneEagle, H1 2026
+    as_of: 2026-H1
+  vsc_penetration:
+    value: 0.45
+    tol_abs: 0.03
+    source: StoneEagle, Q1 2026
+    as_of: 2026-Q1
+  gap_penetration:
+    value: 0.39
+    tol_abs: 0.03
+    source: F&I and Showroom on StoneEagle H1 2026
+    as_of: 2026-H1
+  doc_fee:
+    value: 85
+    tol_abs: 0
+    source: DMV manual 3.030 (private industry partner dealers); SB 791 increase vetoed
+    as_of: '2026'
+product_penetration_order:
+- VSC
+- GAP
+- PAINT_FABRIC
+- PREPAID_MAINT
+- TIRE_WHEEL
+assumptions:
+  new_share:
+    value: 0.45
+    assumption: true
+  cash_share:
+    value: 0.2
+    assumption: true
+  trade_rate:
+    value: 0.35
+    assumption: true
+  trade_rate_new:
+    value: 0.62
+    assumption: true
+  trade_rate_used:
+    value: 0.12
+    assumption: true
+  aim_new_price:
+    value: 49600
+    assumption: true
+  aim_used_price:
+    value: 28100
+    assumption: true
+  aim_down_new:
+    value: 5554
+    assumption: true
+  aim_down_used:
+    value: 3000
+    assumption: true
+  down_scale_new:
+    value: 1.0
+    assumption: true
+  down_scale_used:
+    value: 1.0
+    assumption: true
+  trade_neg_equity_share:
+    value: 0.2
+    assumption: true
+  pen_paint_fabric:
+    value: 0.25
+    assumption: true
+  pen_prepaid_maint:
+    value: 0.2
+    assumption: true
+  pen_tire_wheel:
+    value: 0.18
+    assumption: true
+  pen_theft:
+    value: 0.08
+    assumption: true
+  product_removed_share:
+    value: 0.04
+    assumption: true
+  markup_zero_share:
+    value: 0.2
+    assumption: true
+  markup_max_pts:
+    value: 2.0
+    assumption: true
+  down_mean_new:
+    value: 5554
+    assumption: true
+  down_mean_used:
+    value: 3000
+    assumption: true
+  down_zero_share:
+    value: 0.15
+    assumption: true
+  down_sigma:
+    value: 0.7
+    assumption: true
+  incentive_mean:
+    value: 0.068
+    assumption: true
+  incentive_sd:
+    value: 0.02
+    assumption: true
+  used_age_mean:
+    value: 4
+    assumption: true
+  used_depr_factor_lo:
+    value: 0.9
+    assumption: true
+  used_depr_factor_hi:
+    value: 1.05
+    assumption: true
+  used_markup_lo:
+    value: 1.03
+    assumption: true
+  used_markup_hi:
+    value: 1.12
+    assumption: true
+  new_book_share:
+    value: 0.97
+    assumption: true
+  doc_fee:
+    value: 85
+    assumption: true
+  dmv_fee_lo:
+    value: 350
+    assumption: true
+  dmv_fee_hi:
+    value: 900
+    assumption: true
+  reserve_share:
+    value: 0.75
+    assumption: true
+  gap_cap_ltv:
+    value: 1.5
+    assumption: true
+  gap_min_ltv:
+    value: 0.85
+    assumption: true
+  vsc_pen_gross:
+    value: 0.4688
+    assumption: true
+  gap_pen_of_eligible:
+    value: 0.64
+    assumption: true
+  used_price_scale:
+    value: 1.0
+    assumption: true
+  new_price_scale:
+    value: 1.0
+    assumption: true
+  deal_start:
+    value: '2026-09-01'  # SYNTHETIC_DATA_SPEC 2: about one third of deals before 1 Oct 2026, two thirds after
+    assumption: true
+  deal_end:
+    value: '2026-11-30'
+    assumption: true
+  cars_act_effective:
+    value: '2026-10-01'
+    assumption: true
+  weekend_weight:
+    value: 1.4
+    assumption: true
+  online_share:
+    value: 0.15
+    assumption: true
+  decision_approved:
+    value: 0.85
+    assumption: true
+  decision_conditional:
+    value: 0.1
+    assumption: true
+  decision_declined:
+    value: 0.05
+    assumption: true
+  restructure_share:
+    value: 0.15
+    assumption: true
+  cancel_share_eligible:
+    value: 0.02
+    assumption: true
+  unwind_share:
+    value: 0.01
+    assumption: true
+  hd_share_note:
+    value: 0.02
+    assumption: true
+  term_new:
+    value:
+      '36': 0.03
+      '48': 0.05
+      '60': 0.17
+      '72': 0.495
+      '84': 0.255
+    assumption: true
+  term_used:
+    value:
+      '36': 0.05
+      '48': 0.08
+      '60': 0.2
+      '72': 0.47
+      '84': 0.2
+    assumption: true
+  plant_rates:
+    value:
+      late_add_on: 0.02
+      fee_after_acceptance: 0.01
+      payment_masking: 0.015
+      rate_after_approval: 0.01
+      missing_reason: 0.01
+      duplicate_coverage: 0.005
+      warranty_overlap: 0.01
+      gap_no_benefit: 0.01
+      missing_disclosure: 0.005
+      price_outlier: 0.01
+    assumption: true
+  second_issue_share:
+    value: 0.1
+    assumption: true
+  hard_negative_each:
+    value: 0.0115
+    assumption: true
+  noise_no_book:
+    value: 0.02
+    assumption: true
+  noise_data_entry:
+    value: 0.01
+    assumption: true
+  hd_planted_share:
+    value: 0.006
+    assumption: true
+deviations_from_spec:
+- 'down_mean_used is 3000, not the spec''s 4000: with used price at the Cox target
+  and used trade-in share low, a 4000 used down payment cannot reach the Edmunds used
+  amount-financed target ($30,703 +/- 7%). Both are marked as assumptions in the spec.'
+- trade-in share is 62% of new and 12% of used deals (35% overall) so the new and
+  used amount-financed targets are both reachable.
+- 'Each batch is calibrated in two passes: prices and financed down payments are rescaled
+  to the aim_* values (inside the target tolerances) so sampling noise in a 1,000-deal
+  batch cannot push the averages outside tolerance. Seeds and RNG streams are unchanged.'

@@ -10,6 +10,7 @@ the "Done when" checks that need the running stack are listed here and run in on
 | 1 Database schema | phase 1 | done | done (31 schema tests, upgrade/downgrade cycle) |
 | 2 Auth, tenancy, audit | phase 2 | done | pending |
 | 3 Event store and finance engine | phase 3 | done (hero v1-v3 via projector, finance cross-check) | pending |
+| 4 Ingestion, simulator, seed, deal API | phase 4 | done (both batches regenerated in catalog format; 53/53 and 52/52 checks) | pending |
 
 ## Pending Docker pass
 
@@ -33,3 +34,10 @@ Phase 3 items to confirm:
   `rebuild-projections --check` finds no differences, checkpoint written and verified.
 - Worker: `outbox.sweep` every 10 s and `events.checkpoint` every 15 min run in the `beat` container.
 - CLI: `dealtrace verify --deal DT-10482` and `dealtrace rebuild-projections --check`.
+
+Phase 4 items to confirm:
+- `tests/integration/test_ingest_and_deals.py`: ingest the hero deal with the API key (then duplicates),
+  read it as Priya (versions 566.40 / 633.15 / 547.26, events, integrity, search), F&I scope.
+- `make up && make seed` finishes in under 10 minutes; `GET /api/v1/deals/DT-10482` shows the three payments.
+- `POST /api/v1/synthetic/jobs` (as Alex Morgan, admin) runs in the worker and reports progress.
+- The image now contains `data/` (calibration, reference tables, scenarios) for the seed.

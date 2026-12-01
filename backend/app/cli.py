@@ -60,6 +60,71 @@ def users_create(
     typer.echo(f"{what} {email}: role {result.role}" + (f" at dealer {dealer}" if dealer else ""))
 
 
+@app.command()
+def seed(
+    deals: Annotated[int, typer.Option(help="Deals in batch synthetic_v1, including the hero deal")] = 2000,
+    holdout: Annotated[
+        bool, typer.Option(help="Also load synthetic_v1_holdout (1,000 deals, seed 4242)")
+    ] = False,
+) -> None:
+    """Demo data (spec 14.3): Harborline Auto Group, five rooftops, demo users, the simulator API client,
+    batch synthetic_v1 (seed 42) with hero deal DT-10482. Events go through POST /api/v1/ingest/events."""
+    import time
+
+    from app.core.config import get_settings
+    from app.dms_sim.seed import ensure_tenant, generate_and_post
+
+    settings = get_settings()
+    t0 = time.monotonic()
+    tenant = ensure_tenant(settings)
+    typer.echo(f"tenant ready: {len(tenant.dealer_ids)} rooftops, demo users and the simulator client")
+
+    def progress(stage: str, fraction: float) -> None:
+        if int(fraction * 100) % 10 == 0:
+            typer.echo(f"  {stage}: {fraction:.0%}")
+
+    batches = [("synthetic_v1", 42, deals, True)] + (
+        [("synthetic_v1_holdout", 4242, 1000, False)] if holdout else []
+    )
+    for label, seed_value, n, hero in batches:
+        r = generate_and_post(
+            settings, tenant, batch_label=label, seed=seed_value, deals=n, with_hero=hero, progress=progress
+        )
+        typer.echo(
+            f"{label}: {r['deals_generated']} deals, {r['events']} events "
+            f"({r['created']} created, {r['duplicates']} already there, {r['errors']} errors), "
+            f"{r['issues_injected']} answer-key rows"
+        )
+        for line in r["first_errors"]:
+            typer.echo(f"  error: {line}", err=True)
+    typer.echo(f"seed finished in {time.monotonic() - t0:.0f}s")
+
+
+sim_app = typer.Typer(help="Synthetic data exports (SYNTHETIC_DATA_SPEC).", no_args_is_help=True)
+app.add_typer(sim_app, name="sim")
+DEFAULT_BATCHES = {"synthetic_v1": (42, 2000, 20000, True), "synthetic_v1_holdout": (4242, 1000, 30000, False)}
+
+
+@sim_app.command("export")
+def sim_export(batch: Annotated[str, typer.Option(help="synthetic_v1 or synthetic_v1_holdout")] = "synthetic_v1") -> None:
+    """Write data/exports/<batch>/ (CSV + Parquet, manifest with SHA-256) in the spec catalog format, then validate."""
+    from pathlib import Path
+
+    from app.dms_sim import batch as sim_batch
+    from app.dms_sim import export, reference, validate
+
+    if batch not in DEFAULT_BATCHES:
+        typer.echo(f"Unknown batch {batch!r}; use one of {', '.join(DEFAULT_BATCHES)}.", err=True)
+        raise typer.Exit(1)
+    seed_value, deals, start, hero = DEFAULT_BATCHES[batch]
+    root = Path(__file__).resolve().parents[1]
+    cfg = reference.load_cfg(root)
+    tables = sim_batch.build(cfg, batch, seed_value, deals, start, hero)
+    out = export.write_batch(root, batch, seed_value, deals, start, tables, cfg)
+    typer.echo(f"wrote {out}: {len(tables['deals'])} deals, {len(tables['events'])} events, {len(tables['labels'])} labels")
+    raise typer.Exit(validate.run(root, batch, cfg))
+
+
 @app.command("rebuild-projections")
 def rebuild_projections(
     check: Annotated[bool, typer.Option("--check", help="Compare only; write nothing")] = False,

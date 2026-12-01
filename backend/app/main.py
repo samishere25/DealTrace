@@ -70,12 +70,16 @@ def create_app() -> FastAPI:
     install_error_handlers(app)
 
     from app.auth.router import router as auth_router
+    from app.dms_sim.router import router as synthetic_router
+    from app.events.router import router as events_router
     from app.tenancy.router import router as tenancy_router
 
     api = APIRouter(prefix="/api/v1")
     api.include_router(health.router)
     api.include_router(auth_router)
     api.include_router(tenancy_router)
+    api.include_router(events_router)
+    api.include_router(synthetic_router)
     app.include_router(api)
 
     app.add_middleware(

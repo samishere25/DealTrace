@@ -53,6 +53,9 @@ class Settings(BaseSettings):
     openstates_api_key: SecretStr | None = None
 
     ingest_api_key: SecretStr = SecretStr("")
+    # Where the simulator posts events (it uses the ingestion API like a real DMS).
+    api_base_url: str = "http://localhost:8000"
+    demo_password: SecretStr = SecretStr("")
 
     regwatch_mode: Literal["live", "replay"] = "replay"
     llm_cache_mode: Literal["off", "read", "readwrite"] = "off"

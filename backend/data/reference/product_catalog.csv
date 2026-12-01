@@ -1,0 +1,7 @@
+product_code,product_type,provider,alt_providers,term_options,price_min,price_max,cost_ratio_min,cost_ratio_max,financed_only,eligibility,max_benefit_rule
+VSC,vehicle_service_contract,DriveCare,,36|48|60|72|84,1800,4200,0.5,0.6,False,any vehicle,mechanical repairs after manufacturer coverage ends
+GAP,guaranteed_asset_protection,ShieldPoint,,matches loan term,600,1200,0.25,0.4,True,financed deals only,"covers balance minus book value, up to 150% LTV"
+PAINT_FABRIC,paint_and_fabric_protection,ClearGuard,,36|60,400,1200,0.25,0.4,False,any vehicle,cosmetic damage and stain repair
+PREPAID_MAINT,prepaid_maintenance,Mainline Care,,24|36|48,600,1500,0.45,0.6,False,any vehicle,scheduled maintenance visits
+TIRE_WHEEL,tire_and_wheel,TreadSafe,RimShield,36|48|60,500,1200,0.3,0.45,False,any vehicle,tire and wheel road-hazard repair or replacement
+THEFT_ETCH,theft_deterrent,TraceLock,,36|60,200,600,0.2,0.35,False,any vehicle,theft deterrent and recovery payout

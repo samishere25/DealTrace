@@ -105,6 +105,7 @@ services:
     command: ["celery", "-A", "app.workers.celery_app", "worker", "-Q", "default,regwatch,eval", "--loglevel", "INFO"]
     environment:
       OTEL_SERVICE_NAME: dealtrace-worker
+      API_BASE_URL: http://api:8000  # synthetic jobs post events to ingestion like a real DMS
     depends_on:
       migrate: {condition: service_completed_successfully}
       redis: {condition: service_healthy}

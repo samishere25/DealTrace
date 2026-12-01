@@ -32,8 +32,8 @@ ps: ## Service status
 migrate: _env ## alembic upgrade head as dealtrace_owner
 	$(COMPOSE) run --rm migrate
 
-seed: ## Load demo data (phase 4)
-	@echo "make seed: not available yet; it is built in phase 4 (docs/BACKEND_SPEC.md section 14.3)."; exit 1
+seed: _env ## Load demo data: tenant, users, hero deal and batch synthetic_v1 through the ingestion API
+	$(COMPOSE) exec -T api dealtrace seed
 
 lint: ## Ruff lint and format check
 	$(UV) ruff check . && uv run ruff format --check .

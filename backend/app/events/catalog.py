@@ -81,7 +81,7 @@ class VehicleSelected(Payload):
     odometer: int = Field(ge=0)
     gvwr_lbs: int = Field(gt=0)
     msrp: Money
-    book_value: Money
+    book_value: Money | None = None  # missing book value is a planted data-quality case (insufficient_data)
     manufacturer_warranty: ManufacturerWarranty
 
 
@@ -114,9 +114,9 @@ class PriceAccepted(Payload):
 class TermsAccepted(Payload):
     total_price: Money
     product_ids: list[str] = []
-    apr: Rate
-    term_months: int = Field(gt=0, le=120)
-    monthly_payment: Money
+    apr: Rate | None = None  # None on cash deals
+    term_months: int | None = Field(default=None, gt=0, le=120)
+    monthly_payment: Money | None = None
     acceptance_method: str
 
 

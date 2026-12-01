@@ -1,0 +1,63 @@
+# Hero deal DT-10482, event by event, as in frontend docs/DATA.md (BACKEND_SPEC 14.3).
+# Harborline Motors San Jose, 2026 Toyota RAV4 XLE, $34,000.00, $6,000.00 down, 7.9% APR, Pacific Crest Credit Union.
+# v1 $566.40 (60 months) -> v2 + GAP $900.00 + service contract $2,400.00, $633.15 -> v3 72 months, $547.26, total $39,402.96.
+# Times are UTC (Oct 20, 2026, PDT = UTC-7). dealer_id is the rooftop code; the seed replaces it with the dealer's id.
+deal_number: DT-10482
+dealer_code: HM-SJ
+source: dms_simulator
+events:
+  - {at: "2026-10-20T16:31:12Z", actor: SP-05, type: DEAL_CREATED,
+     payload: {dealer_id: HM-SJ, deal_number: DT-10482, channel: showroom, salesperson_ref: SP-05}}
+  - {at: "2026-10-20T16:36:40Z", actor: SP-05, type: CUSTOMER_ATTACHED,
+     payload: {customer_initials: MA, state_code: CA}}
+  - {at: "2026-10-20T16:52:05Z", actor: SP-05, type: VEHICLE_SELECTED,
+     payload: {vin: SYNHR2KLMA0010482, year: 2026, make: Toyota, model: RAV4, trim: XLE, condition: new, odometer: 12,
+               gvwr_lbs: 4400, msrp: "35900.00", book_value: "34000.00",
+               manufacturer_warranty: {months: 36, miles: 36000, in_service_date: "2026-10-20"}}}
+  - {at: "2026-10-20T17:02:18Z", actor: SP-05, type: PRICE_QUOTED,
+     payload: {vehicle_price: "34000.00", fees: [], total_price: "34000.00"}}
+  - {at: "2026-10-20T17:05:00Z", actor: CUSTOMER, type: PRICE_ACCEPTED,
+     payload: {vehicle_price: "34000.00", fees: [], total_price: "34000.00", acceptance_method: signed_worksheet}}
+  - {at: "2026-10-20T17:07:30Z", actor: FM-02, type: FINANCE_TERMS_PROPOSED,
+     payload: {apr: "7.900", term_months: 60, down_payment: "6000.00", lender_ref: PCCU}}
+  - {at: "2026-10-20T17:12:10Z", actor: FM-02, type: CREDIT_APP_SUBMITTED, payload: {lender_refs: [PCCU]}}
+  - {at: "2026-10-20T17:20:00Z", actor: PCCU, type: LENDER_DECISION,
+     payload: {lender_ref: PCCU, decision: approved, buy_rate: "7.900", max_amount: null, max_term: null, conditions: []}}
+  - {at: "2026-10-20T17:28:20Z", actor: FM-02, type: DISCLOSURE_PRESENTED,
+     payload: {disclosure_type: itemized_price_and_products, version: v1, acknowledged: true}}
+  - {at: "2026-10-20T17:30:00Z", actor: CUSTOMER, type: TERMS_ACCEPTED,
+     payload: {total_price: "34000.00", product_ids: [], apr: "7.900", term_months: 60, monthly_payment: "566.40",
+               acceptance_method: e_signature}}
+  - {at: "2026-10-20T17:38:45Z", actor: FM-02, type: PRODUCT_MENU_PRESENTED,
+     payload: {options: [{product_type: VSC, price: "2400.00", term_months: 72},
+                         {product_type: GAP, price: "900.00", term_months: 72},
+                         {product_type: APPEARANCE, price: "799.00", term_months: 60},
+                         {product_type: MAINTENANCE, price: "949.00", term_months: 36},
+                         {product_type: TIRE_WHEEL, price: "849.00", term_months: 60},
+                         {product_type: THEFT, price: "349.00", term_months: 60}],
+               payment_options: []}}
+  - {at: "2026-10-20T17:40:00Z", actor: FM-02, type: PRODUCT_ADDED,
+     payload: {product_id: P-900001, product_type: GAP, provider: ShieldPoint, price: "900.00", dealer_cost: "297.00",
+               term_months: 72, term_miles: null, coverage: {max_benefit: "50000.00", deductible: null, description: null},
+               consent: {method: e_signature, captured_at: "2026-10-20T17:40:00Z"}}}
+  - {at: "2026-10-20T17:40:50Z", actor: FM-02, type: PRODUCT_ADDED,
+     payload: {product_id: P-900002, product_type: VSC, provider: DriveCare, price: "2400.00", dealer_cost: "1320.00",
+               term_months: 72, term_miles: 75000, coverage: null,
+               consent: {method: e_signature, captured_at: "2026-10-20T17:40:50Z"}}}
+  - {at: "2026-10-20T17:41:30Z", actor: CUSTOMER, type: PRODUCT_DECLINED, payload: {product_type: APPEARANCE}}
+  - {at: "2026-10-20T17:42:00Z", actor: CUSTOMER, type: PRODUCT_DECLINED, payload: {product_type: MAINTENANCE}}
+  - {at: "2026-10-20T17:42:40Z", actor: CUSTOMER, type: PRODUCT_DECLINED, payload: {product_type: TIRE_WHEEL}}
+  - {at: "2026-10-20T17:43:10Z", actor: CUSTOMER, type: PRODUCT_DECLINED, payload: {product_type: THEFT}}
+  - {at: "2026-10-20T17:55:00Z", actor: FM-02, type: TERM_CHANGED, payload: {from: 60, to: 72, reason_code: null}}
+  - {at: "2026-10-20T18:00:15Z", actor: SYSTEM, type: DOCUMENT_ATTACHED,
+     payload: {doc_type: buyers_order, signed: true, doc_sha256: 0e9b1c7a0f6d1f3e8c5b2a4d6e8f0a1b3c5d7e9f1a3b5c7d9e1f3a5b7c9d1e3f}}
+  - {at: "2026-10-20T18:02:15Z", actor: SYSTEM, type: DOCUMENT_ATTACHED,
+     payload: {doc_type: retail_installment_contract, signed: true, doc_sha256: 1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f809}}
+  - {at: "2026-10-20T18:04:15Z", actor: SYSTEM, type: DOCUMENT_ATTACHED,
+     payload: {doc_type: gap_contract, signed: true, doc_sha256: 2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a}}
+  - {at: "2026-10-20T18:06:15Z", actor: SYSTEM, type: DOCUMENT_ATTACHED,
+     payload: {doc_type: vsc_contract, signed: true, doc_sha256: 3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b}}
+  - {at: "2026-10-20T18:10:00Z", actor: CUSTOMER, type: CONTRACT_SIGNED,
+     payload: {contract_date: "2026-10-20",
+               final_terms: {apr: "7.900", term_months: 72, amount_financed: "31300.00", monthly_payment: "547.26",
+                             products: [P-900001, P-900002]}}}
