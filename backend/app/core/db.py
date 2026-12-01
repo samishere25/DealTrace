@@ -7,14 +7,21 @@ the parameterised form of SET LOCAL, so row-level security policies see the call
 
 from __future__ import annotations
 
+import uuid
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, contextmanager
+from datetime import datetime
+from decimal import Decimal
+from typing import Annotated, Any, ClassVar
 from uuid import UUID
 
 from fastapi import Request
-from sqlalchemy import Engine, create_engine, text
+from sqlalchemy import CHAR, DateTime, Engine, Numeric, create_engine, text
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
-from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+from sqlalchemy.orm import DeclarativeBase, Session, mapped_column, sessionmaker
+from uuid6 import uuid7
 
 from app.core.config import DbRole, get_settings
 from app.core.otel import instrument_sqlalchemy
@@ -25,8 +32,27 @@ _async_engines: dict[DbRole, AsyncEngine] = {}
 _sync_engines: dict[DbRole, Engine] = {}
 
 
+def new_id() -> uuid.UUID:
+    """UUIDv7 primary keys, generated in Python so they sort by time (spec section 4)."""
+    return uuid.UUID(bytes=uuid7().bytes)
+
+
+UUIDPK = Annotated[uuid.UUID, mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=new_id)]
+UUIDCol = Annotated[uuid.UUID, mapped_column(PG_UUID(as_uuid=True))]
+Money = Annotated[Decimal, mapped_column(Numeric(12, 2))]
+Rate = Annotated[Decimal, mapped_column(Numeric(6, 3))]
+Ratio = Annotated[Decimal, mapped_column(Numeric(8, 4))]
+Hash64 = Annotated[str, mapped_column(CHAR(64))]
+Json = Annotated[dict[str, Any], mapped_column(JSONB)]
+TZ = Annotated[datetime, mapped_column(DateTime(timezone=True))]
+CreatedAt = Annotated[datetime, mapped_column(DateTime(timezone=True), server_default=text("now()"))]
+
+
 class Base(DeclarativeBase):
-    """Declarative base for every model (tables arrive in phase 1)."""
+    """Declarative base for every model. Migrations are hand-written SQL; models mirror them
+    (tests/integration/test_schema.py fails if the two drift)."""
+
+    type_annotation_map: ClassVar[dict[Any, Any]] = {uuid.UUID: PG_UUID(as_uuid=True), dict[str, Any]: JSONB}
 
 
 def async_engine(role: DbRole = "app") -> AsyncEngine:

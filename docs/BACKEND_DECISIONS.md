@@ -1,0 +1,32 @@
+# Backend decisions where the spec was silent or the world changed
+
+Each entry says what the spec says, what was built, and why. Change any of these by editing the code and
+this file together.
+
+## Phase 0
+
+| Topic | Spec | Built | Why |
+|---|---|---|---|
+| MinIO image | `minio/minio`, `minio/mc` | `cgr.dev/chainguard/minio` for both `minio` and `minio-init` | Official MinIO images are no longer published on Docker Hub or quay.io. Chainguard rebuilds MinIO from source and ships `mc` and `bash` in the same image. |
+| SQLAlchemy version | "SQLAlchemy 2.0" | pinned `>=2.0.36,<2.1` | OpenTelemetry's SQLAlchemy instrumentation does not support 2.1, so database spans would be missing. |
+| XGBoost package | XGBoost | `xgboost-cpu` | Official CPU-only wheel with the same `xgboost` import; avoids a ~200 MB GPU dependency. |
+| Roles script | `initdb/00-roles.sql` (section 4) vs `00-roles.sh` (phase 0 prompt) | `backend/initdb/00-roles.sh` | Passwords come from environment variables, which a `.sql` init file cannot read. |
+| Extensions | Created by phase 1's first migration | Also created by `00-roles.sh` as superuser | `vector` needs superuser; the migration repeats them with `IF NOT EXISTS`. |
+| Unhandled errors | Error codes list has no 500 | `internal_error` (HTTP 500) with a generic message | Every response keeps the `{error: {code, message}}` shape. |
+
+## Phase 1
+
+| Topic | Spec | Built | Why |
+|---|---|---|---|
+| `user_roles` primary key | No PK listed | `id uuid PRIMARY KEY`; `UNIQUE NULLS NOT DISTINCT (user_id, role, dealer_id)` | The ORM needs a key; `dealer_id` is nullable so it cannot be part of a PK. NULLS NOT DISTINCT keeps one group-wide grant per role. |
+| `fi_manager` scope | "always dealer-scoped" | CHECK `role <> 'fi_manager' OR dealer_id IS NOT NULL` | Enforced in the database. |
+| `created_at` columns | Not listed on `watchlist_items`, `threshold_suggestions`, `rule_retirement_proposals`, `ai_draft_runs`, `event_hash_checkpoints` | Added, `DEFAULT now()` | `v_regulatory_inbox` must be newest first; checkpoints and model calls need a time. |
+| RLS policy expression | `dealer_group_id = current_setting('app.dealer_group_id')::uuid` | `dealer_group_id = dealtrace_current_group()`, which is `NULLIF(current_setting('app.dealer_group_id', true), '')::uuid` | With no tenant set, queries return no rows instead of raising an error. Still fails closed. |
+| Tenant tables | "carry dealer_group_id NOT NULL" | RLS on the 17 tables with `dealer_group_id NOT NULL`, plus `assistant_messages` through its thread | `users` (spec: no RLS), `outbox` and `audit_log` (nullable, global rows) and `dealer_groups` (the tenant registry, needed by per-group workers) have no RLS. |
+| `api_clients` lookup | RLS, but ingestion finds the client by key before the tenant is known | RLS as specified | Phase 2 needs a narrow `SECURITY DEFINER` lookup by `key_hash` (or the owner role) for the X-API-Key dependency. |
+| "Open-like" findings | Partial UNIQUE (deal_id, rule_id) "where status is open-like" | `open`, `in_review`, `confirmed`, `escalated` | Statuses in which the finding is still live; a new fire must not open a second one. |
+| Append-only TRUNCATE | Statement trigger | Trigger on all four tables | For `deal_events` a plain `TRUNCATE` is refused first by the foreign key from `deal_versions`; with `CASCADE` the trigger refuses it. |
+| `findings.public_id` | `F-` + a sequence | `DEFAULT 'F-' || nextval('finding_public_id_seq')`, sequence starts at 1 | Phase 7 sets the sequence start if the hero findings must be F-2291 to F-2294. |
+| Assistant read grants | "SELECT on read models, rules, citations and sections" | dealer_groups, dealers, deals, deal_events, deal_versions, deal_current, evaluations, findings, rules, rule_versions, rule_citations, legal_sources, legal_documents, document_versions, document_sections, product_price_scores | Exactly the data the nine tools in 12.4 read. No users, refresh_tokens, api_clients, audit_log or injected_issues. |
+| `dealtrace_eval` grants | SELECT injected_issues, findings, evaluations; INSERT eval_runs | Exactly that | Phase 9 may need `rules` (to map rule keys); revisit then. |
+| Downgrade of 0001 | — | Keeps the extensions | They belong to the superuser that created them in `00-roles.sh`. |

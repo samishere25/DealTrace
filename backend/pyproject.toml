@@ -96,6 +96,8 @@ ignore = ["S101"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S105", "S106", "S108"]
+# Database tests: long literal SQL, and table names interpolated only from fixed lists in the test itself.
+"tests/integration/**" = ["S105", "S106", "S108", "E501", "S608"]
 
 [tool.mypy]
 python_version = "3.11"
