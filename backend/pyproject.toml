@@ -1,0 +1,118 @@
+[project]
+name = "dealtrace-backend"
+version = "0.1.0"
+description = "DealTrace F&I compliance auditor: API, workers and engines"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    # API
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "sse-starlette>=2.1",
+    # Schemas and settings
+    "pydantic>=2.9",
+    "pydantic-settings>=2.6",
+    # Database
+    # 2.0 per spec section 3; OpenTelemetry's SQLAlchemy instrumentation supports < 2.1
+    "sqlalchemy[asyncio]>=2.0.36,<2.1",
+    "psycopg[binary]>=3.2",
+    "alembic>=1.14",
+    "pgvector>=0.3",
+    "uuid6>=2024.7",
+    # Jobs
+    "celery[redis]>=5.4",
+    "redis>=5.2",
+    # Object storage
+    "boto3>=1.35",
+    # Hashing
+    "rfc8785>=0.1.4",
+    # Auth
+    "pyjwt>=2.10",
+    "argon2-cffi>=23.1",
+    # HTTP and parsing
+    "httpx>=0.28",
+    "tenacity>=9.0",
+    "selectolax>=0.3.27",
+    "pdfplumber>=0.11",
+    "feedparser>=6.0",
+    # AI
+    "langchain-mistralai>=0.2",
+    "langgraph>=0.2",
+    # ML and data (xgboost-cpu is the official CPU-only XGBoost wheel, same `xgboost` import)
+    "scikit-learn>=1.5",
+    "xgboost-cpu>=2.1",
+    "pandas>=2.2",
+    "numpy>=2.0",
+    "joblib>=1.4",
+    # Rules graph and diff
+    "networkx>=3.4",
+    "deepdiff>=8.0",
+    # CLI
+    "typer>=0.15",
+    # Observability
+    "opentelemetry-sdk>=1.28",
+    "opentelemetry-exporter-otlp-proto-grpc>=1.28",
+    "opentelemetry-instrumentation-fastapi>=0.49b0",
+    "opentelemetry-instrumentation-sqlalchemy>=0.49b0",
+    "opentelemetry-instrumentation-celery>=0.49b0",
+    "opentelemetry-instrumentation-httpx>=0.49b0",
+    "opentelemetry-instrumentation-redis>=0.49b0",
+    "structlog>=24.4",
+]
+
+[project.scripts]
+dealtrace = "app.cli:app"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "hypothesis>=6.118",
+    "testcontainers[postgres,redis,minio]>=4.8",
+    "respx>=0.21",
+    "numpy-financial>=1.0",
+    "ruff>=0.8",
+    "mypy>=1.13",
+    "pre-commit>=4.0",
+    "pip-audit>=2.7",
+    "boto3-stubs[s3]>=1.35",
+    "celery-types>=0.22",
+]
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+extend-exclude = ["alembic/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "S", "ASYNC"]
+ignore = ["S101"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S105", "S106", "S108"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+packages = ["app"]
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["testcontainers.*", "deepdiff.*", "selectolax.*", "feedparser.*", "pdfplumber.*", "uuid6.*", "rfc8785.*", "pgvector.*", "sklearn.*", "xgboost.*", "joblib.*", "networkx.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = [
+    "live: calls real external services (Mistral, Open States); skipped by make check",
+    "integration: needs Docker for Testcontainers",
+]
+filterwarnings = ["error::pytest.PytestUnraisableExceptionWarning"]

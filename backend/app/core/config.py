@@ -1,0 +1,82 @@
+"""Application settings (spec section 4), read from the environment and backend/.env."""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import AliasChoices, Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+APP_VERSION = "0.1.0"
+
+DbRole = Literal["owner", "app", "assistant", "sim", "eval"]
+
+
+class Settings(BaseSettings):
+    """Every variable in backend/.env.example. Secrets are SecretStr so they never print."""
+
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    app_env: Literal["local", "test", "demo"] = "local"
+
+    database_url: SecretStr = SecretStr("")
+    database_url_owner: SecretStr = SecretStr("")
+    database_url_assistant: SecretStr = SecretStr("")
+    database_url_sim: SecretStr = SecretStr("")
+    database_url_eval: SecretStr = SecretStr("")
+
+    redis_url: str = "redis://localhost:6379/0"
+
+    s3_endpoint_url: str = "http://localhost:9000"
+    s3_access_key: SecretStr = SecretStr("")
+    s3_secret_key: SecretStr = SecretStr("")
+    s3_bucket_docs: str = "dealtrace-docs"
+    s3_bucket_models: str = "dealtrace-models"
+
+    jwt_secret: SecretStr = SecretStr("")
+    jwt_access_ttl_min: int = 15
+    jwt_refresh_ttl_days: int = 7
+
+    mistral_api_key: SecretStr | None = None
+    # MISTRAL_MODEL is the prototype's name and is still read as a fallback.
+    mistral_chat_model: str = Field(
+        default="mistral-small-latest",
+        validation_alias=AliasChoices("MISTRAL_CHAT_MODEL", "MISTRAL_MODEL"),
+    )
+    mistral_embed_model: str = "mistral-embed"
+    openstates_api_key: SecretStr | None = None
+
+    ingest_api_key: SecretStr = SecretStr("")
+
+    regwatch_mode: Literal["live", "replay"] = "replay"
+    llm_cache_mode: Literal["off", "read", "readwrite"] = "off"
+
+    otel_exporter_otlp_endpoint: str = ""
+    otel_service_name: str = "dealtrace-api"
+
+    cors_origins: str = "http://localhost:5173"
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    def database_url_for(self, role: DbRole) -> str:
+        """Connection URL for one database role. The app role uses DATABASE_URL."""
+        by_role: dict[DbRole, SecretStr] = {
+            "owner": self.database_url_owner,
+            "app": self.database_url,
+            "assistant": self.database_url_assistant,
+            "sim": self.database_url_sim,
+            "eval": self.database_url_eval,
+        }
+        url = by_role[role].get_secret_value()
+        if not url:
+            env = "DATABASE_URL" if role == "app" else f"DATABASE_URL_{role.upper()}"
+            raise RuntimeError(f"{env} is not set. Run `make secrets` to create backend/.env.")
+        return url
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
