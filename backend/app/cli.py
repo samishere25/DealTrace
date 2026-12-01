@@ -102,11 +102,16 @@ def seed(
 
 sim_app = typer.Typer(help="Synthetic data exports (SYNTHETIC_DATA_SPEC).", no_args_is_help=True)
 app.add_typer(sim_app, name="sim")
-DEFAULT_BATCHES = {"synthetic_v1": (42, 2000, 20000, True), "synthetic_v1_holdout": (4242, 1000, 30000, False)}
+DEFAULT_BATCHES = {
+    "synthetic_v1": (42, 2000, 20000, True),
+    "synthetic_v1_holdout": (4242, 1000, 30000, False),
+}
 
 
 @sim_app.command("export")
-def sim_export(batch: Annotated[str, typer.Option(help="synthetic_v1 or synthetic_v1_holdout")] = "synthetic_v1") -> None:
+def sim_export(
+    batch: Annotated[str, typer.Option(help="synthetic_v1 or synthetic_v1_holdout")] = "synthetic_v1",
+) -> None:
     """Write data/exports/<batch>/ (CSV + Parquet, manifest with SHA-256) in the spec catalog format, then validate."""
     from pathlib import Path
 
@@ -119,10 +124,67 @@ def sim_export(batch: Annotated[str, typer.Option(help="synthetic_v1 or syntheti
     seed_value, deals, start, hero = DEFAULT_BATCHES[batch]
     root = Path(__file__).resolve().parents[1]
     cfg = reference.load_cfg(root)
-    tables = sim_batch.build(cfg, batch, seed_value, deals, start, hero)
+    tables = sim_batch.build(cfg, batch, seed_value, deals, start, hero)  # type: ignore[no-untyped-call]
     out = export.write_batch(root, batch, seed_value, deals, start, tables, cfg)
-    typer.echo(f"wrote {out}: {len(tables['deals'])} deals, {len(tables['events'])} events, {len(tables['labels'])} labels")
-    raise typer.Exit(validate.run(root, batch, cfg))
+    typer.echo(
+        f"wrote {out}: {len(tables['deals'])} deals, {len(tables['events'])} events, {len(tables['labels'])} labels"
+    )
+    raise typer.Exit(validate.run(root, batch, cfg))  # type: ignore[no-untyped-call]
+
+
+legal_app = typer.Typer(help="Official legal documents (spec 11, 14.4).", no_args_is_help=True)
+app.add_typer(legal_app, name="legal")
+regwatch_app = typer.Typer(help="RegWatch maintenance.", no_args_is_help=True)
+app.add_typer(regwatch_app, name="regwatch")
+
+
+@legal_app.command("fetch-seed")
+def legal_fetch_seed() -> None:
+    """Fetch the tracked official documents once into data/regwatch_seed/ (network; about one request a second)."""
+    from app.regwatch.replay import SEED, fetch_seed
+
+    docs = fetch_seed()
+    typer.echo(f"saved {len(docs)} documents and {SEED / 'manifest.yaml'}")
+    for d in docs:
+        typer.echo(f"  {d['external_id']:<24} {d['instrument_type']:<16} {d['status']}")
+
+
+@legal_app.command("load-seed")
+def legal_load_seed() -> None:
+    """Load data/regwatch_seed/ into the database without the network (replay mode)."""
+    from app.core.config import get_settings
+    from app.core.db import sync_tenant_session
+    from app.core.storage import docs_bucket, put_bytes
+    from app.regwatch.embed import embedder_from
+    from app.regwatch.replay import load_seed
+
+    bucket = docs_bucket()
+    with sync_tenant_session(None) as session:
+        report = load_seed(
+            session, store=lambda k, b, m: put_bytes(bucket, k, b, m), embedder=embedder_from(get_settings())
+        )
+    typer.echo(
+        f"{report.documents} documents, {report.new_versions} new versions, {report.sections} sections, "
+        f"{report.embedded} embedded, {report.status_changes} status changes"
+    )
+
+
+@regwatch_app.command("embed")
+def regwatch_embed() -> None:
+    """Embed every stored section that has no embedding yet (needs MISTRAL_API_KEY in backend/.env)."""
+    from app.core.config import get_settings
+    from app.core.db import sync_tenant_session
+    from app.regwatch.embed import embed_missing, embedder_from
+
+    embedder = embedder_from(get_settings())
+    if embedder is None:
+        typer.echo(
+            "MISTRAL_API_KEY is not set. Add it to backend/.env yourself, then run this again.", err=True
+        )
+        raise typer.Exit(1)
+    with sync_tenant_session(None) as session:
+        n = embed_missing(session, embedder)
+    typer.echo(f"embedded {n} sections")
 
 
 @app.command("rebuild-projections")

@@ -77,3 +77,19 @@ this file together.
 | customer_exposure | DATA.md: 39,402.96 - 33,984.00 | Final total of payments minus the first agreed version's total, floored at 0 | Matches the hero number exactly. refund_exposure is the sum of open findings' exposure (0 until phase 7). |
 | Deal status label | 'In review', 'Ready to fund', 'Funded', 'On hold' | cancelled/unwound -> On hold; open findings -> In review; contracted -> Ready to fund; else In review; Funded never (no funding events in v1) | The frontend vocabulary from the projection plus findings. |
 | Synthetic jobs | Celery job with progress in job_runs | `job_runs.stats` holds params, progress, stage, result and the caller's dealer group; the worker posts to `http://api:8000` | job_runs has no tenant column. |
+
+## Phase 5
+
+| Topic | Spec | Built | Why |
+|---|---|---|---|
+| Sections with two texts | Not covered | Civ. Code §2982, §2985.8 and Veh. Code §11709.2 are stored as two documents each: `<id>@until-2026-10-01` (operative, then repealed on 2026-10-01) and `<id>@from-2026-10-01` (operative) | User decision 2026-12-01. SB 766 amended these sections and also repealed-and-added them; leginfo lists both texts. The old text itself says "shall remain in effect only until October 1, 2026". Deals before Oct 1 are judged by the old text. |
+| Reaching those texts | Section display pages | leginfo's version list is a JSF page; each version is opened with the same form post a browser makes, on a fresh session, at most one request every 2 seconds | A second choice on the same session is refused (403). |
+| Withdrawal matching | Same RIN and a withdrawal statement | Same RIN, or the same CFR part, and a withdrawal statement | FR 2026-02866 withdraws the CARS Rule (16 CFR 463, RIN 3084-AB72) but lists only RINs 3084-AB60 and 3084-AB74. The CFR part is in the Federal Register's own data. |
+| FTC CARS Rule in the seed | Starts as vacated | FR 2023-27997 loads as published (2024-01-04), then vacated on 2025-01-27, entered as a person's change with the rule's own stored text as evidence; FR 2026-02866 then withdraws it on 2026-02-12 | Court decisions are entered by a person (spec 8.2); no court document is stored in v1. |
+| In-force date of long-standing sections | Not given | Taken from the section's history note: an explicit "Effective <date>", otherwise January 1 after the statute year (Cal. Const. art. IV §8(c)); §2982.12 is in force from 2025-01-01 | Using the retrieval date would have made GAP rules inapplicable to October and November deals. |
+| CARS Act sections | §§1784.20-1784.44 | Fetched every number; 12 exist (1784.20-23, .28, .30-31, .40-44), exactly the DMV manual's list; all operative from 2026-10-01, enacted by SB 766 (effective 2026-01-01) | Numbers in between do not exist on leginfo. |
+| SB 766 bill document | Chaptered bill | The bill page's visible text is short (the full text loads separately); it is kept as the `enacted_by` reference only | Rule cards cite the codified sections, never the bill. |
+| HTML parser | selectolax | selectolax's lexbor backend | The default (Modest) backend is removed in selectolax 1.0. |
+| History notes | — | Kept in the section text ("(Amended by Stats. ...)"), excluded from subdivision spans | They date the text, and quotes never run into them. |
+| Embeddings | mistral-embed in batches of 32 | Skipped with a warning when MISTRAL_API_KEY is missing; `dealtrace regwatch embed` fills them later; watchlist relevance falls back to a keyword score | Spec 15 phase 5 step 2. |
+| Routers | Routers call services; only repositories touch the database | RegWatch's read endpoints query in the router module | Kept small for now; moving them to `regwatch/repository.py` is listed for phase 11 hardening. |

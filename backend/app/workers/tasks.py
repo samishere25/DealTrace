@@ -97,6 +97,35 @@ def synthetic_generate(job_id: str) -> dict[str, object]:
         raise
 
 
+@celery_app.task(name="regwatch.poll")
+def regwatch_poll(system: str) -> dict[str, object]:
+    """One source poll (spec 11.6); replay mode reads data/regwatch_seed/."""
+    from app.core.config import get_settings
+    from app.regwatch.pollers import poll
+
+    with sync_tenant_session(None) as session:
+        r = poll(session, system, get_settings())
+    log.info(
+        "regwatch_polled", source=system, mode=r.mode, documents=r.documents, new_versions=r.new_versions
+    )
+    return {
+        "source": r.source,
+        "mode": r.mode,
+        "documents": r.documents,
+        "new_versions": r.new_versions,
+        "skipped": r.skipped,
+    }
+
+
+@celery_app.task(name="legal_status.advance_dates")
+def legal_status_advance_dates() -> int:
+    """Daily 00:05 PT: enacted -> operative and published -> effective when their date arrives."""
+    from app.regwatch.legal_status import advance_dates
+
+    with sync_tenant_session(None) as session:
+        return len(advance_dates(session))
+
+
 def enqueue_outbox(outbox_id: int | None) -> None:
     """Called after the append transaction commits. A broker outage is not an error: the sweeper retries."""
     if outbox_id is None:

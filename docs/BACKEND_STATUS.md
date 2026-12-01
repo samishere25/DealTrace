@@ -11,6 +11,7 @@ the "Done when" checks that need the running stack are listed here and run in on
 | 2 Auth, tenancy, audit | phase 2 | done | pending |
 | 3 Event store and finance engine | phase 3 | done (hero v1-v3 via projector, finance cross-check) | pending |
 | 4 Ingestion, simulator, seed, deal API | phase 4 | done (both batches regenerated in catalog format; 53/53 and 52/52 checks) | pending |
+| 5 RegWatch ingestion and legal status | phase 5 | done (22 official documents fetched into data/regwatch_seed; parsing and sections checked offline) | pending |
 
 ## Pending Docker pass
 
@@ -41,3 +42,15 @@ Phase 4 items to confirm:
 - `make up && make seed` finishes in under 10 minutes; `GET /api/v1/deals/DT-10482` shows the three payments.
 - `POST /api/v1/synthetic/jobs` (as Alex Morgan, admin) runs in the worker and reports progress.
 - The image now contains `data/` (calibration, reference tables, scenarios) for the seed.
+
+Phase 5 items to confirm:
+- `tests/integration/test_regwatch_load.py`: load-seed gives §1784.28 operative from 2026-10-01, the FTC CARS Rule
+  withdrawn on 2026-02-12 with FR 2026-02866 as evidence, the old §2982 text repealed on 2026-10-01, and a
+  second load creates no versions.
+- `make up`, then inside the api container: `dealtrace legal load-seed` (raw files land in MinIO), then
+  `dealtrace regwatch embed` once MISTRAL_API_KEY is set; sections then become searchable by vector.
+- Beat: the four pollers and `legal_status.advance_dates` appear in the beat log; in replay mode a poll is a no-op
+  after the first load.
+
+Team tasks (spec 16): check each text in `backend/data/regwatch_seed/` against leginfo and the Federal Registe
+and confirm the retrieval dates in `manifest.yaml`; confirm which version of §2982, §2985.8 and §11709.2 is which.

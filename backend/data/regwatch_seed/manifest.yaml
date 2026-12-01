@@ -1,0 +1,464 @@
+retrieved_on: '2026-12-01'
+note: Fetched once by `dealtrace legal fetch-seed`. The team checks each text against
+  the official source.
+documents:
+- file: ca/202520260SB766.html
+  mime_type: text/html
+  url: https://leginfo.legislature.ca.gov/faces/billTextClient.xhtml?bill_id=202520260SB766
+  etag: null
+  last_modified: null
+  retrieved_at: '2026-12-01T17:07:39.692120+00:00'
+  source: ca_leginfo
+  instrument_type: bill
+  external_id: 202520260SB766
+  citation: SB 766 (Stats. 2025, Ch. 354)
+  title: 'SB 766: California Combating Auto Retail Scams (CARS) Act'
+  status: chaptered
+  effective_on: '2026-01-01'
+  parse_kind: leginfo_bill
+- file: ca/CIV-1784.20.html
+  mime_type: text/html
+  url: https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=CIV&sectionNum=1784.20
+  etag: null
+  last_modified: null
+  retrieved_at: '2026-12-01T17:07:40.168020+00:00'
+  source: ca_leginfo
+  instrument_type: statute_section
+  external_id: CIV-1784.20
+  citation: Cal. Civ. Code § 1784.20
+  title: Cal. Civ. Code § 1784.20
+  section_number: '1784.20'
+  parse_kind: leginfo_section
+  status: operative
+  effective_on: '2026-10-01'
+  enacted_on: '2026-01-01'
+  operative_on: '2026-10-01'
+  enacted_by: 202520260SB766
+- file: ca/CIV-1784.21.html
+  mime_type: text/html
+  url: https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=CIV&sectionNum=1784.21
+  etag: null
+  last_modified: null
+  retrieved_at: '2026-12-01T17:07:42.679011+00:00'
+  source: ca_leginfo
+  instrument_type: statute_section
+  external_id: CIV-1784.21
+  citation: Cal. Civ. Code § 1784.21
+  title: Cal. Civ. Code § 1784.21
+  section_number: '1784.21'
+  parse_kind: leginfo_section
+  status: operative
+  effective_on: '2026-10-01'
+  enacted_on: '2026-01-01'
+  operative_on: '2026-10-01'
+  enacted_by: 202520260SB766
+- file: ca/CIV-1784.22.html
+  mime_type: text/html
+  url: https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=CIV&sectionNum=1784.22
+  etag: null
+  last_modified: null
+  retrieved_at: '2026-12-01T17:07:44.689792+00:00'
+  source: ca_leginfo
+  instrument_type: statute_section
+  external_id: CIV-1784.22
+  citation: Cal. Civ. Code § 1784.22
+  title: Cal. Civ. Code § 1784.22
+  section_number: '1784.22'
+  parse_kind: leginfo_section
+  status: operative
+  effective_on: '2026-10-01'
+  enacted_on: '2026-01-01'
+  operative_on: '2026-10-01'
+  enacted_by: 202520260SB766
+- file: ca/CIV-1784.23.html
+  mime_type: text/html
+  url: https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=CIV&sectionNum=1784.23
+  etag: null
+  last_modified: null
+  retrieved_at: '2026-12-01T17:07:46.700945+00:00'
+  source: ca_leginfo
+  instrument_type: statute_section
+  external_id: CIV-1784.23
+  citation: Cal. Civ. Code § 1784.23
+  title: Cal. Civ. Code § 1784.23
+  section_number: '1784.23'
+  parse_kind: leginfo_section
+  status: operative
+  effective_on: '2026-10-01'
+  enacted_on: '2026-01-01'
+  operative_on: '2026-10-01'
+  enacted_by: 202520260SB766
+- file: ca/CIV-1784.28.html
+  mime_type: text/html
+  url: https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=CIV&sectionNum=1784.28
+  etag: null
+  last_modified: null
+  retrieved_at: '2026-12-01T17:07:56.702543+00:00'
+  source: ca_leginfo
+  instrument_type: statute_section
+  external_id: CIV-1784.28
+  citation: Cal. Civ. Code § 1784.28
+  title: Cal. Civ. Code § 1784.28
+  section_number: '1784.28'
+  parse_kind: leginfo_section
+  status: operative
+  effective_on: '2026-10-01'
+  enacted_on: '2026-01-01'
+  operative_on: '2026-10-01'
+  enacted_by: 202520260SB766
+- file: ca/CIV-1784.30.html
+  mime_type: text/html
+  url: https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=CIV&sectionNum=1784.30
+  etag: null
+  last_modified: null
+  retrieved_at: '2026-12-01T17:08:00.734138+00:00'
+  source: ca_leginfo
+  instrument_type: statute_section
+  external_id: CIV-1784.30
+  citation: Cal. Civ. Code § 1784.30
+  title: Cal. Civ. Code § 1784.30
+  section_number: '1784.30'
+  parse_kind: leginfo_section
+  status: operative
+  effective_on: '2026-10-01'
+  enacted_on: '2026-01-01'
+  operative_on: '2026-10-01'
+  enacted_by: 202520260SB766
+- file: ca/CIV-1784.31.html
+  mime_type: text/html
+  url: https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=CIV&sectionNum=1784.31
+  etag: null
+  last_modified: null
+  retrieved_at: '2026-12-01T17:08:02.758918+00:00'
+  source: ca_leginfo
+  instrument_type: statute_section
+  external_id: CIV-1784.31
+  citation: Cal. Civ. Code § 1784.31
+  title: Cal. Civ. Code § 1784.31
+  section_number: '1784.31'
+  parse_kind: leginfo_section
+  status: operative
+  effective_on: '2026-10-01'
+  enacted_on: '2026-01-01'
+  operative_on: '2026-10-01'
+  enacted_by: 202520260SB766
+- file: ca/CIV-1784.40.html
+  mime_type: text/html
+  url: https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=CIV&sectionNum=1784.40
+  etag: null
+  last_modified: null
+  retrieved_at: '2026-12-01T17:08:20.702861+00:00'
+  source: ca_leginfo
+  instrument_type: statute_section
+  external_id: CIV-1784.40
+  citation: Cal. Civ. Code § 1784.40
+  title: Cal. Civ. Code § 1784.40
+  section_number: '1784.40'
+  parse_kind: leginfo_section
+  status: operative
+  effective_on: '2026-10-01'
+  enacted_on: '2026-01-01'
+  operative_on: '2026-10-01'
+  enacted_by: 202520260SB766
+- file: ca/CIV-1784.41.html
+  mime_type: text/html
+  url: https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=CIV&sectionNum=1784.41
+  etag: null
+  last_modified: null
+  retrieved_at: '2026-12-01T17:08:22.714034+00:00'
+  source: ca_leginfo
+  instrument_type: statute_section
+  external_id: CIV-1784.41
+  citation: Cal. Civ. Code § 1784.41
+  title: Cal. Civ. Code § 1784.41
+  section_number: '1784.41'
+  parse_kind: leginfo_section
+  status: operative
+  effective_on: '2026-10-01'
+  enacted_on: '2026-01-01'
+  operative_on: '2026-10-01'
+  enacted_by: 202520260SB766
+- file: ca/CIV-1784.42.html
+  mime_type: text/html
+  url: https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=CIV&sectionNum=1784.42
+  etag: null
+  last_modified: null
+  retrieved_at: '2026-12-01T17:08:24.701052+00:00'
+  source: ca_leginfo
+  instrument_type: statute_section
+  external_id: CIV-1784.42
+  citation: Cal. Civ. Code § 1784.42
+  title: Cal. Civ. Code § 1784.42
+  section_number: '1784.42'
+  parse_kind: leginfo_section
+  status: operative
+  effective_on: '2026-10-01'
+  enacted_on: '2026-01-01'
+  operative_on: '2026-10-01'
+  enacted_by: 202520260SB766
+- file: ca/CIV-1784.43.html
+  mime_type: text/html
+  url: https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=CIV&sectionNum=1784.43
+  etag: null
+  last_modified: null
+  retrieved_at: '2026-12-01T17:08:26.735501+00:00'
+  source: ca_leginfo
+  instrument_type: statute_section
+  external_id: CIV-1784.43
+  citation: Cal. Civ. Code § 1784.43
+  title: Cal. Civ. Code § 1784.43
+  section_number: '1784.43'
+  parse_kind: leginfo_section
+  status: operative
+  effective_on: '2026-10-01'
+  enacted_on: '2026-01-01'
+  operative_on: '2026-10-01'
+  enacted_by: 202520260SB766
+- file: ca/CIV-1784.44.html
+  mime_type: text/html
+  url: https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=CIV&sectionNum=1784.44
+  etag: null
+  last_modified: null
+  retrieved_at: '2026-12-01T17:08:28.607773+00:00'
+  source: ca_leginfo
+  instrument_type: statute_section
+  external_id: CIV-1784.44
+  citation: Cal. Civ. Code § 1784.44
+  title: Cal. Civ. Code § 1784.44
+  section_number: '1784.44'
+  parse_kind: leginfo_section
+  status: operative
+  effective_on: '2026-10-01'
+  enacted_on: '2026-01-01'
+  operative_on: '2026-10-01'
+  enacted_by: 202520260SB766
+- file: ca/CIV-2982_until-2026-10-01.html
+  mime_type: text/html
+  url: https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?sectionNum=2982.&nodeTreePath=8.4.89.4&lawCode=CIV
+  etag: null
+  last_modified: null
+  retrieved_at: '2026-12-01T17:08:40.956946+00:00'
+  source: ca_leginfo
+  instrument_type: statute_section
+  external_id: CIV-2982@until-2026-10-01
+  citation: Cal. Civ. Code § 2982
+  title: Cal. Civ. Code § 2982 (in effect until Oct 1, 2026)
+  section_number: '2982'
+  parse_kind: leginfo_section
+  status: operative
+  effective_on: '2026-01-01'
+  enacted_on: '2026-01-01'
+  operative_on: '2026-01-01'
+  enacted_by: 202520260SB766
+  version_label: Amended by Stats. 2025, Ch. 354, Sec. 2.
+  then:
+  - status: repealed
+    effective_on: '2026-10-01'
+    recorded_by_type: system
+    note: The text says it remains in effect only until October 1, 2026
+- file: ca/CIV-2982_from-2026-10-01.html
+  mime_type: text/html
+  url: https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?sectionNum=2982.&nodeTreePath=8.4.89.4&lawCode=CIV
+  etag: null
+  last_modified: null
+  retrieved_at: '2026-12-01T17:08:40.959492+00:00'
+  source: ca_leginfo
+  instrument_type: statute_section
+  external_id: CIV-2982@from-2026-10-01
+  citation: Cal. Civ. Code § 2982
+  title: Cal. Civ. Code § 2982 (operative from Oct 1, 2026)
+  section_number: '2982'
+  parse_kind: leginfo_section
+  status: operative
+  effective_on: '2026-10-01'
+  enacted_on: '2026-01-01'
+  operative_on: '2026-10-01'
+  enacted_by: 202520260SB766
+  version_label: Repealed (in Sec. 2) and added by Stats. 2025, Ch. 354, Sec. 3.
+  then: []
+- file: ca/CIV-2982.12.html
+  mime_type: text/html
+  url: https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=CIV&sectionNum=2982.12
+  etag: null
+  last_modified: null
+  retrieved_at: '2026-12-01T17:08:43.835394+00:00'
+  source: ca_leginfo
+  instrument_type: statute_section
+  external_id: CIV-2982.12
+  citation: Cal. Civ. Code § 2982.12
+  title: Cal. Civ. Code § 2982.12
+  section_number: '2982.12'
+  parse_kind: leginfo_section
+  status: operative
+  effective_on: '2025-01-01'
+  enacted_on: null
+  operative_on: null
+  enacted_by: null
+- file: ca/CIV-2985.8_until-2026-10-01.html
+  mime_type: text/html
+  url: https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?sectionNum=2985.8.&nodeTreePath=8.4.89.6&lawCode=CIV
+  etag: null
+  last_modified: null
+  retrieved_at: '2026-12-01T17:08:55.236438+00:00'
+  source: ca_leginfo
+  instrument_type: statute_section
+  external_id: CIV-2985.8@until-2026-10-01
+  citation: Cal. Civ. Code § 2985.8
+  title: Cal. Civ. Code § 2985.8 (in effect until Oct 1, 2026)
+  section_number: '2985.8'
+  parse_kind: leginfo_section
+  status: operative
+  effective_on: '2026-01-01'
+  enacted_on: '2026-01-01'
+  operative_on: '2026-01-01'
+  enacted_by: 202520260SB766
+  version_label: Amended by Stats. 2025, Ch. 354, Sec. 4.
+  then:
+  - status: repealed
+    effective_on: '2026-10-01'
+    recorded_by_type: system
+    note: The text says it remains in effect only until October 1, 2026
+- file: ca/CIV-2985.8_from-2026-10-01.html
+  mime_type: text/html
+  url: https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?sectionNum=2985.8.&nodeTreePath=8.4.89.6&lawCode=CIV
+  etag: null
+  last_modified: null
+  retrieved_at: '2026-12-01T17:08:55.237830+00:00'
+  source: ca_leginfo
+  instrument_type: statute_section
+  external_id: CIV-2985.8@from-2026-10-01
+  citation: Cal. Civ. Code § 2985.8
+  title: Cal. Civ. Code § 2985.8 (operative from Oct 1, 2026)
+  section_number: '2985.8'
+  parse_kind: leginfo_section
+  status: operative
+  effective_on: '2026-10-01'
+  enacted_on: '2026-01-01'
+  operative_on: '2026-10-01'
+  enacted_by: 202520260SB766
+  version_label: Repealed (in Sec. 4) and added by Stats. 2025, Ch. 354, Sec. 5.
+  then: []
+- file: ca/VEH-11709.2_until-2026-10-01.html
+  mime_type: text/html
+  url: https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?sectionNum=11709.2.&nodeTreePath=8.7.1&lawCode=VEH
+  etag: null
+  last_modified: null
+  retrieved_at: '2026-12-01T17:09:08.254579+00:00'
+  source: ca_leginfo
+  instrument_type: statute_section
+  external_id: VEH-11709.2@until-2026-10-01
+  citation: Cal. Veh. Code § 11709.2
+  title: Cal. Veh. Code § 11709.2 (in effect until Oct 1, 2026)
+  section_number: '11709.2'
+  parse_kind: leginfo_section
+  status: operative
+  effective_on: '2026-01-01'
+  enacted_on: '2026-01-01'
+  operative_on: '2026-01-01'
+  enacted_by: 202520260SB766
+  version_label: Amended by Stats. 2025, Ch. 354, Sec. 8.
+  then:
+  - status: repealed
+    effective_on: '2026-10-01'
+    recorded_by_type: system
+    note: The text says it remains in effect only until October 1, 2026
+- file: ca/VEH-11709.2_from-2026-10-01.html
+  mime_type: text/html
+  url: https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?sectionNum=11709.2.&nodeTreePath=8.7.1&lawCode=VEH
+  etag: null
+  last_modified: null
+  retrieved_at: '2026-12-01T17:09:08.256820+00:00'
+  source: ca_leginfo
+  instrument_type: statute_section
+  external_id: VEH-11709.2@from-2026-10-01
+  citation: Cal. Veh. Code § 11709.2
+  title: Cal. Veh. Code § 11709.2 (operative from Oct 1, 2026)
+  section_number: '11709.2'
+  parse_kind: leginfo_section
+  status: operative
+  effective_on: '2026-10-01'
+  enacted_on: '2026-01-01'
+  operative_on: '2026-10-01'
+  enacted_by: 202520260SB766
+  version_label: Repealed (in Sec. 8) and added by Stats. 2025, Ch. 354, Sec. 9.
+  then: []
+- file: fr/2023-27997.html
+  mime_type: text/html
+  url: https://www.federalregister.gov/documents/full_text/html/2024/01/04/2023-27997.html
+  etag: null
+  last_modified: Fri, 01 May 2026 09:36:07 GMT
+  retrieved_at: '2026-12-01T17:09:13.531437+00:00'
+  source: federal_register
+  instrument_type: final_rule
+  external_id: FR-2023-27997
+  citation: FR Doc. 2023-27997
+  title: Combating Auto Retail Scams Trade Regulation Rule
+  official_url: https://www.federalregister.gov/documents/2024/01/04/2023-27997/combating-auto-retail-scams-trade-regulation-rule
+  status: published
+  effective_on: '2024-01-04'
+  effective_date: '2024-07-30'
+  parse_kind: generic
+  metadata:
+    rins:
+    - 3084-AB72
+    cfr_parts:
+    - 16 CFR 463
+    action: Final rule.
+    abstract: The Federal Trade Commission ("FTC" or "Commission") is issuing this
+      Combating Auto Retail Scams Trade Regulation Rule ("CARS Rule," "Rule," or "Final
+      Rule") and Statement of Basis and Purpose ("SBP") related to the sale, financing,
+      and leasing of covered motor vehicles by covered motor vehicle dealers. The
+      Final Rule, among other things, prohibits motor vehicle dealers from making
+      certain misrepresentations in the course of selling, leasing, or arranging financing
+      for motor vehicles, requires accurate pricing disclosures in dealers' advertising
+      and sales communications, requires dealers to obtain consumers' express, informed
+      consent for charges, prohibits the sale of any add-on product or service that
+      confers no benefit to the consumer, and requires dealers to keep records of
+      certain advertisements and customer transactions.
+    publication_date: '2024-01-04'
+    document_number: 2023-27997
+  then:
+  - status: vacated
+    effective_on: '2025-01-27'
+    recorded_by_type: user
+    note: Vacated by the Fifth Circuit on 27 Jan 2025 (court decision entered by a
+      person)
+- file: fr/2026-02866.html
+  mime_type: text/html
+  url: https://www.federalregister.gov/documents/full_text/html/2026/02/12/2026-02866.html
+  etag: null
+  last_modified: Fri, 01 May 2026 10:36:11 GMT
+  retrieved_at: '2026-12-01T17:09:16.840040+00:00'
+  source: federal_register
+  instrument_type: final_rule
+  external_id: FR-2026-02866
+  citation: FR Doc. 2026-02866
+  title: Revision of the Negative Option Rule, Withdrawal of the CARS Rule, Removal
+    of the Non-Compete Rule To Conform These Rules to Federal Court Decisions
+  official_url: https://www.federalregister.gov/documents/2026/02/12/2026-02866/revision-of-the-negative-option-rule-withdrawal-of-the-cars-rule-removal-of-the-non-compete-rule-to
+  status: published
+  effective_on: '2026-02-12'
+  effective_date: '2026-02-12'
+  parse_kind: generic
+  metadata:
+    rins:
+    - 3084-AB60
+    - 3084-AB74
+    cfr_parts:
+    - 16 CFR 425
+    - 16 CFR 463
+    - 16 CFR 910
+    action: Final rule.
+    abstract: In light of Federal court decisions, the Federal Trade Commission ("FTC"
+      or "Commission") is taking final action to conform three of its recent rules
+      to the results ordered by the courts. First, the Commission is revising its
+      recently amended "Rule Concerning Recurring Subscriptions and Other Negative
+      Option Programs" ("Negative Option Rule") to recodify the text of the Negative
+      Option Rule as it existed before the effective date of the Commission's 2024
+      final rule amending it. Second, the Commission is withdrawing its final rule
+      titled "Combating Auto Retail Scams Trade Regulation Rule" ("CARS Rule"). Third,
+      the Commission is removing its "Non-Compete Clause Rule" ("Non-Compete Rule")
+      from the Code of Federal Regulations.
+    publication_date: '2026-02-12'
+    document_number: 2026-02866
+  then: []
