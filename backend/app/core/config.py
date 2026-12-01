@@ -38,6 +38,11 @@ class Settings(BaseSettings):
     jwt_access_ttl_min: int = 15
     jwt_refresh_ttl_days: int = 7
 
+    # Login protection (spec 13.5)
+    login_rate_limit_per_minute: int = 5
+    login_lockout_failures: int = 10
+    login_lockout_minutes: int = 15
+
     mistral_api_key: SecretStr | None = None
     # MISTRAL_MODEL is the prototype's name and is still read as a fallback.
     mistral_chat_model: str = Field(

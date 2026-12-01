@@ -13,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.core import health
+from app.core.cache import close_redis
 from app.core.config import APP_VERSION, get_settings
 from app.core.db import dispose_engines
 from app.core.errors import install_error_handlers
@@ -57,6 +58,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     log.info("api_started", version=APP_VERSION)
     yield
     await dispose_engines()
+    await close_redis()
 
 
 def create_app() -> FastAPI:
@@ -67,8 +69,13 @@ def create_app() -> FastAPI:
     app = FastAPI(title="DealTrace API", version=APP_VERSION, lifespan=lifespan)
     install_error_handlers(app)
 
+    from app.auth.router import router as auth_router
+    from app.tenancy.router import router as tenancy_router
+
     api = APIRouter(prefix="/api/v1")
     api.include_router(health.router)
+    api.include_router(auth_router)
+    api.include_router(tenancy_router)
     app.include_router(api)
 
     app.add_middleware(

@@ -30,3 +30,17 @@ this file together.
 | Assistant read grants | "SELECT on read models, rules, citations and sections" | dealer_groups, dealers, deals, deal_events, deal_versions, deal_current, evaluations, findings, rules, rule_versions, rule_citations, legal_sources, legal_documents, document_versions, document_sections, product_price_scores | Exactly the data the nine tools in 12.4 read. No users, refresh_tokens, api_clients, audit_log or injected_issues. |
 | `dealtrace_eval` grants | SELECT injected_issues, findings, evaluations; INSERT eval_runs | Exactly that | Phase 9 may need `rules` (to map rule keys); revisit then. |
 | Downgrade of 0001 | — | Keeps the extensions | They belong to the superuser that created them in `00-roles.sh`. |
+
+## Phase 2
+
+| Topic | Spec | Built | Why |
+|---|---|---|---|
+| `dealers.city` | Not in the `dealers` table | Migration 0012 adds `city text` | `frontend/src/types` `Dealer` has `city`, and spec 13 requires responses to match those types. |
+| API-key lookup under RLS | `api_clients` has RLS | `dealtrace_api_client_by_key(hash)`, `SECURITY DEFINER`, EXECUTE granted only to `dealtrace_app` | The key must be checked before the tenant is known; the function returns only the matching row. |
+| Roles at request time | Access JWT carries sub, dealer_group_id, roles | Claims are issued as specified, but every request reloads the user and roles from the database | A revoked role or deactivated account takes effect immediately, not after 15 minutes. |
+| Refresh reuse | "Rotated on every use" | Reusing a revoked refresh token revokes every live token of that user | Standard theft detection for rotating refresh tokens. |
+| Refresh cookie | httpOnly, SameSite=Strict | Name `dt_refresh`, path `/api/v1/auth`, `Secure` except when `APP_ENV` is `local` or `test` | Browsers accept it over plain http on localhost during development. |
+| Lockout response | "locks for 15 minutes" | 429 `rate_limited` with a clear message | Fits the spec's error codes; the IP limit and the account lock both answer 429. |
+| Lockout keys | Redis | Counters keyed by a SHA-256 prefix of the lower-cased email | Emails never sit in Redis. |
+| `User.role` in `/me` | Frontend shows one title | Highest of admin > compliance officer > legal reviewer > auditor > F&I manager, plus a `roles` list | The frontend type has a single `role` string; `roles` gives the full set. |
+| Notes on findings (13.3) | Row shows two marks | Compliance officer everywhere, F&I manager for own dealers | Spec 8.3: "An F&I manager can add notes and documents ... An auditor can only read." |

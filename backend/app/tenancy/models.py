@@ -26,6 +26,7 @@ class Dealer(Base):
     id: Mapped[UUIDPK]
     dealer_group_id: Mapped[UUID] = mapped_column(ForeignKey("dealer_groups.id", ondelete="RESTRICT"))
     name: Mapped[str] = mapped_column(Text)
+    city: Mapped[str | None] = mapped_column(Text)
     state_code: Mapped[str] = mapped_column(CHAR(2))
     license_no: Mapped[str | None] = mapped_column(Text)
     timezone: Mapped[str] = mapped_column(Text, server_default=text("'America/Los_Angeles'"))
