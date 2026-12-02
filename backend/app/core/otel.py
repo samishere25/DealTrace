@@ -5,7 +5,8 @@ from __future__ import annotations
 import logging
 import re
 import sys
-from collections.abc import Mapping, MutableMapping
+from collections.abc import Iterator, Mapping, MutableMapping
+from contextlib import contextmanager
 from typing import Any
 
 import structlog
@@ -106,3 +107,14 @@ def instrument_sqlalchemy(engine: Any) -> None:
     from opentelemetry.instrumentation.sqlalchemy import SQLAlchemyInstrumentor
 
     SQLAlchemyInstrumentor().instrument(engine=engine)
+
+
+@contextmanager
+def span(name: str, **attributes: Any) -> Iterator[Any]:
+    """A custom span (spec 14.1). Attribute values that are None are left out; it is a no-op without a provider."""
+    tracer = trace.get_tracer("dealtrace")
+    with tracer.start_as_current_span(name) as sp:
+        for k, v in attributes.items():
+            if v is not None:
+                sp.set_attribute(k, v if isinstance(v, str | bool | int | float) else str(v))
+        yield sp

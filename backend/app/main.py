@@ -17,6 +17,7 @@ from app.core.cache import close_redis
 from app.core.config import APP_VERSION, get_settings
 from app.core.db import dispose_engines
 from app.core.errors import install_error_handlers
+from app.core.middleware import BodySizeLimitMiddleware, SecurityHeadersMiddleware
 from app.core.otel import configure_logging, configure_tracing
 
 REQUEST_ID_HEADER = "x-request-id"
@@ -76,6 +77,7 @@ def create_app() -> FastAPI:
     from app.dms_sim.router import router as synthetic_router
     from app.events.router import router as events_router
     from app.ml.api import router as ml_router
+    from app.ops.router import router as ops_router
     from app.regwatch.inbox import router as inbox_router
     from app.regwatch.router import router as regwatch_router
     from app.review.router import router as review_router
@@ -96,6 +98,7 @@ def create_app() -> FastAPI:
     api.include_router(stream_router)
     api.include_router(audit_router)
     api.include_router(ml_router)
+    api.include_router(ops_router)
     api.include_router(assistant_router)
     api.include_router(synthetic_router)
     api.include_router(regwatch_router)
@@ -111,6 +114,8 @@ def create_app() -> FastAPI:
         expose_headers=["X-Request-ID"],
     )
     app.add_middleware(RequestIdMiddleware)
+    app.add_middleware(BodySizeLimitMiddleware)
+    app.add_middleware(SecurityHeadersMiddleware)
 
     if settings.otel_exporter_otlp_endpoint:
         from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor

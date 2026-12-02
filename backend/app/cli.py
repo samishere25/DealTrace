@@ -255,6 +255,48 @@ def ml_benchmark() -> None:
     typer.echo(f"{m['dataset']}: overall {m['overall']}, confusion {m['confusion_matrix']}")
 
 
+demo_app = typer.Typer(help="Offline demo (spec 14.4).", no_args_is_help=True)
+app.add_typer(demo_app, name="demo")
+
+
+@demo_app.command("replay")
+def demo_replay() -> None:
+    """Scenarios ca_cars_act and ftc_cars_withdrawal (use REGWATCH_MODE=replay and LLM_CACHE_MODE=read)."""
+    from app.core.db import sync_tenant_session
+    from app.ops.demo import replay
+
+    with sync_tenant_session(None, role="owner") as session:
+        report = replay(session)
+    for line in report.lines:
+        typer.echo(line)
+
+
+@demo_app.command("tamper")
+def demo_tamper(seq: Annotated[int, typer.Option(help="Event to change on the hero deal")] = 5) -> None:
+    """Change one hero-deal event as a superuser would, show the broken seq, then restore it."""
+    from app.core.db import sync_tenant_session
+    from app.ops.demo import tamper
+
+    with sync_tenant_session(None, role="owner") as session:
+        for line in tamper(session, seq):
+            typer.echo(line)
+
+
+@app.command("openapi-ts")
+def openapi_ts(
+    out: Annotated[str, typer.Option(help="Output file")] = "../frontend/src/types/api.gen.ts",
+) -> None:
+    """Write TypeScript types for every schema in the OpenAPI document (make types)."""
+    from pathlib import Path
+
+    from app.main import create_app
+    from app.ops.openapi_ts import render
+
+    text = render(create_app().openapi())
+    Path(out).write_text(text, encoding="utf-8")
+    typer.echo(f"wrote {out} ({text.count('export type')} types)")
+
+
 @app.command("rebuild-projections")
 def rebuild_projections(
     check: Annotated[bool, typer.Option("--check", help="Compare only; write nothing")] = False,

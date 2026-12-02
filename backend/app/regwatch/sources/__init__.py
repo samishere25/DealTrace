@@ -12,6 +12,8 @@ from urllib.parse import urlparse
 import httpx
 from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
 
+from app.core.otel import span
+
 USER_AGENT = "DealTrace-RegWatch/0.1 (F&I compliance research prototype; synthetic data only)"
 MIN_INTERVAL_S = 1.0
 
@@ -102,6 +104,11 @@ class PoliteFetcher:
 
 
 def _result(r: httpx.Response) -> FetchResult:
+    with span("regwatch.fetch", source=r.url.host, status=r.status_code, bytes=len(r.content)):
+        return _build(r)
+
+
+def _build(r: httpx.Response) -> FetchResult:
     return FetchResult(
         url=str(r.url),
         status=r.status_code,

@@ -28,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core import clock
 from app.core.db import new_id
 from app.core.errors import Conflict, NotFound, ValidationFailed
+from app.core.otel import span
 from app.events.canonical import canonical_hash
 from app.events.catalog import SCHEMA_VERSION, ActorType, normalise
 from app.events.hashing import Envelope
@@ -102,7 +103,7 @@ async def _resolve_dealer(session: AsyncSession, payload: dict[str, Any]) -> UUI
     return found
 
 
-async def append(
+async def _append(
     session: AsyncSession,
     dealer_group_id: UUID,
     ev: NewEvent,
@@ -242,3 +243,13 @@ def _upsert_current(deal: Deal, dealer_group_id: UUID, p: Projection, head_hash:
     stmt = pg_insert(DealCurrent).values(**values)
     updatable = {k: stmt.excluded[k] for k in values if k not in ("deal_id", "dealer_group_id")}
     return stmt.on_conflict_do_update(index_elements=[DealCurrent.deal_id], set_=updatable)
+
+
+async def append(
+    session: AsyncSession, dealer_group_id: UUID, ev: NewEvent, *, tax_rate_for_dealer: TaxRateLookup = no_tax
+) -> AppendResult:
+    """Append one event (spec 5.2) inside a custom span: events.append with deal number, seq and event type."""
+    with span("events.append", deal_number=ev.deal_number, event_type=ev.event_type) as sp:
+        result = await _append(session, dealer_group_id, ev, tax_rate_for_dealer=tax_rate_for_dealer)
+        sp.set_attribute("seq", result.event.seq)
+        return result

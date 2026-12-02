@@ -15,6 +15,7 @@ from decimal import Decimal
 from typing import Any, Literal, Protocol, TypeVar
 from zoneinfo import ZoneInfo
 
+from app.core.otel import span
 from app.rules import card_schema as cs
 from app.rules.check_library import Outcome, evaluate
 from app.rules.check_library.context import ABSENT, MISSING, DealContext, as_number
@@ -178,7 +179,7 @@ def _plain(v: Any) -> Any:
     return v
 
 
-def evaluate_card(card: cs.RuleCard, ctx: DealContext, facts: DealFacts) -> RuleResult:
+def _evaluate_card(card: cs.RuleCard, ctx: DealContext, facts: DealFacts) -> RuleResult:
     basis = facts.basis_date(card.applies_to.date_basis)
     ok, why = applies(card, facts)
     if not ok:
@@ -212,3 +213,11 @@ def evaluate_card(card: cs.RuleCard, ctx: DealContext, facts: DealFacts) -> Rule
 def expectation_of(result: Result) -> str:
     """rule_tests.expected uses fire, no_fire and not_applicable."""
     return {"fire": "fire", "not_applicable": "not_applicable"}.get(result, "no_fire")
+
+
+def evaluate_card(card: cs.RuleCard, ctx: DealContext, facts: DealFacts) -> RuleResult:
+    """Evaluate one card in a custom span: rules.evaluate with rule key and result."""
+    with span("rules.evaluate", rule_key=card.rule_key) as sp:
+        result = _evaluate_card(card, ctx, facts)
+        sp.set_attribute("result", result.result)
+        return result

@@ -22,6 +22,7 @@ from typing import Any, Literal, Protocol
 import structlog
 
 from app.assistant.tools import BY_NAME, TOOLS, Ctx, label_for
+from app.core.otel import span
 from app.regwatch import llm
 
 log = structlog.get_logger(__name__)
@@ -261,6 +262,14 @@ async def answer(question: str, ctx: Ctx, backend: Backend | None, *, mode: llm.
     for piece in chunks(ex.text):
         yield Event("token", {"text": piece})
     ex.latency_ms = int((time.monotonic() - t0) * 1000)
+    with span(
+        "assistant.turn",
+        model=ex.model,
+        tools_used=",".join(ex.tools_used),
+        source=ex.source,
+        latency_ms=ex.latency_ms,
+    ):
+        pass  # one span per turn with its outcome (the tools have their own database spans)
     yield Event(
         "done",
         {"model": ex.model, "latency_ms": ex.latency_ms, "tools_used": ex.tools_used, "source": ex.source},

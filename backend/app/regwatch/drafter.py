@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 
 from app.core import clock
 from app.core.db import new_id
+from app.core.otel import span
 from app.events import catalog
 from app.events.canonical import canonical_hash
 from app.regwatch import llm
@@ -163,9 +164,14 @@ def _call(session: Session, chat: llm.ChatModel | None, *, purpose: str, prompt_
                      input_sha256=llm.input_sha(model, prompt_name, SYSTEM, user))  # fmt: skip
     session.add(run)
     try:
-        reply, sha = llm.complete(
-            chat, model=model, prompt_version=prompt_name, system=SYSTEM, user=user, mode=mode
-        )
+        with span("regwatch.draft", model=model, purpose=purpose) as sp:
+            reply, sha = llm.complete(
+                chat, model=model, prompt_version=prompt_name, system=SYSTEM, user=user, mode=mode
+            )
+            sp.set_attribute("cache_hit", reply.cache_hit)
+            sp.set_attribute("tokens_in", reply.input_tokens or 0)
+            sp.set_attribute("tokens_out", reply.output_tokens or 0)
+            sp.set_attribute("latency_ms", reply.latency_ms or 0)
     except (llm.MissingApiKey, llm.CacheMiss) as exc:
         run.error = exc.message
         session.flush()

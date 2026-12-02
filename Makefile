@@ -46,11 +46,12 @@ test: ## Pytest (live tests excluded)
 
 check: lint typecheck test ## Ruff, mypy and pytest: the gate for every phase
 
-types: ## OpenAPI TypeScript types for the frontend (phase 11)
-	@echo "make types: not available yet; it is built in phase 11 (docs/BACKEND_SPEC.md section 15)."; exit 1
+types: ## OpenAPI TypeScript types into frontend/src/types/api.gen.ts, then the contract check (tsc --noEmit)
+	$(UV) dealtrace openapi-ts --out ../frontend/src/types/api.gen.ts
+	cd frontend && npx tsc --noEmit -p tsconfig.app.json
 
-replay-demo: ## Offline demo replay (phase 11)
-	@echo "make replay-demo: not available yet; it is built in phase 11 (docs/BACKEND_SPEC.md section 14.4)."; exit 1
+replay-demo: _env ## Offline demo: scenarios ca_cars_act and ftc_cars_withdrawal (REGWATCH_MODE=replay, LLM_CACHE_MODE=read)
+	$(COMPOSE) exec -T -e REGWATCH_MODE=replay -e LLM_CACHE_MODE=read api dealtrace demo replay
 
-tamper-demo: ## Hash-chain tamper demo (phase 11)
-	@echo "make tamper-demo: not available yet; it is built in phase 11 (docs/BACKEND_SPEC.md section 14.4)."; exit 1
+tamper-demo: _env ## Change one hero-deal event, show the broken seq, then restore it
+	$(COMPOSE) exec -T api dealtrace demo tamper
