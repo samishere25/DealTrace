@@ -21,6 +21,7 @@ from datetime import date, datetime
 from typing import Any
 from uuid import UUID
 
+import structlog
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -32,6 +33,7 @@ from app.regwatch.embed import Embedder, embed_sections, relevance
 from app.regwatch.models import DocumentSection, DocumentVersion, LegalDocument, LegalSource, WatchlistItem
 from app.regwatch.sources import FetchResult
 
+log = structlog.get_logger(__name__)
 WATCH_TYPES = {"bill", "proposed_rule", "notice", "enforcement_action"}
 DRAFT_STATUSES = {"operative", "enacted", "published", "effective"}
 EXTENSIONS = {"text/html": "html", "application/json": "json", "application/pdf": "pdf", "text/plain": "txt",
@@ -192,9 +194,18 @@ def ingest(
                 - set(version.diff_summary["changed"])
                 - set(version.diff_summary["removed"])
             )
-        outcome.embedded = embed_sections(
-            session, embedder, [r for ref, r in rows.items() if ref not in unchanged_refs]
-        )
+        try:
+            with session.begin_nested():
+                outcome.embedded = embed_sections(
+                    session, embedder, [r for ref, r in rows.items() if ref not in unchanged_refs]
+                )
+        except (
+            Exception
+        ) as exc:  # the law text is stored either way; `dealtrace regwatch embed` retries later
+            log.warning(
+                "embedding_skipped", document=d.external_id, error=f"{type(exc).__name__}: {exc}"[:300]
+            )
+            outcome.embedded = 0
 
     # 7. status
     if created and d.initial_status:

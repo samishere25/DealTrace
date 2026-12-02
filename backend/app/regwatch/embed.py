@@ -101,7 +101,11 @@ def keyword_relevance(text: str) -> float:
 def relevance(text: str, embedder: Embedder | None) -> tuple[float, str]:
     if embedder is None:
         return keyword_relevance(text), "keyword match (no embeddings yet)"
-    doc, *topics = embedder.embed([text[:8000], *TOPICS])
+    try:
+        doc, *topics = embedder.embed([text[:8000], *TOPICS])
+    except Exception as exc:  # the provider refused or failed: score by keywords instead
+        log.warning("relevance_embedding_failed", error=f"{type(exc).__name__}: {exc}"[:300])
+        return keyword_relevance(text), "keyword match (embedding service unavailable)"
     scores = [cosine(doc, t) for t in topics]
     best = max(range(len(scores)), key=lambda i: scores[i])
     return round(max(0.0, scores[best]), 4), f"closest topic: {TOPICS[best]}"

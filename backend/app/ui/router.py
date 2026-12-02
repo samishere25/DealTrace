@@ -238,8 +238,9 @@ async def _activity(db: AsyncSession, user: CurrentUser, rows: list[AuditLog]) -
 async def activity(
     user: Reader, db: TenantDb, limit: Annotated[int, Query(ge=1, le=100)] = 10, dealer_id: UUID | None = None
 ) -> list[ActivityItem]:
-    """The latest audit events as sentences. With dealer_id only events about that rooftop's deals and findings."""
-    q = select(AuditLog).order_by(AuditLog.at.desc())
+    """The latest audit events as sentences (sign-ins and role grants are left out; they stay in the audit log).
+    With dealer_id only events about that rooftop's deals and findings."""
+    q = select(AuditLog).where(AuditLog.entity_type.is_distinct_from("user")).order_by(AuditLog.at.desc())
     if dealer_id is None:
         return await _activity(db, user, list((await db.execute(q.limit(limit))).scalars()))
     rows = list((await db.execute(q.limit(500))).scalars())

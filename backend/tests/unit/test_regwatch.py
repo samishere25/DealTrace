@@ -215,3 +215,21 @@ def test_fr_mapping_and_relevance() -> None:
         >= 0.8
     )
     assert keyword_relevance("Hospital billing") == 0.0
+
+
+def test_relevance_falls_back_to_keywords_when_the_embedding_service_fails() -> None:
+    from app.regwatch.embed import relevance
+
+    class Refusing:
+        model = "mistral-embed"
+
+        def embed(self, texts: list[str]) -> list[list[float]]:
+            raise RuntimeError("402 Payment Required")
+
+    from structlog.testing import capture_logs
+
+    with capture_logs() as logs:
+        score, reason = relevance("Vehicle add-on products and GAP waiver disclosure", Refusing())
+    assert [entry["event"] for entry in logs] == ["relevance_embedding_failed"]
+    assert reason == "keyword match (embedding service unavailable)"
+    assert 0.0 <= score <= 1.0

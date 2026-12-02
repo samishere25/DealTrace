@@ -4,7 +4,7 @@
 
 Built by **Team Codeies** for Tekion's *Tek-Qubit: Women of Impact 2026* (problem statement: F&I Compliance & Fairness Auditor).
 
-> **This is a frontend-only, clickable prototype.** There is no backend, no network calls and no API keys. All data is fictional seed data. The review assistant is scripted, not a live model, and the UI says so. Rule text is an illustrative summary, not legal advice.
+> This is the web app for the DealTrace backend (`../backend`): every screen reads the API, and nothing runs on mock data. All deals, people and companies are synthetic and fictional. Law text is quoted from the official sources and is not legal advice.
 
 ---
 
@@ -26,7 +26,7 @@ DealTrace audits the whole path of a deal:
 3. **Checks** each version against the rules in force on the deal date (California CARS Act from 1 Oct 2026; Civil Code 2982.12 GAP rules).
 4. **Tests benefit**: can each add-on actually help *this* buyer (loan-to-value, warranty overlap, existing coverage)?
 5. **Ranks** findings by refund exposure and customer exposure.
-6. **Assists** with a drafted case summary (scripted in this prototype).
+6. **Assists** with a drafted case summary from a model with read-only tools (or a record-based fallback when no model key is set).
 7. **Leaves the decision to a human reviewer** before the lender funds the deal.
 
 Findings checked against California's CARS Act are labelled **"Potential violation – human review required"**. Findings checked against Harborline's internal best-practice policy, which is not law, are labelled **"Policy check – review recommended"** and carry a Policy badge.
@@ -42,46 +42,44 @@ Findings checked against California's CARS Act are labelled **"Potential violati
 | 5 | Customer outcome (benefit) simulator | Benefit checks tab |
 | 6 | Rules engine with effective dates, versions and toggles | `/rules` |
 | 7 | Blast radius: what a rule change would affect | `/rules/:id/blast-radius` |
-| 8 | AI review assistant panel (scripted, streamed token by token) | Deal and finding pages |
+| 8 | AI review assistant panel (streamed from the backend, cites the record) | Deal and finding pages |
 | 9 | What-if branches: change terms and see payment impact | What-if tab |
 | 10 | Dependency graph: what recalculates when a term changes | Dependency graph tab |
 | 11 | Pricing dispersion: add-on prices against peers, outliers flagged | `/insights/pricing` |
 | 12 | Synthetic data generator with ground truth | `/tools/synthetic` |
 | 13 | Accuracy metrics: precision, recall, F1, confusion matrix | `/insights/accuracy` |
-| 14 | Audit log with in-browser hash-chain verification | `/audit` |
+| 14 | Audit log with server-side hash-chain verification (audit log and every deal's event chain) | `/audit` |
 | 15 | Live deal sandbox with one-click scenario presets | `/tools/sandbox` |
+| 16 | Regulatory inbox: rule versions drafted from new law, with the cited text highlighted; approve, request changes or reject | `/inbox` |
 
 Plus sign-in, settings, notifications and a command palette (**Ctrl/Cmd+K**) that searches deals, findings, rules and pages.
 
-## What is real and what is mocked
+## Where things happen
 
-| Real (TypeScript, unit tested) | Mocked or scripted |
+| In the backend (`../backend`) | In this app |
 |---|---|
-| Loan payment, total of payments, what-if recalculation (`src/lib/finance.ts`) | Backend: a mock API returns seed JSON after 150 to 400 ms |
-| Version diff (`src/lib/diff.ts`) | Review assistant answers (pre-written, streamed) |
-| Dependency-graph recalculation (`src/lib/graph.ts`) | Rule clause text (illustrative paraphrase) |
-| The four detectors: late add-on, payment masking, rate after approval, missing reason (`src/lib/detectors.ts`) | Accuracy page test-set scores (stored report) |
-| SHA-256 hash chain, verified in the browser with Web Crypto (`src/lib/hashchain.ts`) | Users, deals, lenders and providers (all fictional) |
-| Refund exposure and the synthetic generator's ground truth | |
-
-Decisions, rule toggles, read notifications, branches and audit events live in an in-memory store backed by `localStorage`. **Settings → Reset demo data** restores the starting data.
+| Event store with SHA-256 hash chains, projections, deal versions | Screens, filters, tables and charts |
+| Rules engine (CARS Act law cards and the internal policy cards), effective dates, versions, impact replay | Sandbox form figures and version diff rows (`src/lib/finance.ts`, `src/lib/diff.ts`) |
+| Findings, scoring, decisions and the audit log | Finding and event text, exposure per product |
+| Review assistant (model with read-only tools, streamed as server-sent events) | Streaming panel that shows the model, or that the answer is a fallback |
+| Synthetic DMS data, detector benchmark, pricing outliers | |
 
 ## Try it in two minutes
 
-1. Sign in (the demo credentials are prefilled) as **Priya Shah, Compliance Officer**.
-2. Open the **Review queue**, then the finding **F-2291** (late add-on) on the hero deal **DT-10482**.
-3. Walk the deal's **Timeline**, **Versions & diff** and **Benefit checks** tabs.
-4. Open the **Live sandbox**, choose a preset (for example *GAP added after price agreement*) and press **Save as new version**. The real detectors run and the finding slides in.
-5. Press **Ctrl/Cmd+K** and search `alvarez` or `F-2292`.
+1. Start the backend (`make up`, `make migrate`, `make seed` from the repo root; see the root README), then `npm run dev`.
+2. Sign in as **Priya Shah, Compliance Officer** (`priya.shah@harborline.example`; the password is `DEMO_PASSWORD` in `backend/.env`).
+3. Open the **Review queue**, then a finding on the hero deal **DT-10482**, and walk its **Timeline**, **Versions & diff** and **Benefit checks** tabs.
+4. Open **Ask the assistant** on the deal: tool steps, then the streamed summary with citations.
+5. Open **Regulatory inbox** and review a rule version: the cited law text is highlighted.
 6. Open **Audit log** and run **Verify hash chain**.
 
 ## Run locally
 
-Requires Node 20 or newer.
+Requires Node 20 or newer and the backend on http://localhost:8000 (set `DEALTRACE_API_URL` to point the dev proxy elsewhere).
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173
+npm run dev        # http://localhost:5173, /api is proxied to the backend
 ```
 
 | Script | What it does |
@@ -92,7 +90,6 @@ npm run dev        # http://localhost:5173
 | `npm run typecheck` | TypeScript strict check |
 | `npm run lint` | ESLint |
 | `npm test` | Unit tests (Vitest) |
-| `npx tsx scripts/generate-seed.ts` | Regenerate the seed data (deterministic, identical every run) |
 
 ## Tech stack
 
@@ -106,14 +103,13 @@ src/
   components/     Shared UI (shadcn) and common building blocks
   features/       One folder per feature: dashboard, queue, deals, rules,
                   agent, analytics, metrics, synthetic, sandbox, audit, settings
-  lib/            api.ts (mock API), finance, diff, detectors, graph, hashchain, synthetic
-  mocks/          db.ts (localStorage-backed store) and seed JSON in data/
-  types/          Shared types
-scripts/          Seed generator
+  lib/            api.ts (the API client), http.ts (transport, auth, SSE), finance, diff, exposure
+  test/           Fixtures for unit tests only (a frozen copy of the old prototype seed)
+  types/          Shared types; api.gen.ts is generated from the backend's OpenAPI document (`make types`)
 docs/             DESIGN.md (design rules) and DATA.md (data model, hero deal)
 ```
 
-All data access goes through `src/lib/api.ts`, so the mock layer can later be swapped for a real service.
+All data access goes through `src/lib/api.ts`.
 
 ## Design principles
 
@@ -125,9 +121,10 @@ The workspace is **Harborline Auto Group** (rooftops in San Jose, Fresno, Oaklan
 
 ## Known limits
 
-- It is a prototype: nothing is sent anywhere, and the assistant never calls a model.
-- Generator scores are computed per run, so they differ from the stored test-set figures on the Accuracy page.
-- Rule clauses are paraphrases for illustration and are not legal advice.
+- Without `MISTRAL_API_KEY` in `backend/.env` the assistant answers from the deal record only, and the panel says so.
+- Synthetic-job scores are for that batch only, so they differ from the stored benchmark on the Accuracy page.
+- Synthetic jobs, the benchmark and the demo reset need an admin (Alex Morgan in the demo).
+- Law text is quoted for review and is not legal advice.
 
 ## Team
 

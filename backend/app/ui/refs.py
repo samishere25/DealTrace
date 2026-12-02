@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit.models import AuditLog
+from app.auth.models import User
 from app.events.models import Deal
 from app.review.models import Finding
 from app.review.schemas import AuditEventOut
@@ -19,7 +20,7 @@ from app.rules.models import Rule, RuleVersion
 
 
 async def public_refs(db: AsyncSession, rows: Sequence[AuditLog]) -> dict[UUID, str]:
-    """entity UUID -> public id, for the findings, deals, rules and rule versions the rows name."""
+    """entity UUID -> public id, for the findings, deals, rules, rule versions and people the rows name."""
     by_type: dict[str, set[UUID]] = defaultdict(set)
     for r in rows:
         if r.entity_id and r.entity_type:
@@ -37,6 +38,10 @@ async def public_refs(db: AsyncSession, rows: Sequence[AuditLog]) -> dict[UUID, 
         )
     if ids := by_type.get("rule"):
         out.update((await db.execute(select(Rule.id, Rule.rule_key).where(Rule.id.in_(ids)))).tuples().all())
+    if ids := by_type.get("user"):
+        out.update(
+            (await db.execute(select(User.id, User.display_name).where(User.id.in_(ids)))).tuples().all()
+        )
     if ids := by_type.get("rule_version"):
         q = select(RuleVersion.id, Rule.rule_key, RuleVersion.version_no).join(
             Rule, Rule.id == RuleVersion.rule_id

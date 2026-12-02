@@ -199,3 +199,21 @@ this file together.
 | Saving exchanges | assistant_threads and messages | Saved after the stream through the app role (the tools use the read-only assistant role); a `saved` event carries the thread id | |
 | Prompt | prompts/assistant_v1.md from AGENT_PROMPT.md | AGENT_PROMPT.md (now with both labels) plus the 12.4 rules and the tool list | |
 
+
+## Phase 11
+
+| Topic | Spec | Built | Why |
+|---|---|---|---|
+| Frontend mocks | Remove every mock; each page runs on the backend | src/mocks, the seed generator and the in-browser detectors, synthetic generator, hash chain and dependency graph are deleted; src/lib/api.ts calls /api/v1 for every screen; unit tests keep a frozen fixture copy of the old seed (src/test/fixtures), never imported by the app | User decision 2026-12-02 (replaces the earlier "keep both modes"). |
+| Frontend auth | Access token in memory, refresh cookie | http.ts keeps the token in memory, refreshes once on a 401 and retries; a reload restores the session through /auth/refresh and /me; the login form has no prefilled password; SSO says it is not set up | No token or secret in localStorage. |
+| Endpoints the screens needed | Shapes from frontend/src/types | Added GET /lenders, GET /rules/{id}, POST /rules/{id}/impact-check, GET /users, /providers, /activity (dealer filter), /deals/{id}/activity (audit rows with hashes), /audit-log/facets, /search, what-if branches (migration 0016), POST /sandbox/evaluate-versions | One call per screen need, in the shapes the screens already used. |
+| Impact check | Blast radius for a hypothetical change | Effective date and disable: exact counts over the rule's latest impact replay (the replay now stores each deal's basis date); threshold: the replay scaled (10% stricter flags about 7.5% more deals), marked basis = estimate | A threshold change has no replay of its own; the screen says it is an estimate. |
+| Public ids in audit rows | | /audit-log and deal activity show F- and DT- numbers and rule keys instead of UUIDs; the stored row (and its hash) is unchanged | Links on the audit page open the right record. |
+| Timeline events | | Quotes, approvals, products, rate, term and signature keep their own titles; every other catalog event arrives as OTHER with its event_type and payload and gets a title from it; "No reason recorded" shows only for catalog events that carry a reason code | The real event stream is richer than the prototype's ten types. |
+| Finding types | | The frontend union gains the eight CARS law cards and FEE_AFTER_PRICE_ACCEPTED, with labels and lanes | Every backend finding has a label. |
+| Synthetic jobs | Deal count and seed | Also take the deal mix (products per deal, VSC and GAP rates, issue rate), which scales the calibrated assumptions; after posting, every active rule is scored on the new batch against its answer key (not stored as a benchmark run); a failed job reports its error. The CSV download is the per-rule result (the server does not serve deals as a file) | The page's settings now change the generated data, and its scores are real. |
+| Rule pause | Reason required | The rules page asks for the reason in a dialog before PATCH /rules/{id} | The API refuses a pause without a reason. |
+| Regulatory inbox screen | 13.2 | /inbox lists the inbox with a live feed (SSE through fetch, so the token is sent); /inbox/versions/:id shows the card, the cited section text with the quote highlighted (GET /rule-versions/{id} now returns the section text, the span and conflicts), tests, validation and impact; approve, request changes, reject; suggestions, retirements and watchlist items are decided in the list | |
+| Assistant panel | Live model | Streams from the backend; the header shows the model, a cached answer or the record-based fallback; feedback thumbs are kept for the session only (there is no feedback endpoint) | Never claims a live model for a fallback answer. |
+| Settings | | Shows /integrations/status (model key set, model name, Open States, modes; never a key); "Add member" shows the `dealtrace users create` command; the reset dialog says what POST /admin/reset does (admins only) | No placeholder keys or pretend invitations. |
+| Shared test database | | Integration modules use their own dealer and group names and assert only what they own | All modules run against one Postgres container. |
