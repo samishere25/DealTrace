@@ -1,0 +1,122 @@
+{
+  "card": {
+    "rule_key": "DT.POLICY.DUPLICATE_COVERAGE",
+    "title": "Two products with the same coverage",
+    "summary": "Flags a deal that carries two products of the same type, from the same or different providers.",
+    "jurisdiction": "POLICY",
+    "category": "add_on",
+    "applies_to": {
+      "dealer_state": [
+        "CA"
+      ],
+      "transaction": [
+        "retail_installment",
+        "cash"
+      ],
+      "vehicle": {
+        "condition": [
+          "new",
+          "used"
+        ],
+        "gvwr_lbs_max": 9999
+      },
+      "date_basis": "contract_signed_at"
+    },
+    "inputs": [
+      "products[APPEARANCE]",
+      "products[GAP]",
+      "products[MAINTENANCE]",
+      "products[THEFT]",
+      "products[TIRE_WHEEL]",
+      "products[VSC]"
+    ],
+    "check": {
+      "op": "any",
+      "of": [
+        {
+          "op": "duplicate_product",
+          "product_type": "GAP"
+        },
+        {
+          "op": "duplicate_product",
+          "product_type": "VSC"
+        },
+        {
+          "op": "duplicate_product",
+          "product_type": "MAINTENANCE"
+        },
+        {
+          "op": "duplicate_product",
+          "product_type": "TIRE_WHEEL"
+        },
+        {
+          "op": "duplicate_product",
+          "product_type": "APPEARANCE"
+        },
+        {
+          "op": "duplicate_product",
+          "product_type": "THEFT"
+        }
+      ]
+    },
+    "parameters": {},
+    "severity": "medium",
+    "exposure": {
+      "path": "state.products_total"
+    },
+    "finding": {
+      "label": "Policy check – review recommended",
+      "title_template": "Two products with the same coverage",
+      "explanation_template": "The deal carries two products of the same type; add-on products total {state.products_total}.",
+      "evidence": [
+        "events.PRODUCT_ADDED",
+        "state.products_total"
+      ]
+    },
+    "citations": [
+      {
+        "document_external_id": "DT-POLICY-v1",
+        "section_ref": "§5",
+        "quote": "A deal must not include two products that provide the same coverage."
+      }
+    ],
+    "not_checkable": [
+      "Coverage the customer already holds outside this deal"
+    ]
+  },
+  "tests": [
+    {
+      "name": "two_tire_wheel_same_provider",
+      "expected": "fire",
+      "given": "Two TIRE_WHEEL products from TreadSafe."
+    },
+    {
+      "name": "two_tire_wheel_different_providers",
+      "expected": "fire",
+      "given": "TIRE_WHEEL from TreadSafe and TIRE_WHEEL from another provider."
+    },
+    {
+      "name": "different_products",
+      "expected": "no_fire",
+      "given": "One TIRE_WHEEL and one VSC."
+    },
+    {
+      "name": "duplicate_removed",
+      "expected": "no_fire",
+      "given": "Two TIRE_WHEEL products, the second removed before TERMS_ACCEPTED."
+    },
+    {
+      "name": "heavy_duty_pickup_out_of_scope",
+      "expected": "not_applicable",
+      "given": "Same facts as the first fire test, but the vehicle GVWR is 10,500 lbs."
+    }
+  ],
+  "review": {
+    "drafted_by": "AI draft",
+    "status": "needs_verification",
+    "verified_by": [],
+    "verified_on": null,
+    "legal_basis": "Internal best-practice policy, not law: docs/policies/DEALTRACE_POLICY_v1.md",
+    "interpretive": false
+  }
+}

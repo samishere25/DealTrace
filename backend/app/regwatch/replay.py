@@ -58,6 +58,8 @@ SOURCES: tuple[dict[str, Any], ...] = (
     {"system": "ftc", "jurisdiction": "US-FED", "name": "FTC press releases",
      "base_url": "https://www.ftc.gov", "poll_cron": "45 2 * * *",
      "query": {"keywords": ["auto dealer", "car dealer", "motor vehicle", "CARS Rule"]}},
+    {"system": "internal", "jurisdiction": "POLICY", "name": "Harborline internal policies (not law)",
+     "base_url": "file://docs/policies", "poll_cron": None, "query": {}},
 )  # fmt: skip
 
 

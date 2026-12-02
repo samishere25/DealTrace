@@ -1,0 +1,99 @@
+{
+  "card": {
+    "rule_key": "DT.POLICY.FEE_AFTER_PRICE_ACCEPTED",
+    "title": "Fee added after the price was accepted",
+    "summary": "Flags a new fee added to the deal after the customer accepted the price.",
+    "jurisdiction": "POLICY",
+    "category": "pricing",
+    "applies_to": {
+      "dealer_state": [
+        "CA"
+      ],
+      "transaction": [
+        "retail_installment",
+        "cash"
+      ],
+      "vehicle": {
+        "condition": [
+          "new",
+          "used"
+        ],
+        "gvwr_lbs_max": 9999
+      },
+      "date_basis": "contract_signed_at"
+    },
+    "inputs": [
+      "events.FEE_ADDED",
+      "events.PRICE_ACCEPTED"
+    ],
+    "check": {
+      "op": "temporal_order",
+      "first": {
+        "type": "PRICE_ACCEPTED"
+      },
+      "then": {
+        "type": "FEE_ADDED"
+      }
+    },
+    "parameters": {},
+    "severity": "high",
+    "exposure": {
+      "path": "state.fees_total"
+    },
+    "finding": {
+      "label": "Policy check – review recommended",
+      "title_template": "Fee added after the price was accepted",
+      "explanation_template": "A fee was added after the customer accepted the price; fees now total {state.fees_total}.",
+      "evidence": [
+        "events.PRICE_ACCEPTED",
+        "events.FEE_ADDED",
+        "state.fees_total"
+      ]
+    },
+    "citations": [
+      {
+        "document_external_id": "DT-POLICY-v1",
+        "section_ref": "§2",
+        "quote": "No new fee may be added to a deal after the customer has accepted the price."
+      }
+    ],
+    "not_checkable": [
+      "Whether the customer agreed to the fee out loud"
+    ]
+  },
+  "tests": [
+    {
+      "name": "one_fee_after_acceptance",
+      "expected": "fire",
+      "given": "FEE_ADDED dealer_prep $495 after PRICE_ACCEPTED."
+    },
+    {
+      "name": "two_fees_after_acceptance",
+      "expected": "fire",
+      "given": "FEE_ADDED dealer_prep $495 and etching $299 after PRICE_ACCEPTED."
+    },
+    {
+      "name": "fee_in_the_quote",
+      "expected": "no_fire",
+      "given": "Doc fee $85 quoted and accepted with the price; no fee added later."
+    },
+    {
+      "name": "dmv_fee_lowered",
+      "expected": "no_fire",
+      "given": "FEE_CHANGED lowers DMV fees from $400 to $350 after acceptance (a correction)."
+    },
+    {
+      "name": "heavy_duty_pickup_out_of_scope",
+      "expected": "not_applicable",
+      "given": "Same facts as the first fire test, but the vehicle GVWR is 10,500 lbs."
+    }
+  ],
+  "review": {
+    "drafted_by": "AI draft",
+    "status": "needs_verification",
+    "verified_by": [],
+    "verified_on": null,
+    "legal_basis": "Internal best-practice policy, not law: docs/policies/DEALTRACE_POLICY_v1.md",
+    "interpretive": false
+  }
+}

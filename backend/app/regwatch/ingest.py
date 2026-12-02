@@ -35,7 +35,7 @@ from app.regwatch.sources import FetchResult
 WATCH_TYPES = {"bill", "proposed_rule", "notice", "enforcement_action"}
 DRAFT_STATUSES = {"operative", "enacted", "published", "effective"}
 EXTENSIONS = {"text/html": "html", "application/json": "json", "application/pdf": "pdf", "text/plain": "txt",
-              "application/xml": "xml", "text/xml": "xml"}  # fmt: skip
+              "application/xml": "xml", "text/xml": "xml", "text/markdown": "md"}  # fmt: skip
 
 Store = Callable[[str, bytes, str], None]  # (key, data, mime)
 
@@ -145,6 +145,8 @@ def ingest(
     text = parse.extract(raw, fetched.mime_type, kind=d.parse_kind, section=d.section_number)
     if d.parse_kind == "leginfo_section" and d.section_number:
         secs = sections.split_ca_section(d.section_number, text)
+    elif d.parse_kind == "policy_markdown":
+        secs = sections.split_policy(text)
     else:
         secs = sections.split_federal(text)
     previous = (

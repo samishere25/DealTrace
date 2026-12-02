@@ -30,8 +30,9 @@ TRANSITIONS: dict[str, dict[str | None, set[str]]] = {
     "proposed_rule": {NEW: {"watch"}},
     "notice": {NEW: {"watch"}},
     "enforcement_action": {NEW: {"watch"}},
+    "internal_policy": {NEW: {"adopted"}, "adopted": {"withdrawn"}},
 }  # fmt: skip
-IN_FORCE = {"operative", "effective"}
+IN_FORCE = {"operative", "effective", "adopted"}
 ENDED = {"repealed", "vacated", "withdrawn", "failed"}
 # Transitions a person must enter (court decisions and stays are never inferred automatically).
 HUMAN_ONLY = {("published", "vacated"), ("stayed", "vacated"), ("effective", "vacated")}

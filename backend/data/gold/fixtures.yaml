@@ -1,0 +1,169 @@
+# Event fixtures for the gold cards' tests: each plain-language "given" in <RULE_KEY>.json, written as a deal spec
+# for app/rules/fixtures.py. `dealtrace rules load-gold` builds the events from these and stores them in rule_tests.
+# Defaults: a new 2026 gas RAV4 (GVWR 4,400 lbs, book $30,000) financed at 6.9% over 60 months, price accepted,
+# disclosures total_price / addon_not_required / total_of_payments before signing, buyers order and contract.
+
+CA.CARS.ADDON_NOT_REQUIRED_DISCLOSURE:
+  menu_without_disclosure:
+    products: [{type: VSC, price: "2000.00"}]
+    disclosures: [{type: total_price}, {type: total_of_payments}]
+  disclosure_after_signing:
+    products: [{type: VSC, price: "2000.00"}]
+    disclosures: [{type: total_price}, {type: total_of_payments}, {type: addon_not_required, stage: after_signing}]
+  disclosure_before_signing:
+    products: [{type: VSC, price: "2000.00"}]
+  no_addons_presented:
+    menu: null
+    disclosures: [{type: total_price}, {type: total_of_payments}]
+  heavy_duty_pickup_out_of_scope:
+    vehicle: {gvwr_lbs: 10500}
+    products: [{type: VSC, price: "2000.00"}]
+    disclosures: [{type: total_price}, {type: total_of_payments}]
+
+CA.CARS.CAT_MARKING_NO_CONVERTER:
+  ev_with_cat_marking:
+    vehicle: {fuel_type: ev, has_catalytic_converter: false}
+    products: [{type: THEFT, price: "349.00", coverage: {catalytic_converter_marking: true}}]
+  ev_with_cat_marking_bundle:
+    vehicle: {fuel_type: ev, has_catalytic_converter: false}
+    products: [{type: THEFT, price: "449.00", coverage: {vin_etching: true, catalytic_converter_marking: true}}]
+  gas_car_with_cat_marking:
+    products: [{type: THEFT, price: "349.00", coverage: {catalytic_converter_marking: true}}]
+  ev_with_vin_etching_only:
+    vehicle: {fuel_type: ev, has_catalytic_converter: false}
+    products: [{type: THEFT, price: "299.00", coverage: {vin_etching: true, catalytic_converter_marking: false}}]
+  heavy_duty_pickup_out_of_scope:
+    vehicle: {fuel_type: ev, has_catalytic_converter: false, gvwr_lbs: 10500}
+    products: [{type: THEFT, price: "349.00", coverage: {catalytic_converter_marking: true}}]
+
+CA.CARS.EV_OIL_CHANGE:
+  ev_with_oil_change_plan:
+    vehicle: {fuel_type: ev, has_catalytic_converter: false}
+    products: [{type: MAINTENANCE, price: "949.00", term_months: 36, coverage: {oil_changes: true}}]
+  used_ev_with_oil_change_plan:
+    vehicle: {condition: used, fuel_type: ev, has_catalytic_converter: false}
+    products: [{type: MAINTENANCE, price: "949.00", term_months: 36, coverage: {oil_changes: true}, stage: after_terms}]
+  gas_car_with_oil_change_plan:
+    products: [{type: MAINTENANCE, price: "949.00", term_months: 36, coverage: {oil_changes: true}}]
+  ev_with_rotation_only_plan:
+    vehicle: {fuel_type: ev, has_catalytic_converter: false}
+    products: [{type: MAINTENANCE, price: "649.00", term_months: 36, coverage: {oil_changes: false}}]
+  heavy_duty_pickup_out_of_scope:
+    vehicle: {fuel_type: ev, has_catalytic_converter: false, gvwr_lbs: 10500}
+    products: [{type: MAINTENANCE, price: "949.00", term_months: 36, coverage: {oil_changes: true}}]
+
+CA.CARS.GAP_NO_POSSIBLE_PAYOUT:
+  gap_ltv_0_70:
+    ltv: "0.70"
+    term_months: 60
+    products: [{type: GAP, price: "900.00", term_months: 60, coverage: {max_benefit: "50000.00"}}]
+  gap_ltv_0_80:
+    ltv: "0.80"
+    term_months: 60
+    products: [{type: GAP, price: "900.00", term_months: 60, coverage: {max_benefit: "50000.00"}}]
+  gap_ltv_1_20:
+    vehicle_price: "36000.00"
+    ltv: "1.20"
+    term_months: 72
+    products: [{type: GAP, price: "900.00", term_months: 72, coverage: {max_benefit: "50000.00"}}]
+  no_gap:
+    ltv: "0.70"
+    menu: null
+  missing_book_value:
+    vehicle: {book_value: null}
+    vehicle_price: "30000.00"
+    products: [{type: GAP, price: "900.00", term_months: 60, coverage: {max_benefit: "50000.00"}}]
+
+CA.CARS.LOWER_PAYMENT_WARNING:
+  longer_term_option_no_warning:
+    term_months: 72
+    menu: {compares_lower_payment: true}
+    products: [{type: VSC, price: "2400.00", term_months: 84}]
+  payment_masking_case:
+    hero: true
+  warning_given:
+    term_months: 72
+    menu: {compares_lower_payment: true}
+    products: [{type: VSC, price: "2400.00", term_months: 84}]
+    disclosures: [{type: total_price}, {type: addon_not_required}, {type: total_of_payments}, {type: lower_payment_warning}]
+  single_option_menu:
+    menu: {compares_lower_payment: false}
+    products: [{type: VSC, price: "2400.00", term_months: 84}]
+
+CA.CARS.NITROGEN_LOW_PURITY:
+  nitrogen_90_pct:
+    products: [{type: TIRE_WHEEL, price: "849.00", coverage: {nitrogen_fill: true, nitrogen_purity_pct: "90.00"}}]
+  nitrogen_94_9_pct:
+    products: [{type: TIRE_WHEEL, price: "849.00", coverage: {nitrogen_fill: true, nitrogen_purity_pct: "94.90"}}]
+  nitrogen_95_pct:
+    products: [{type: TIRE_WHEEL, price: "849.00", coverage: {nitrogen_fill: true, nitrogen_purity_pct: "95.00"}}]
+  tire_wheel_without_nitrogen:
+    products: [{type: TIRE_WHEEL, price: "749.00", coverage: {nitrogen_fill: false}}]
+  heavy_duty_pickup_out_of_scope:
+    vehicle: {gvwr_lbs: 10500}
+    products: [{type: TIRE_WHEEL, price: "849.00", coverage: {nitrogen_fill: true, nitrogen_purity_pct: "90.00"}}]
+
+CA.CARS.PAINT_PROTECTION_VOIDS_WARRANTY:
+  protection_voids_warranty:
+    products: [{type: APPEARANCE, price: "799.00", coverage: {voids_paint_warranty: true}}]
+  protection_voids_warranty_used:
+    vehicle:
+      condition: used
+      year: 2025
+      odometer: 14000
+      manufacturer_warranty: {months: 36, miles: 36000, in_service_date: "2025-06-01"}
+    products: [{type: APPEARANCE, price: "799.00", coverage: {voids_paint_warranty: true}}]
+  protection_safe_for_warranty:
+    products: [{type: APPEARANCE, price: "799.00", coverage: {voids_paint_warranty: false}}]
+  no_appearance_product:
+    products: [{type: VSC, price: "2000.00"}]
+  heavy_duty_pickup_out_of_scope:
+    vehicle: {gvwr_lbs: 10500}
+    products: [{type: APPEARANCE, price: "799.00", coverage: {voids_paint_warranty: true}}]
+
+CA.CARS.THREE_DAY_CANCEL_NOTICE:
+  used_30k_no_notice:
+    vehicle: {condition: used}
+    vehicle_price: "30000.00"
+    documents: [{doc_type: buyers_order}, {doc_type: retail_installment_contract}]
+  used_50k_no_notice:
+    vehicle: {condition: used, book_value: "50000.00"}
+    vehicle_price: "50000.00"
+    documents: [{doc_type: buyers_order}, {doc_type: retail_installment_contract}]
+  used_with_notice:
+    vehicle: {condition: used}
+    vehicle_price: "30000.00"
+  used_over_limit:
+    vehicle: {condition: used, book_value: "50000.00"}
+    vehicle_price: "50000.01"
+    documents: [{doc_type: buyers_order}, {doc_type: retail_installment_contract}]
+  new_vehicle:
+    vehicle_price: "30000.00"
+    documents: [{doc_type: buyers_order}, {doc_type: retail_installment_contract}]
+
+CA.CARS.TOTAL_OF_PAYMENTS_DISCLOSURE:
+  payment_quoted_no_total:
+    disclosures: [{type: total_price}, {type: addon_not_required}]
+  total_disclosed_late:
+    disclosures: [{type: total_price}, {type: addon_not_required}, {type: total_of_payments, stage: after_signing}]
+  total_disclosed: {}
+  cash_deal:
+    financed: false
+    disclosures: [{type: total_price}, {type: addon_not_required}]
+
+CA.CARS.VSC_VOID_PREEXISTING:
+  flood_vehicle_with_vsc:
+    vehicle: {condition: used, history: {prior_crash: false, prior_flood: true, prior_mechanical_issue: false}}
+    products: [{type: VSC, price: "2200.00", term_months: 48, term_miles: 60000, coverage: {excludes_preexisting: true}}]
+  crash_vehicle_with_vsc:
+    vehicle: {condition: used, history: {prior_crash: true, prior_flood: false, prior_mechanical_issue: false}}
+    products: [{type: VSC, price: "2200.00", term_months: 48, term_miles: 60000, coverage: {excludes_preexisting: true}}]
+  clean_history_with_vsc:
+    vehicle: {condition: used}
+    products: [{type: VSC, price: "2200.00", term_months: 48, term_miles: 60000, coverage: {excludes_preexisting: true}}]
+  flood_vehicle_vsc_covers_preexisting:
+    vehicle: {condition: used, history: {prior_crash: false, prior_flood: true, prior_mechanical_issue: false}}
+    products: [{type: VSC, price: "2200.00", term_months: 48, term_miles: 60000, coverage: {excludes_preexisting: false}}]
+  heavy_duty_pickup_out_of_scope:
+    vehicle: {condition: used, gvwr_lbs: 10500, history: {prior_crash: false, prior_flood: true, prior_mechanical_issue: false}}
+    products: [{type: VSC, price: "2200.00", term_months: 48, term_miles: 60000, coverage: {excludes_preexisting: true}}]

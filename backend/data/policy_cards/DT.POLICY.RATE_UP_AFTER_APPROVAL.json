@@ -1,0 +1,98 @@
+{
+  "card": {
+    "rule_key": "DT.POLICY.RATE_UP_AFTER_APPROVAL",
+    "title": "APR raised after the terms were accepted",
+    "summary": "Flags an increase in the annual percentage rate after the customer accepted the finance terms.",
+    "jurisdiction": "POLICY",
+    "category": "financing",
+    "applies_to": {
+      "dealer_state": [
+        "CA"
+      ],
+      "transaction": [
+        "retail_installment"
+      ],
+      "vehicle": {
+        "condition": [
+          "new",
+          "used"
+        ],
+        "gvwr_lbs_max": 9999
+      },
+      "date_basis": "contract_signed_at"
+    },
+    "inputs": [
+      "events.TERMS_ACCEPTED",
+      "state.apr"
+    ],
+    "check": {
+      "op": "changed_after",
+      "path": "state.apr",
+      "after": {
+        "type": "TERMS_ACCEPTED"
+      },
+      "change": "increase"
+    },
+    "parameters": {},
+    "severity": "high",
+    "exposure": {
+      "path": "computed.finance_charge"
+    },
+    "finding": {
+      "label": "Policy check – review recommended",
+      "title_template": "APR raised after the terms were accepted",
+      "explanation_template": "The APR rose to {state.apr}% after the customer accepted the finance terms; the finance charge is now {computed.finance_charge}.",
+      "evidence": [
+        "events.TERMS_ACCEPTED",
+        "events.RATE_CHANGED",
+        "state.apr",
+        "computed.finance_charge"
+      ]
+    },
+    "citations": [
+      {
+        "document_external_id": "DT-POLICY-v1",
+        "section_ref": "§3",
+        "quote": "The annual percentage rate must not be raised after the customer has accepted the finance terms."
+      }
+    ],
+    "not_checkable": [
+      "Whether the lender required the change"
+    ]
+  },
+  "tests": [
+    {
+      "name": "rate_up_small",
+      "expected": "fire",
+      "given": "RATE_CHANGED 6.9% to 7.4% after TERMS_ACCEPTED, no reason."
+    },
+    {
+      "name": "rate_up_large",
+      "expected": "fire",
+      "given": "RATE_CHANGED 6.9% to 8.9% after TERMS_ACCEPTED."
+    },
+    {
+      "name": "rate_lowered_better_rate",
+      "expected": "no_fire",
+      "given": "RATE_CHANGED 6.9% to 6.4% after TERMS_ACCEPTED, reason better_rate_qualified."
+    },
+    {
+      "name": "markup_before_terms",
+      "expected": "no_fire",
+      "given": "RATE_CHANGED 6.9% to 7.9% (dealer_participation) before TERMS_ACCEPTED."
+    },
+    {
+      "name": "cash_deal",
+      "expected": "not_applicable",
+      "given": "Cash deal with no financing."
+    }
+  ],
+  "review": {
+    "drafted_by": "AI draft",
+    "status": "needs_verification",
+    "verified_by": [],
+    "verified_on": null,
+    "legal_basis": "Internal best-practice policy, not law: docs/policies/DEALTRACE_POLICY_v1.md",
+    "interpretive": false
+  }
+}

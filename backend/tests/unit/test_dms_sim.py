@@ -51,10 +51,20 @@ def test_events_are_posted_as_the_dms(tables: dict[str, Any]) -> None:
 
 def test_answer_key_has_all_three_kinds(tables: dict[str, Any]) -> None:
     labels = tables["labels"]
-    assert set(labels.kind) <= {"planted", "hard_negative", "noise"}
+    assert set(labels.kind) <= {"planted", "hard_negative", "noise", "secondary"}
     hero = labels[labels.deal_number == "DT-10482"]
-    assert set(hero.issue_type) == {"late_add_on", "payment_masking", "warranty_overlap"}
-    assert set(hero.expected_rule_key) == {
+    assert set(hero[hero.kind == "planted"].issue_type) == {
+        "late_add_on",
+        "payment_masking",
+        "warranty_overlap",
+    }
+    # The masking term change has no reason code: DATA.md's F-2294, plus the policy masking check.
+    secondary = hero[hero.kind == "secondary"]
+    assert set(secondary.expected_rule_key) == {
+        "DT.POLICY.PAYMENT_MASKING",
+        "DT.POLICY.RATE_CHANGE_NO_REASON",
+    }
+    assert set(hero[hero.kind == "planted"].expected_rule_key) == {
         "DT.POLICY.ADDON_AFTER_TERMS_ACCEPTED",
         "CA.CARS.LOWER_PAYMENT_WARNING",
         "DT.POLICY.VSC_WARRANTY_OVERLAP",

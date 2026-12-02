@@ -153,6 +153,13 @@ def apply(state: State, event: ProjectorEvent) -> Projection:
         s.update(customer_initials=p["customer_initials"], state_code=p["state_code"])
     elif t == "VEHICLE_SELECTED":
         s["vehicle"] = dict(p)
+        if p.get("condition") == "new" and p.get("history") is None:
+            # A new vehicle has no prior crash, flood or mechanical history: record that as false, not unknown.
+            s["vehicle"]["history"] = {
+                "prior_crash": False,
+                "prior_flood": False,
+                "prior_mechanical_issue": False,
+            }
     elif t == "TRADE_IN_ADDED":
         s["trade_in"] = {"acv": p["acv"], "payoff": p["payoff"]}
     elif t == "PRICE_QUOTED":

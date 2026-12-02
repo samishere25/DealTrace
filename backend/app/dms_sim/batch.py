@@ -135,6 +135,8 @@ def build(cfg, batch_id, seed, n, deal_start, with_hero):
                 expected_rule_key=issues.RULE[c["key"]], expected_result="fire", planted_seq=c["marker"][0], planted_event_type=c["marker"][1],
                 expected_severity=issues.SEVERITY[c["key"]], exposure_usd=c["exposure"], fi_manager_ref="FM-02",
                 details={k: v for k, v in c.items() if k in ("rise", "total_rise", "overlap", "code")}))
+        hero_rows = [r for r in labels if r["deal_number"] == "DT-10482"]
+        labels[len(hero_rows):len(hero_rows)] = issues.secondary_rows(hero_rows)
     ev_rows = [dict(deal_number=e["deal_number"], seq=e["seq"], event_type=e["event_type"], occurred_at=iso(e["occurred_at"]),
                     actor_type=e["actor_type"], actor_id=e["actor_id"], source=e["source"], idempotency_key=e["idempotency_key"],
                     payload_json=json.dumps(e["payload"], sort_keys=True, separators=(",", ":"), ensure_ascii=False)) for e in events]

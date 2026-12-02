@@ -12,7 +12,8 @@ from typing import Any
 from app.benefit import gap as gap_sim
 from app.benefit import vsc as vsc_sim
 from app.benefit.depreciation import rates_for
-from app.events.projector import ProjectorEvent, replay
+from app.core.money import money_str
+from app.events.projector import Projection, ProjectorEvent, replay
 from app.rules.check_library.context import DealContext, Event
 from app.rules.evaluator import PT, DealFacts, facts_from_state
 
@@ -28,18 +29,21 @@ def _months_between(start: date, end: date) -> int:
 
 
 def warranty_left(vehicle: dict[str, Any], on: date) -> WarrantyLeft:
-    """Remaining manufacturer warranty on the deal date. A new vehicle's warranty starts at delivery, so it has
-    the full months and miles; a used one has lost the months since in-service and the miles on the odometer."""
+    """Remaining manufacturer warranty on the deal date.
+
+    With an in_service_date, months and miles are the warranty's full terms: a new vehicle has all of them (the
+    warranty starts at delivery), a used one loses the months since in-service and the miles on the odometer.
+    Without one, the DMS recorded what is left (the synthetic generator does this), and the values are used as given.
+    """
     w = vehicle.get("manufacturer_warranty") or {}
     if not w:
         return WarrantyLeft(None, None)
     months, miles = int(w["months"]), int(w["miles"])
-    if vehicle.get("condition") == "new":
-        return WarrantyLeft(months, miles)
     start = w.get("in_service_date")
-    elapsed = _months_between(date.fromisoformat(str(start)), on) if start else None
-    left_months = None if elapsed is None else max(0, months - elapsed)
-    return WarrantyLeft(left_months, max(0, miles - int(vehicle.get("odometer") or 0)))
+    if start is None or vehicle.get("condition") == "new":
+        return WarrantyLeft(months, miles)
+    elapsed = _months_between(date.fromisoformat(str(start)), on)
+    return WarrantyLeft(max(0, months - elapsed), max(0, miles - int(vehicle.get("odometer") or 0)))
 
 
 def _product(state: dict[str, Any], product_type: str) -> dict[str, Any] | None:
@@ -78,8 +82,10 @@ def benefit_provider(
         left = warranty_left(vehicle, on)
         if left.months is None and left.miles is None:
             return None
+        start = int((product.get("coverage") or {}).get("starts_after_months") or 0)
         return vsc_sim.simulate(term_months=int(product["term_months"]), term_miles=product.get("term_miles"),
-                                warranty_months=left.months, warranty_miles=left.miles)  # fmt: skip
+                                warranty_months=left.months, warranty_miles=left.miles,
+                                starts_after_months=start)  # fmt: skip
 
     def provide(name: str) -> dict[str, Any] | None:
         if name not in cache:
@@ -87,6 +93,26 @@ def benefit_provider(
         return cache[name]
 
     return provide
+
+
+def since_first_agreed(projections: list[Projection]) -> dict[str, str | None]:
+    """computed.v1_monthly_payment, computed.v1_total_of_payments and computed.total_of_payments_change_since_v1:
+    the first agreed version (v1: price accepted and the first finance terms) against the current one."""
+    v1 = [p for p in projections if p.version_no == 1]
+    out: dict[str, str | None] = {"v1_monthly_payment": None, "v1_total_of_payments": None,
+                                  "total_of_payments_change_since_v1": None}  # fmt: skip
+    if not v1:
+        return out
+    first, now = v1[-1].computed, projections[-1].computed
+    out["v1_monthly_payment"], out["v1_total_of_payments"] = (
+        first.get("monthly_payment"),
+        first.get("total_of_payments"),
+    )
+    if first.get("total_of_payments") is not None and now.get("total_of_payments") is not None:
+        out["total_of_payments_change_since_v1"] = money_str(
+            Decimal(str(now["total_of_payments"])) - Decimal(str(first["total_of_payments"]))
+        )
+    return out
 
 
 def build(
@@ -105,7 +131,7 @@ def build(
     on = (facts.contract_signed_at or upto[-1].occurred_at).astimezone(PT).date()
     ctx = DealContext(
         state=last.state,
-        computed=dict(last.computed),
+        computed={**last.computed, **since_first_agreed(projections)},
         events=[Event(e.seq, e.event_type, e.payload, e.occurred_at, e.event_id) for e in upto],
         versions=[(e.seq, p.state) for e, p in zip(upto, projections, strict=True)],
         params=params or {},

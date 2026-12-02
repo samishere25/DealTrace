@@ -1,0 +1,113 @@
+{
+  "card": {
+    "rule_key": "DT.POLICY.RATE_CHANGE_NO_REASON",
+    "title": "Rate or term changed without a reason code",
+    "summary": "Flags a change to the APR or the loan term that records no reason code.",
+    "jurisdiction": "POLICY",
+    "category": "records",
+    "applies_to": {
+      "dealer_state": [
+        "CA"
+      ],
+      "transaction": [
+        "retail_installment"
+      ],
+      "vehicle": {
+        "condition": [
+          "new",
+          "used"
+        ],
+        "gvwr_lbs_max": 9999
+      },
+      "date_basis": "contract_signed_at"
+    },
+    "inputs": [
+      "events.RATE_CHANGED",
+      "events.TERM_CHANGED"
+    ],
+    "check": {
+      "op": "any",
+      "of": [
+        {
+          "op": "event_present",
+          "event": {
+            "type": "RATE_CHANGED",
+            "where": {
+              "reason_code": null
+            }
+          }
+        },
+        {
+          "op": "event_present",
+          "event": {
+            "type": "TERM_CHANGED",
+            "where": {
+              "reason_code": null
+            }
+          }
+        }
+      ]
+    },
+    "parameters": {},
+    "severity": "low",
+    "exposure": {
+      "path": "computed.finance_charge"
+    },
+    "finding": {
+      "label": "Policy check – review recommended",
+      "title_template": "Rate or term changed without a reason code",
+      "explanation_template": "The APR or the term changed with no reason code recorded; the deal is now {state.term_months} months at {state.apr}%.",
+      "evidence": [
+        "events.RATE_CHANGED",
+        "events.TERM_CHANGED",
+        "state.apr",
+        "state.term_months"
+      ]
+    },
+    "citations": [
+      {
+        "document_external_id": "DT-POLICY-v1",
+        "section_ref": "§4",
+        "quote": "Every change to the annual percentage rate or to the loan term must record a reason code."
+      }
+    ],
+    "not_checkable": [
+      "A reason written somewhere outside the DMS"
+    ]
+  },
+  "tests": [
+    {
+      "name": "rate_change_no_reason",
+      "expected": "fire",
+      "given": "RATE_CHANGED 6.9% to 7.4% before TERMS_ACCEPTED with no reason_code."
+    },
+    {
+      "name": "term_change_no_reason",
+      "expected": "fire",
+      "given": "TERM_CHANGED 60 to 72 months after TERMS_ACCEPTED with no reason_code (the hero pattern)."
+    },
+    {
+      "name": "rate_change_with_reason",
+      "expected": "no_fire",
+      "given": "RATE_CHANGED 6.9% to 7.9% with reason dealer_participation."
+    },
+    {
+      "name": "term_change_customer_request",
+      "expected": "no_fire",
+      "given": "TERM_CHANGED 60 to 48 months with reason customer_request."
+    },
+    {
+      "name": "cash_deal",
+      "expected": "not_applicable",
+      "given": "Cash deal with no financing."
+    }
+  ],
+  "review": {
+    "drafted_by": "AI draft",
+    "status": "needs_verification",
+    "verified_by": [],
+    "verified_on": null,
+    "legal_basis": "Internal best-practice policy, not law: docs/policies/DEALTRACE_POLICY_v1.md",
+    "interpretive": false
+  }
+}

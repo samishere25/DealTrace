@@ -222,13 +222,20 @@ def label_rows(plans, batch_id):
             if kind == "planted":
                 sev = SEVERITY[issue]
                 result = "outlier" if issue == "price_outlier" else "not_in_effect" if (issue in CARS_TYPES and pl["deal_date"] < CARS_DATE) else "fire"
+                if pl["gvwr"] >= 10000 and issue != "price_outlier":
+                    # SYNTHETIC_DATA_SPEC 6: any issue on a vehicle of 10,000 lbs GVWR or more is out of scope.
+                    result = "not_applicable"
+                    details["gvwr_lbs"] = pl["gvwr"]
+                    details["scope_rule"] = "heavy_duty_over_10000_lbs"
             elif kind == "hard_negative":
                 result = "not_applicable" if c.get("hd") else "no_fire"
                 if c.get("hd"):
                     details["gvwr_lbs"] = pl["gvwr"]
                     details["scope_rule"] = "heavy_duty_over_10000_lbs"
             else:
-                result = "insufficient_data" if key == "noise_no_book" else "fire"
+                # The data-entry correction happens before TERMS_ACCEPTED and carries a reason code, so no rule fires:
+                # rate_after_approval looks only after acceptance (BACKEND_SPEC 10.4).
+                result = "insufficient_data" if key == "noise_no_book" else "no_fire"
                 if key == "noise_data_entry":
                     details["review_disposition"] = "data_error"
             for k in ("ltv", "rise", "total_rise", "overlap", "code", "mult", "median"):
@@ -243,4 +250,32 @@ def label_rows(plans, batch_id):
                 expected_severity=sev if result in ("fire", "not_in_effect") else None,
                 exposure_usd=(c.get("exposure") if kind != "hard_negative" else D(0)) or D(0), fi_manager_ref=pl["fm_ref"],
                 details=details))
-    return rows
+    return rows + secondary_rows(rows)
+
+
+# Expected secondary findings (user decisions 2026-12-02): the same planted event also breaks a policy check.
+# A masking term change has no reason code and is a policy masking case too; a rate raised after acceptance has
+# no reason code either. The eval counts these as expected, not as false positives.
+SECONDARY = {
+    "payment_masking": (("payment_masking", "DT.POLICY.PAYMENT_MASKING"), ("missing_reason", "DT.POLICY.RATE_CHANGE_NO_REASON")),
+    "rate_after_approval": (("missing_reason", "DT.POLICY.RATE_CHANGE_NO_REASON"),),
+}
+
+
+def secondary_rows(rows):
+    out = []
+    for r in rows:
+        if r["kind"] != "planted" or r["issue_type"] not in SECONDARY:
+            continue
+        for issue, rule in SECONDARY[r["issue_type"]]:
+            in_scope = r["expected_result"] != "not_applicable"
+            out.append(dict(
+                label_id=str(uuid.uuid5(uuid.NAMESPACE_URL, f"dealtrace/{r['batch_id']}/{r['deal_number']}/{r['issue_type']}/secondary/{rule}")),
+                batch_id=r["batch_id"], deal_number=r["deal_number"], issue_type=issue, kind="secondary",
+                variant=f"secondary_of_{r['issue_type']}", expected_rule_key=rule,
+                expected_result="fire" if in_scope else "not_applicable",
+                planted_seq=r["planted_seq"], planted_event_type=r["planted_event_type"],
+                expected_severity=SEVERITY[issue] if in_scope else None,
+                exposure_usd=r["exposure_usd"] if rule == "DT.POLICY.PAYMENT_MASKING" else D(0),
+                fi_manager_ref=r["fi_manager_ref"], details={"primary_label_id": r["label_id"], "primary": r["issue_type"]}))
+    return out

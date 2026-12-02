@@ -1,0 +1,130 @@
+{
+  "card": {
+    "rule_key": "DT.POLICY.ADDON_AFTER_TERMS_ACCEPTED",
+    "title": "Add-on added after terms were accepted, or without consent",
+    "summary": "Flags an add-on product added after the customer accepted the final terms, or added without recorded written or electronic consent.",
+    "jurisdiction": "POLICY",
+    "category": "add_on",
+    "applies_to": {
+      "dealer_state": [
+        "CA"
+      ],
+      "transaction": [
+        "retail_installment",
+        "cash"
+      ],
+      "vehicle": {
+        "condition": [
+          "new",
+          "used"
+        ],
+        "gvwr_lbs_max": 9999
+      },
+      "date_basis": "contract_signed_at"
+    },
+    "inputs": [
+      "events.PRODUCT_ADDED",
+      "events.TERMS_ACCEPTED"
+    ],
+    "check": {
+      "op": "any",
+      "of": [
+        {
+          "op": "temporal_order",
+          "first": {
+            "type": "TERMS_ACCEPTED"
+          },
+          "then": {
+            "type": "PRODUCT_ADDED"
+          }
+        },
+        {
+          "op": "field_missing",
+          "event": {
+            "type": "PRODUCT_ADDED"
+          },
+          "field": "consent"
+        },
+        {
+          "op": "event_present",
+          "event": {
+            "type": "PRODUCT_ADDED",
+            "where": {
+              "consent.method": "verbal_only"
+            }
+          }
+        }
+      ]
+    },
+    "parameters": {},
+    "severity": "high",
+    "exposure": {
+      "path": "state.products_total"
+    },
+    "finding": {
+      "label": "Policy check – review recommended",
+      "title_template": "Add-on added after the terms were accepted or without consent",
+      "explanation_template": "Add-on products totalling {state.products_total} include one added after the customer accepted the final terms, or one without recorded written or electronic consent.",
+      "evidence": [
+        "events.TERMS_ACCEPTED",
+        "events.PRODUCT_ADDED",
+        "state.products_total"
+      ]
+    },
+    "citations": [
+      {
+        "document_external_id": "DT-POLICY-v1",
+        "section_ref": "§1",
+        "quote": "An add-on product must not be added to a deal after the customer has accepted the final terms."
+      },
+      {
+        "document_external_id": "DT-POLICY-v1",
+        "section_ref": "§1",
+        "quote": "Every add-on product must carry the customer's written or electronic consent, recorded when the product is added."
+      }
+    ],
+    "not_checkable": [
+      "What the customer was told when the product was added"
+    ]
+  },
+  "tests": [
+    {
+      "name": "product_added_after_terms",
+      "expected": "fire",
+      "given": "VSC added after TERMS_ACCEPTED, with e-signature consent."
+    },
+    {
+      "name": "product_without_consent",
+      "expected": "fire",
+      "given": "VSC added before TERMS_ACCEPTED with no consent recorded."
+    },
+    {
+      "name": "verbal_consent_only",
+      "expected": "fire",
+      "given": "VSC added before TERMS_ACCEPTED with verbal-only consent."
+    },
+    {
+      "name": "added_with_consent_before_terms",
+      "expected": "no_fire",
+      "given": "VSC added before TERMS_ACCEPTED with e-signature consent."
+    },
+    {
+      "name": "added_then_removed_before_terms",
+      "expected": "no_fire",
+      "given": "Paint and fabric added with e-signature consent, then removed before TERMS_ACCEPTED."
+    },
+    {
+      "name": "heavy_duty_pickup_out_of_scope",
+      "expected": "not_applicable",
+      "given": "Same facts as the first fire test, but the vehicle GVWR is 10,500 lbs."
+    }
+  ],
+  "review": {
+    "drafted_by": "AI draft",
+    "status": "needs_verification",
+    "verified_by": [],
+    "verified_on": null,
+    "legal_basis": "Internal best-practice policy, not law: docs/policies/DEALTRACE_POLICY_v1.md",
+    "interpretive": false
+  }
+}

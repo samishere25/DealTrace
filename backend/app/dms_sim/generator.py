@@ -512,6 +512,10 @@ def render(pl, cfg, seed, batch_id):
         if cov is None and "fuel_type" in pl:
             from .extras import default_coverage
             cov = default_coverage(code, pl, 1.0, 0.0)  # duplicate products: the clean, deterministic coverage
+        if code == "VSC" and p.get("vsc_overlap") is not None:
+            # The answer key's overlap, made visible in the data: coverage begins so that exactly vsc_overlap months
+            # of it fall inside the remaining manufacturer warranty.
+            cov = {**(cov or {}), "starts_after_months": max(0, int(pl["wr_months"]) - int(p["vsc_overlap"]))}
         cov = {k: v for k, v in (cov or {}).items() if v is not None} or None
         return dict(product_id=product_id, product_type=PTYPE[code], provider=p["provider"], price=p["price"],
                     dealer_cost=p.get("cost"), term_months=p["term_months"], term_miles=p["term_miles"], coverage=cov,

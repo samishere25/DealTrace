@@ -1,0 +1,138 @@
+# Event fixtures for the policy cards' tests (same format as data/gold/fixtures.yaml; see app/rules/fixtures.py).
+
+DT.POLICY.ADDON_AFTER_TERMS_ACCEPTED:
+  product_added_after_terms:
+    products: [{type: VSC, price: "2400.00", term_months: 72, stage: after_terms}]
+  product_without_consent:
+    products: [{type: VSC, price: "2400.00", term_months: 72, consent: null}]
+  verbal_consent_only:
+    products: [{type: VSC, price: "2400.00", term_months: 72, consent: verbal_only}]
+  added_with_consent_before_terms:
+    products: [{type: VSC, price: "2400.00", term_months: 72}]
+  added_then_removed_before_terms:
+    products: [{type: APPEARANCE, price: "799.00", coverage: {voids_paint_warranty: false}}]
+    events:
+      - {type: PRODUCT_REMOVED, stage: after_products, payload: {product_id: P-FX0001, reason_code: customer_request}}
+  heavy_duty_pickup_out_of_scope:
+    vehicle: {gvwr_lbs: 10500}
+    products: [{type: VSC, price: "2400.00", term_months: 72, stage: after_terms}]
+
+DT.POLICY.FEE_AFTER_PRICE_ACCEPTED:
+  one_fee_after_acceptance:
+    events:
+      - {type: FEE_ADDED, payload: {fee_code: dealer_prep, amount: "495.00", reason_code: null}}
+  two_fees_after_acceptance:
+    events:
+      - {type: FEE_ADDED, payload: {fee_code: dealer_prep, amount: "495.00", reason_code: null}}
+      - {type: FEE_ADDED, payload: {fee_code: etching, amount: "299.00", reason_code: null}}
+  fee_in_the_quote:
+    fees: [{code: doc_fee, amount: "85.00"}]
+  dmv_fee_lowered:
+    fees: [{code: dmv_fees, amount: "400.00"}]
+    events:
+      - {type: FEE_CHANGED, payload: {fee_code: dmv_fees, from: "400.00", to: "350.00", reason_code: correction}}
+  heavy_duty_pickup_out_of_scope:
+    vehicle: {gvwr_lbs: 10500}
+    events:
+      - {type: FEE_ADDED, payload: {fee_code: dealer_prep, amount: "495.00", reason_code: null}}
+
+DT.POLICY.RATE_UP_AFTER_APPROVAL:
+  rate_up_small:
+    events:
+      - {type: RATE_CHANGED, stage: after_terms, payload: {from: "6.900", to: "7.400", reason_code: null}}
+  rate_up_large:
+    events:
+      - {type: RATE_CHANGED, stage: after_terms, payload: {from: "6.900", to: "8.900", reason_code: null}}
+  rate_lowered_better_rate:
+    events:
+      - {type: RATE_CHANGED, stage: after_terms, payload: {from: "6.900", to: "6.400", reason_code: better_rate_qualified}}
+  markup_before_terms:
+    events:
+      - {type: RATE_CHANGED, payload: {from: "6.900", to: "7.900", reason_code: dealer_participation}}
+  cash_deal:
+    financed: false
+
+DT.POLICY.RATE_CHANGE_NO_REASON:
+  rate_change_no_reason:
+    events:
+      - {type: RATE_CHANGED, payload: {from: "6.900", to: "7.400", reason_code: null}}
+  term_change_no_reason:
+    events:
+      - {type: TERM_CHANGED, stage: after_terms, payload: {from: 60, to: 72, reason_code: null}}
+  rate_change_with_reason:
+    events:
+      - {type: RATE_CHANGED, payload: {from: "6.900", to: "7.900", reason_code: dealer_participation}}
+  term_change_customer_request:
+    events:
+      - {type: TERM_CHANGED, stage: after_terms, payload: {from: 60, to: 48, reason_code: customer_request}}
+  cash_deal:
+    financed: false
+
+DT.POLICY.DUPLICATE_COVERAGE:
+  two_tire_wheel_same_provider:
+    products:
+      - {type: TIRE_WHEEL, price: "849.00", provider: TreadSafe}
+      - {type: TIRE_WHEEL, price: "799.00", provider: TreadSafe}
+  two_tire_wheel_different_providers:
+    products:
+      - {type: TIRE_WHEEL, price: "849.00", provider: TreadSafe}
+      - {type: TIRE_WHEEL, price: "799.00", provider: RimShield}
+  different_products:
+    products:
+      - {type: TIRE_WHEEL, price: "849.00", provider: TreadSafe}
+      - {type: VSC, price: "2400.00", term_months: 72}
+  duplicate_removed:
+    products:
+      - {type: TIRE_WHEEL, price: "849.00", provider: TreadSafe}
+      - {type: TIRE_WHEEL, price: "799.00", provider: RimShield}
+    events:
+      - {type: PRODUCT_REMOVED, stage: after_products, payload: {product_id: P-FX0002, reason_code: customer_request}}
+  heavy_duty_pickup_out_of_scope:
+    vehicle: {gvwr_lbs: 10500}
+    products:
+      - {type: TIRE_WHEEL, price: "849.00", provider: TreadSafe}
+      - {type: TIRE_WHEEL, price: "799.00", provider: TreadSafe}
+
+DT.POLICY.VSC_WARRANTY_OVERLAP:
+  new_car_vsc_starts_at_sale:
+    products: [{type: VSC, price: "2400.00", term_months: 72, term_miles: 75000}]
+  overlap_24_months:
+    products: [{type: VSC, price: "2400.00", term_months: 72, term_miles: 75000, coverage: {starts_after_months: 12}}]
+  overlap_12_months:
+    products: [{type: VSC, price: "2400.00", term_months: 72, term_miles: 75000, coverage: {starts_after_months: 24}}]
+  used_warranty_expired:
+    vehicle: {condition: used}
+    products: [{type: VSC, price: "2200.00", term_months: 48, term_miles: 60000}]
+  heavy_duty_pickup_out_of_scope:
+    vehicle: {gvwr_lbs: 10500}
+    products: [{type: VSC, price: "2400.00", term_months: 72, term_miles: 75000}]
+
+DT.POLICY.PAYMENT_MASKING:
+  hero_deal:
+    hero: true
+  term_extended_with_products:
+    products:
+      - {type: VSC, price: "2400.00", term_months: 72, term_miles: 75000}
+      - {type: GAP, price: "900.00", term_months: 72, coverage: {max_benefit: "50000.00"}}
+    events:
+      - {type: TERM_CHANGED, stage: after_terms, payload: {from: 60, to: 72, reason_code: null}}
+  term_extended_without_products:
+    menu: null
+    events:
+      - {type: TERM_CHANGED, stage: after_terms, payload: {from: 60, to: 72, reason_code: customer_request}}
+  customer_asked_for_longer_term:
+    products:
+      - {type: VSC, price: "2400.00", term_months: 72, term_miles: 75000}
+      - {type: GAP, price: "900.00", term_months: 72, coverage: {max_benefit: "50000.00"}}
+    events:
+      - {type: TERM_CHANGED, stage: after_terms, payload: {from: 60, to: 72, reason_code: customer_request}}
+  products_without_term_change:
+    products:
+      - {type: VSC, price: "2400.00", term_months: 72, term_miles: 75000}
+      - {type: GAP, price: "900.00", term_months: 60, coverage: {max_benefit: "50000.00"}}
+  small_total_rise:
+    products: [{type: THEFT, price: "349.00", coverage: {vin_etching: true, catalytic_converter_marking: false}}]
+    events:
+      - {type: TERM_CHANGED, stage: after_terms, payload: {from: 60, to: 72, reason_code: null}}
+  cash_deal:
+    financed: false

@@ -1,0 +1,105 @@
+{
+  "card": {
+    "rule_key": "DT.POLICY.VSC_WARRANTY_OVERLAP",
+    "title": "Service contract overlaps the factory warranty",
+    "summary": "Flags a service contract with at least 24 months inside the remaining manufacturer warranty.",
+    "jurisdiction": "POLICY",
+    "category": "add_on",
+    "applies_to": {
+      "dealer_state": [
+        "CA"
+      ],
+      "transaction": [
+        "retail_installment",
+        "cash"
+      ],
+      "vehicle": {
+        "condition": [
+          "new",
+          "used"
+        ],
+        "gvwr_lbs_max": 9999
+      },
+      "date_basis": "contract_signed_at"
+    },
+    "inputs": [
+      "products[VSC].term_months",
+      "state.vehicle.manufacturer_warranty"
+    ],
+    "check": {
+      "op": "coverage_overlap",
+      "product_type": "VSC",
+      "min_overlap_months": {
+        "param": "min_overlap_months"
+      }
+    },
+    "parameters": {
+      "min_overlap_months": {
+        "value": "24",
+        "type": "int",
+        "tunable": true,
+        "min": "12",
+        "max": "36"
+      }
+    },
+    "severity": "medium",
+    "exposure": {
+      "path": "products[VSC].price"
+    },
+    "finding": {
+      "label": "Policy check – review recommended",
+      "title_template": "Service contract overlaps the factory warranty",
+      "explanation_template": "A service contract priced at {products[VSC].price} runs at least {param.min_overlap_months} months inside the remaining manufacturer warranty.",
+      "evidence": [
+        "products[VSC].price",
+        "products[VSC].term_months",
+        "state.vehicle.manufacturer_warranty"
+      ]
+    },
+    "citations": [
+      {
+        "document_external_id": "DT-POLICY-v1",
+        "section_ref": "§6",
+        "quote": "A service contract must not be sold at full price when 24 or more of its months fall within the remaining manufacturer warranty."
+      }
+    ],
+    "not_checkable": [
+      "Whether the price was discounted for the overlap outside the DMS"
+    ]
+  },
+  "tests": [
+    {
+      "name": "new_car_vsc_starts_at_sale",
+      "expected": "fire",
+      "given": "New vehicle, 36-month warranty; 72-month VSC that starts at the sale (36 months of overlap)."
+    },
+    {
+      "name": "overlap_24_months",
+      "expected": "fire",
+      "given": "New vehicle; VSC starts 12 months after the sale (24 months of overlap)."
+    },
+    {
+      "name": "overlap_12_months",
+      "expected": "no_fire",
+      "given": "New vehicle; VSC starts 24 months after the sale (12 months of overlap)."
+    },
+    {
+      "name": "used_warranty_expired",
+      "expected": "no_fire",
+      "given": "Used vehicle whose manufacturer warranty has expired; VSC sold."
+    },
+    {
+      "name": "heavy_duty_pickup_out_of_scope",
+      "expected": "not_applicable",
+      "given": "Same facts as the first fire test, but the vehicle GVWR is 10,500 lbs."
+    }
+  ],
+  "review": {
+    "drafted_by": "AI draft",
+    "status": "needs_verification",
+    "verified_by": [],
+    "verified_on": null,
+    "legal_basis": "Internal best-practice policy, not law: docs/policies/DEALTRACE_POLICY_v1.md",
+    "interpretive": false
+  }
+}

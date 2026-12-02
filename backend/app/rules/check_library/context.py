@@ -88,11 +88,10 @@ class DealContext:
 
     # --- events --------------------------------------------------------------------------------------
     def matching(self, sel: Selector) -> list[Event]:
-        return [
-            e
-            for e in self.events
-            if e.type == sel.type and all(_eq(e.payload.get(k), v) for k, v in sel.where.items())
-        ]
+        """Events of the selector's type whose payload matches every `where` entry. Keys may be dotted
+        (consent.method); a missing key matches None."""
+        return [e for e in self.events
+                if e.type == sel.type and all(_eq(_payload_value(e.payload, k), v) for k, v in sel.where.items())]  # fmt: skip
 
     def select(self, sel: Selector, default_nth: str = "first") -> Event | None:
         found = self.matching(sel)
@@ -106,6 +105,15 @@ class DealContext:
             if s <= seq:
                 chosen = st
         return chosen
+
+
+def _payload_value(payload: dict[str, Any], key: str) -> Any:
+    cur: Any = payload
+    for k in key.split("."):
+        if not isinstance(cur, dict):
+            return None
+        cur = cur.get(k)
+    return cur
 
 
 def _dig(obj: Any, keys: list[str]) -> Any:

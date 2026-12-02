@@ -91,6 +91,6 @@ def extract(content: bytes, mime_type: str, *, kind: str = "generic", section: s
         return leginfo_section(text, section)
     if kind == "leginfo_bill":
         return leginfo_bill(text)
-    if mime_type in ("text/plain",):
+    if mime_type in ("text/plain", "text/markdown"):
         return normalise(text)
     return html_text(text)

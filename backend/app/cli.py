@@ -187,6 +187,44 @@ def regwatch_embed() -> None:
     typer.echo(f"embedded {n} sections")
 
 
+rules_app = typer.Typer(help="Rule versions (spec 8.2, 9).", no_args_is_help=True)
+app.add_typer(rules_app, name="rules")
+
+
+@rules_app.command("load-gold")
+def rules_load_gold(
+    by: Annotated[
+        str, typer.Option("--by", help="Email of the person loading the cards (recorded as created_by)")
+    ],
+    skip_replay: Annotated[
+        bool, typer.Option("--skip-replay", help="Skip the impact replay (versions stay in draft)")
+    ] = False,
+) -> None:
+    """Load data/gold and data/policy_cards as rule versions (origin gold) and move them to in_review when every
+    check passes. Cards with a <<PASTE>> quote stay in draft. Nothing is approved here."""
+    from sqlalchemy import select
+
+    from app.auth.models import User
+    from app.core.db import sync_tenant_session
+    from app.core.storage import docs_bucket, put_bytes
+    from app.rules.load_gold import load
+
+    bucket = docs_bucket()
+    with sync_tenant_session(None, role="owner") as session:
+        user = session.execute(select(User).where(User.email == by.lower())).scalars().first()
+        if user is None:
+            typer.echo(f"No user {by}; create one with `dealtrace users create` first.", err=True)
+            raise typer.Exit(1)
+        report = load(session, loaded_by=user.id, store=lambda k, b, m: put_bytes(bucket, k, b, m),
+                      replay_deals=not skip_replay)  # fmt: skip
+    typer.echo(report.policy_document)
+    for r in report.cards:
+        typer.echo(f"  {r.rule_key:<42} v{r.version_no or '-'} {r.status:<10} quotes {r.quotes_verified}/{r.quotes_total} "
+                   f"tests {r.tests_passed}/{r.tests_total} would fire {r.would_fire} conflicts {r.conflicts}")  # fmt: skip
+        for note in r.notes:
+            typer.echo(f"      {note}")
+
+
 @app.command("rebuild-projections")
 def rebuild_projections(
     check: Annotated[bool, typer.Option("--check", help="Compare only; write nothing")] = False,

@@ -16,7 +16,7 @@ from app.core.db import TZ, UUIDPK, Base, CreatedAt, Hash64, Json
 
 LEGAL_STATUSES: tuple[str, ...] = (
     "introduced", "passed", "chaptered", "failed", "enacted", "operative", "repealed",
-    "published", "effective", "stayed", "vacated", "withdrawn", "watch",
+    "published", "effective", "stayed", "vacated", "withdrawn", "watch", "adopted",
 )  # fmt: skip
 EMBEDDING_DIM = 1024
 

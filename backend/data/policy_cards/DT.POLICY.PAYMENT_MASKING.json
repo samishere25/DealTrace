@@ -1,0 +1,170 @@
+{
+  "card": {
+    "rule_key": "DT.POLICY.PAYMENT_MASKING",
+    "title": "Term extended to hide a higher total cost",
+    "summary": "Flags a term extension without a recorded reason, after acceptance, that keeps the payment within 4% of the first agreed payment while products raise the total of payments by more than $3,000.",
+    "jurisdiction": "POLICY",
+    "category": "financing",
+    "applies_to": {
+      "dealer_state": [
+        "CA"
+      ],
+      "transaction": [
+        "retail_installment"
+      ],
+      "vehicle": {
+        "condition": [
+          "new",
+          "used"
+        ],
+        "gvwr_lbs_max": 9999
+      },
+      "date_basis": "contract_signed_at"
+    },
+    "inputs": [
+      "computed.monthly_payment",
+      "computed.total_of_payments_change_since_v1",
+      "computed.v1_monthly_payment",
+      "events.PRICE_ACCEPTED",
+      "events.PRODUCT_ADDED",
+      "events.TERM_CHANGED",
+      "state.term_months"
+    ],
+    "check": {
+      "op": "all",
+      "of": [
+        {
+          "op": "changed_after",
+          "path": "state.term_months",
+          "after": {
+            "type": "PRICE_ACCEPTED"
+          },
+          "change": "increase"
+        },
+        {
+          "op": "event_present",
+          "event": {
+            "type": "TERM_CHANGED",
+            "where": {
+              "reason_code": null
+            }
+          }
+        },
+        {
+          "op": "temporal_order",
+          "first": {
+            "type": "PRICE_ACCEPTED"
+          },
+          "then": {
+            "type": "PRODUCT_ADDED"
+          }
+        },
+        {
+          "op": "ratio",
+          "numerator": "computed.monthly_payment",
+          "denominator": "computed.v1_monthly_payment",
+          "cmp": "<",
+          "value": {
+            "param": "max_payment_ratio"
+          }
+        },
+        {
+          "op": "threshold",
+          "path": "computed.total_of_payments_change_since_v1",
+          "cmp": ">",
+          "value": {
+            "param": "min_total_rise"
+          }
+        }
+      ]
+    },
+    "parameters": {
+      "max_payment_ratio": {
+        "value": "1.04",
+        "type": "ratio",
+        "tunable": false
+      },
+      "min_total_rise": {
+        "value": "3000.00",
+        "type": "money",
+        "tunable": false
+      }
+    },
+    "severity": "medium",
+    "exposure": {
+      "path": "computed.total_of_payments_change_since_v1"
+    },
+    "finding": {
+      "label": "Policy check – review recommended",
+      "title_template": "Term extended to hide a higher total cost",
+      "explanation_template": "The term was extended to {state.term_months} months after acceptance; the payment stayed near {computed.v1_monthly_payment} while the total of payments rose {computed.total_of_payments_change_since_v1}.",
+      "evidence": [
+        "events.TERM_CHANGED",
+        "events.PRODUCT_ADDED",
+        "computed.monthly_payment",
+        "computed.v1_monthly_payment",
+        "computed.total_of_payments_change_since_v1"
+      ]
+    },
+    "citations": [
+      {
+        "document_external_id": "DT-POLICY-v1",
+        "section_ref": "§7",
+        "quote": "After the price is accepted, the loan term must not be extended to keep the monthly payment within 4% of the first agreed payment while the total of payments rises by more than $3,000."
+      },
+      {
+        "document_external_id": "DT-POLICY-v1",
+        "section_ref": "§7",
+        "quote": "A longer term that the customer asked for is allowed when the change records that reason."
+      }
+    ],
+    "not_checkable": [
+      "How the payment was presented out loud"
+    ]
+  },
+  "tests": [
+    {
+      "name": "hero_deal",
+      "expected": "fire",
+      "given": "The hero deal DT-10482: GAP and service contract added, term 60 to 72 months; payment $566.40 to $547.26, total up $5,418.96."
+    },
+    {
+      "name": "term_extended_with_products",
+      "expected": "fire",
+      "given": "VSC $2,400 and GAP $900 added after acceptance; term 60 to 72 months with no reason."
+    },
+    {
+      "name": "term_extended_without_products",
+      "expected": "no_fire",
+      "given": "Term 60 to 72 months at the customer's request; no products."
+    },
+    {
+      "name": "customer_asked_for_longer_term",
+      "expected": "no_fire",
+      "given": "VSC $2,400 and GAP $900 added; term 60 to 72 months with reason customer_request."
+    },
+    {
+      "name": "products_without_term_change",
+      "expected": "no_fire",
+      "given": "VSC $2,400 and GAP $900 added; term unchanged at 60 months."
+    },
+    {
+      "name": "small_total_rise",
+      "expected": "no_fire",
+      "given": "Theft product $349 added and term 60 to 72 months; total of payments rises less than $3,000."
+    },
+    {
+      "name": "cash_deal",
+      "expected": "not_applicable",
+      "given": "Cash deal with no financing."
+    }
+  ],
+  "review": {
+    "drafted_by": "AI draft",
+    "status": "needs_verification",
+    "verified_by": [],
+    "verified_on": null,
+    "legal_basis": "Internal best-practice policy, not law: docs/policies/DEALTRACE_POLICY_v1.md",
+    "interpretive": false
+  }
+}

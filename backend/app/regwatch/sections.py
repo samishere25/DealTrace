@@ -120,3 +120,22 @@ def split_federal(text: str) -> list[Section]:
             continue
         out.append(Section(ref, "document", heading, s, _trim_end(text, s, e)))
     return out
+
+
+_POLICY_HEADING = re.compile(r"^## §(\d+)\. (.+)$", re.MULTILINE)
+
+
+def split_policy(text: str) -> list[Section]:
+    """The internal policy (Markdown): each "## §N. Heading" starts section N, which runs to the next heading.
+    Section refs are "§N", the form cards cite (like "§1784.42(a)" for the code)."""
+    heads = list(_POLICY_HEADING.finditer(text))
+    out = []
+    for i, m in enumerate(heads):
+        end = heads[i + 1].start() if i + 1 < len(heads) else len(text)
+        body_start = m.end()
+        while body_start < end and text[body_start] in (" ", chr(10)):
+            body_start += 1
+        out.append(
+            Section(f"§{m.group(1)}", None, m.group(2).strip(), body_start, _trim_end(text, body_start, end))
+        )
+    return out

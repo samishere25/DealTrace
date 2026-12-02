@@ -12,6 +12,8 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.core.db import TZ, UUIDPK, Base, CreatedAt, Json, Money
 
 FINDING_LABEL = "Potential violation – human review required"  # noqa: RUF001  (en dash, exactly as the spec)
+POLICY_FINDING_LABEL = "Policy check – review recommended"  # noqa: RUF001  (policy lane)
+FINDING_LABELS: tuple[str, ...] = (FINDING_LABEL, POLICY_FINDING_LABEL)
 FINDING_STATUSES: tuple[str, ...] = (
     "open", "in_review", "auto_resolved", "confirmed", "dismissed", "escalated", "remediated",
 )  # fmt: skip

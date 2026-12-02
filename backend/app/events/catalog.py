@@ -217,7 +217,8 @@ Pct = Annotated[
 class Coverage(Payload):
     """What a product covers. Flags by product type (gold cards): MAINTENANCE oil_changes; THEFT vin_etching,
     catalytic_converter_marking; TIRE_WHEEL nitrogen_fill, nitrogen_purity_pct; APPEARANCE voids_paint_warranty;
-    VSC excludes_preexisting."""
+    VSC excludes_preexisting and starts_after_months (months after the sale when the contract's coverage begins;
+    absent or 0 means it starts at the sale and runs alongside any remaining manufacturer warranty)."""
 
     max_benefit: Money | None = None
     deductible: Money | None = None
@@ -229,6 +230,7 @@ class Coverage(Payload):
     nitrogen_purity_pct: Pct | None = None
     voids_paint_warranty: bool | None = None
     excludes_preexisting: bool | None = None
+    starts_after_months: int | None = Field(default=None, ge=0, le=120)
 
 
 class Consent(Payload):
