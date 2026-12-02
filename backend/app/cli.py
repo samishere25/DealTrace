@@ -225,6 +225,36 @@ def rules_load_gold(
             typer.echo(f"      {note}")
 
 
+ml_app = typer.Typer(help="Models and benchmarks (spec 12.3, 7.4).", no_args_is_help=True)
+app.add_typer(ml_app, name="ml")
+
+
+@ml_app.command("train-iforest")
+def ml_train_iforest() -> None:
+    """Isolation Forest per product type on every stored deal; scores every product into product_price_scores."""
+    from app.workers.tasks import ml_train
+
+    for ptype, report in ml_train("pricing_outlier_iforest").items():
+        typer.echo(f"  {ptype:<12} {report}")
+
+
+@ml_app.command("train-xgb")
+def ml_train_xgb() -> None:
+    """Reviewer-confirmation XGBoost on synthetic labels (planted = confirmed), split by deal."""
+    from app.workers.tasks import ml_train
+
+    typer.echo(str(ml_train("reviewer_confirm_xgb")))
+
+
+@ml_app.command("benchmark")
+def ml_benchmark() -> None:
+    """Detector benchmark: every active rule on every stored deal against the answer key (eval_runs)."""
+    from app.workers.tasks import eval_detector_benchmark
+
+    m = eval_detector_benchmark()
+    typer.echo(f"{m['dataset']}: overall {m['overall']}, confusion {m['confusion_matrix']}")
+
+
 @app.command("rebuild-projections")
 def rebuild_projections(
     check: Annotated[bool, typer.Option("--check", help="Compare only; write nothing")] = False,

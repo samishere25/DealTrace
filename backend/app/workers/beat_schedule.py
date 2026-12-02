@@ -21,4 +21,5 @@ BEAT_SCHEDULE: dict[str, dict[str, Any]] = {
                           "args": ("ftc",), "options": REGWATCH},
     "legal_status.advance_dates": {"task": "legal_status.advance_dates", "schedule": crontab(minute="5", hour="0")},
     "rules.activate_scheduled": {"task": "rules.activate_scheduled", "schedule": crontab(minute="10", hour="0")},
+    "feedback.weekly": {"task": "feedback.weekly", "schedule": crontab(minute="0", hour="3", day_of_week="mon")},
 }  # fmt: skip

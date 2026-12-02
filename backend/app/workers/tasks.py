@@ -222,3 +222,47 @@ def regwatch_replay(job_id: str, scenario: str) -> dict[str, object]:
             job.status, job.error, job.finished_at = status, error, clock.now()
             job.stats = {**(job.stats or {}), "result": result}
     return result
+
+
+def _model_store() -> object:
+    from app.core.storage import docs_bucket, put_bytes
+
+    bucket = docs_bucket()
+    return lambda key, data, mime: put_bytes(bucket, key, data, mime)
+
+
+@celery_app.task(name="ml.train")
+def ml_train(name: str) -> dict[str, object]:
+    """Train the named model on every stored deal (spec 12.3)."""
+    from app.ml import training
+    from app.regwatch.handlers import eval_session
+
+    put = _model_store()
+    with sync_tenant_session(None, role="owner") as session:
+        if name == "pricing_outlier_iforest":
+            return training.train_iforest(session, put)  # type: ignore[arg-type]
+        return training.train_xgb(session, put, eval_session)  # type: ignore[arg-type]
+
+
+@celery_app.task(name="eval.detector_benchmark")
+def eval_detector_benchmark() -> dict[str, object]:
+    """Every active rule on every stored deal against the synthetic answer key (spec 7.4)."""
+    from app.eval import detector_benchmark
+    from app.regwatch.handlers import eval_session
+
+    with sync_tenant_session(None, role="owner") as session:
+        return detector_benchmark.run(session, eval_session)
+
+
+@celery_app.task(name="feedback.weekly")
+def feedback_weekly() -> int:
+    """Weekly threshold suggestions (spec 12.2): arithmetic chooses the value, Mistral writes the rationale."""
+    from app.core.config import get_settings
+    from app.regwatch import llm
+    from app.review import feedback
+
+    settings = get_settings()
+    with sync_tenant_session(None, role="owner") as session:
+        made = feedback.suggest(session, chat=llm.chat_from_settings(), mode=settings.llm_cache_mode,
+                                model=settings.mistral_chat_model)  # fmt: skip
+    return len(made)

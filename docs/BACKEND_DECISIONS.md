@@ -171,3 +171,19 @@ this file together.
 | Replay ftc_cars_withdrawal | A seeded draft cites the withdrawn rule | FTC.CARS.EXPRESS_CONSENT: the late add-on policy check as a US-FED card quoting the stored FR 2023-27997 text, with the policy card's tests; validated to in_review | The FTC rule is already withdrawn after load-seed; the demo shows activation being refused. |
 | Edits | PATCH a draft or changes_requested | Editing changes_requested moves it back to draft, records the editor in edited_by (so they cannot approve it) and re-verifies the quotes | Four-eyes (8.2). |
 
+## Phase 9
+
+| Topic | Spec | Built | Why |
+|---|---|---|---|
+| Isolation Forest score | Score and percentile | Score = negated sklearn score_samples (higher = more unusual); percentile = rank among the training scores; outlier at the 95th percentile | One direction for every number the UI shows. |
+| Offline check on synthetic_v1 | — | All 22 planted price outliers flagged (VSC 11, GAP 4, paint 7); about 5% of each product type flagged in total | The data the demo uses. |
+| XGBoost labels | Planted = confirmed, other firings = dismissed | Planted and secondary labels both count as confirmed; firings come from evaluating every active rule on every deal | Secondary labels are expected findings (user decision 2026-12-02). |
+| XGBoost metrics | AUC and Brier, split by deal | GroupShuffleSplit by deal (25% held out); on synthetic_v1 offline: AUC 0.78, Brier 0.187 over 379 firings | The stored model is refit on all rows after measuring. |
+| Second opinion | Probability beside the score | The pipeline sets reviewer_confirm_prob on new and refreshed findings when an active model exists; never part of the score | 12.3. |
+| ml.price_outlier paths | Active Isolation Forest | The pipeline reads product_price_scores of the active models for the deal | No outlier rule exists yet, but the path works. |
+| Pricing segment | Segment | The vehicle's condition (new or used) | The catalog's segment is not in the deal events. |
+| Detector benchmark | Through the dealtrace_eval role | Predictions from evaluating every active rule on every stored deal as the owner role; labels read as the eval role; a label expecting fire (planted or secondary) is a positive; unlabelled pairs are negatives | Detectors never see the answer key. |
+| Draft vs gold | Field and citation match | Pairs a draft with the gold card of the same key, else the one sharing the most cited sections; field match over jurisdiction, category, severity, applies_to; citation and operation Jaccard | |
+| Threshold suggestions | 12.2 | Grid of 10 steps between min and max; ties go to the value closest to the current one; no suggestion when nothing beats the current value; the rationale is empty when no key or cached answer is available | Mistral never chooses the value. |
+| Accepting a suggestion | Creates a new draft version | The draft (origin threshold_change, effective tomorrow) copies the base version's citations and tests, then the validation job runs | Same law, same test deals; only the parameter changed. |
+

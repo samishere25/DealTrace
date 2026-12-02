@@ -27,6 +27,9 @@ from app.core.db import new_id
 from app.events.models import Deal, DealCurrent, DealEvent, Outbox
 from app.events.projector import ProjectorEvent
 from app.finance.tax import rates_by_dealer_name
+from app.ml import registry
+from app.ml.features import confirm_row
+from app.ml.xgb import ConfirmModel
 from app.review import findings as lifecycle
 from app.review import scoring
 from app.review.models import Evaluation, Finding, Notification
@@ -62,6 +65,27 @@ class DealOutcome:
     refreshed: list[str] = field(default_factory=list)
     auto_resolved: list[str] = field(default_factory=list)
     skipped: str | None = None
+
+
+def _price_percentiles(session: Session, deal_id: UUID) -> dict[str, Decimal]:
+    """Product type -> highest price percentile under the active Isolation Forest models (ml.price_outlier paths)."""
+    rows = session.execute(text(
+        "SELECT s.product_type, max(s.percentile) FROM product_price_scores s JOIN ml_models m ON m.id = s.model_id "
+        "AND m.is_active WHERE s.deal_id = :d GROUP BY s.product_type"), {"d": str(deal_id)}).all()  # fmt: skip
+    return {r[0]: Decimal(str(r[1])) for r in rows}
+
+
+def _confirm_model(session: Session) -> ConfirmModel | None:
+    """The active reviewer-confirmation model, if one has been trained (a second opinion, never part of the score)."""
+    row = registry.active(session, "reviewer_confirm_xgb")
+    if row is None:
+        return None
+    try:
+        model = registry.cached(row.id, row.artifact_key, row.artifact_sha256)
+    except Exception:
+        log.warning("confirm_model_unavailable", model_id=str(row.id))
+        return None
+    return model if isinstance(model, ConfirmModel) else None
 
 
 def live_rules(session: Session, dealer_group_id: UUID) -> list[LoadedRule]:
@@ -172,7 +196,11 @@ def evaluate_deal(session: Session, deal_id: UUID, seq: int | None = None, *, ru
         return outcome
     events = [ProjectorEvent(e.seq, e.event_type, e.payload, e.occurred_at, str(e.id)) for e in rows]
     tax = rates_by_dealer_name().get(dealer.name if dealer else "", Decimal("0"))
-    ctx, facts = deal_context.build(events, dealer_state=dealer.state_code if dealer else "CA", tax_rate=tax)
+    percentiles = _price_percentiles(session, deal_id)
+    ctx, facts = deal_context.build(events, dealer_state=dealer.state_code if dealer else "CA", tax_rate=tax,
+                                    outlier=lambda t: percentiles.get(t))  # fmt: skip
+    confirm = _confirm_model(session)
+    rule_codes = dict(confirm.rule_codes) if confirm else {}
     contracted = facts.contract_signed_at is not None
     provisional = events[-1].occurred_at.astimezone(PT).date()
     version_now = int(ctx.state.get("version_no", 0))
@@ -261,6 +289,15 @@ def evaluate_deal(session: Session, deal_id: UUID, seq: int | None = None, *, ru
         elif f is not None:
             f.last_evaluated_seq = at
 
+    if confirm is not None:
+        touched = [f for f in live.values() if f.public_id in set(outcome.opened) | set(outcome.refreshed)]
+        confirm_rows = [confirm_row(rule_key=f.rule_key, rule_codes=rule_codes, severity=f.severity, exposure=f.exposure_usd,
+                            price_percentile=float(max(percentiles.values(), default=Decimal(0))), events=events,
+                            state=ctx.state, computed=ctx.computed) for f in touched]  # fmt: skip
+        model_row = registry.active(session, "reviewer_confirm_xgb")
+        for f, prob in zip(touched, confirm.predict(confirm_rows), strict=True):
+            f.reviewer_confirm_prob = Decimal(str(prob))
+            f.reviewer_confirm_model_id = model_row.id if model_row else None
     if current is not None:
         scores = [f.priority_score for f in live.values() if f.priority_score is not None]
         current.priority_score = scoring.deal_score(scores)
