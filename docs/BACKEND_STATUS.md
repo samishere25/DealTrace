@@ -13,6 +13,7 @@ the "Done when" checks that need the running stack are listed here and run in on
 | 4 Ingestion, simulator, seed, deal API | phase 4 | done (both batches regenerated in catalog format; 53/53 and 52/52 checks) | pending |
 | 5 RegWatch ingestion and legal status | phase 5 | done (22 official documents fetched into data/regwatch_seed; parsing and sections checked offline) | pending |
 | 6 Rule engine, diff, benefit | phase 6 (1/3)-(3/3), review fixes | done: 17 cards (9 law, 8 policy), 93 fixture tests, 10 gold quotes verified against the stored leginfo text, benchmark recorded in SYNTHETIC_DATA_SPEC 9.5 (326 unit tests) | pending |
+| 7 Findings pipeline and review API | phase 7 (1/3)-(3/3) | done: pipeline, lifecycle with accepted, scoring, every review endpoint, rule version approval, SSE (341 unit tests) | pending |
 
 ## Pending Docker pass
 
@@ -71,4 +72,14 @@ Team tasks (phase 6): paste the official text into the five <<PASTE>> quotes (§
 (b)); two people verify each gold card and each policy card (README checklist); answer the review questions on
 (answered 2026-12-02: GAP moved to the policy lane, paint needs warranty left, 3-day uses vehicle price); read the policy document
 docs/policies/DEALTRACE_POLICY_v1.md.
+
+Phase 7 items to confirm:
+- Migration 0015 on Postgres; `tests/integration/test_findings_pipeline.py`: approved cards give the hero its four policy
+  findings, a second evaluation opens nothing new, confirming before the evidence is read is refused, an auditor cannot
+  decide, approve gives accepted.
+- The worker evaluates on deal.event_recorded and re-evaluates on rule.version_activated; beat runs
+  rules.activate_scheduled at 00:10 PT.
+- GET /api/v1/stream/queue receives finding.opened after a new finding (Redis).
+- The app role can update rule_versions through the approve endpoint (grants), and POST /admin/reset completes in a demo
+  stack.
 

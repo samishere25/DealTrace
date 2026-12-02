@@ -10,7 +10,9 @@ EXPECTED = {
     ("POST", "/api/v1/notifications/read-all"), ("GET", "/api/v1/dashboard/summary"), ("GET", "/api/v1/rules"),
     ("PATCH", "/api/v1/rules/{rule_id}"), ("GET", "/api/v1/rules/{rule_id}/blast-radius"),
     ("POST", "/api/v1/sandbox/evaluate"), ("GET", "/api/v1/audit-log"), ("POST", "/api/v1/audit-log/verify"),
-    ("POST", "/api/v1/admin/reset"),
+    ("POST", "/api/v1/admin/reset"), ("GET", "/api/v1/stream/queue"), ("GET", "/api/v1/rules/{rule_id}/versions"),
+    ("GET", "/api/v1/rule-versions/{version_id}"), ("POST", "/api/v1/rule-versions/{version_id}/approve"),
+    ("POST", "/api/v1/rule-versions/{version_id}/request-changes"), ("POST", "/api/v1/rule-versions/{version_id}/reject"),
 }  # fmt: skip
 
 

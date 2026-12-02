@@ -5,7 +5,8 @@ from __future__ import annotations
 import structlog
 from sqlalchemy import select
 
-import app.review.handlers  # noqa: F401  (registers the findings pipeline's outbox handlers)
+import app.review.handlers
+import app.review.stream  # noqa: F401  (finding.opened -> the queue stream)
 from app.core.db import sync_tenant_session
 from app.workers.celery_app import celery_app
 from app.workers.outbox import due_ids, process_one

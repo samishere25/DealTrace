@@ -76,7 +76,9 @@ def create_app() -> FastAPI:
     from app.events.router import router as events_router
     from app.regwatch.router import router as regwatch_router
     from app.review.router import router as review_router
+    from app.review.stream import router as stream_router
     from app.rules.api import router as rules_router
+    from app.rules.versions_api import router as versions_router
     from app.tenancy.router import router as tenancy_router
 
     api = APIRouter(prefix="/api/v1")
@@ -87,6 +89,8 @@ def create_app() -> FastAPI:
     api.include_router(analysis_router)
     api.include_router(review_router)
     api.include_router(rules_router)
+    api.include_router(versions_router)
+    api.include_router(stream_router)
     api.include_router(audit_router)
     api.include_router(synthetic_router)
     api.include_router(regwatch_router)

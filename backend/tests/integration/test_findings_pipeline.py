@@ -1,0 +1,164 @@
+"""Phase 7 "Done when" against real Postgres: after the gold and policy cards are approved, the hero deal gets its
+policy findings (F-2291 onwards; the CARS lower-payment card stays in draft until its <<PASTE>> quote is filled in),
+decisions follow 8.3, and an auditor cannot decide."""
+
+from __future__ import annotations
+
+import asyncio
+import os
+from collections.abc import Callable, Iterator
+from datetime import date
+from typing import Any
+from uuid import UUID
+
+import pytest
+from sqlalchemy import Engine, select, text
+from sqlalchemy.orm import Session
+from testcontainers.community.postgres import PostgresContainer
+
+from app.auth.deps import CurrentUser
+from app.core.config import get_settings
+from app.core.db import new_id
+from app.core.errors import Forbidden, InvalidTransition
+from app.regwatch.replay import load_seed
+from app.review.models import POLICY_FINDING_LABEL, Finding
+from app.review.pipeline import evaluate_deal
+from app.review.schemas import DecisionIn
+from app.rules import versioning
+from app.rules.load_gold import load
+from app.rules.models import RuleVersion
+from tests.fixtures.hero import hero_events
+from tests.integration.conftest import role_url
+
+pytestmark = pytest.mark.integration
+Engines = Callable[[str], Engine]
+POLICY_HERO = {"DT.POLICY.ADDON_AFTER_TERMS_ACCEPTED", "DT.POLICY.PAYMENT_MASKING", "DT.POLICY.VSC_WARRANTY_OVERLAP",
+               "DT.POLICY.RATE_CHANGE_NO_REASON"}  # fmt: skip
+
+
+def _store(key: str, data: bytes, mime: str) -> None:
+    return None
+
+
+@pytest.fixture(scope="module")
+def world(engines: Engines, migrated: PostgresContainer) -> Iterator[dict[str, Any]]:
+    ids = {
+        "group": new_id(),
+        "dealer": new_id(),
+        "loader": new_id(),
+        "officer": new_id(),
+        "auditor": new_id(),
+    }
+    with engines("owner").begin() as c:
+        c.execute(
+            text("INSERT INTO dealer_groups (id, name) VALUES (:g, 'Harborline Auto Group (pipeline)')"),
+            {"g": ids["group"]},
+        )
+        c.execute(text("INSERT INTO dealers (id, dealer_group_id, name, city, state_code) "
+                       "VALUES (:d, :g, 'Harborline Motors San Jose', 'San Jose', 'CA')"), {"d": ids["dealer"], "g": ids["group"]})  # fmt: skip
+        for key, role in (
+            ("loader", "compliance_officer"),
+            ("officer", "compliance_officer"),
+            ("auditor", "auditor"),
+        ):
+            c.execute(text("INSERT INTO users (id, dealer_group_id, email, password_hash, display_name) "
+                           "VALUES (:u, :g, :e, 'x', :n)"),
+                      {"u": ids[key], "g": ids["group"], "e": f"{key}.pipeline@harborline.example", "n": key.title()})  # fmt: skip
+            c.execute(text("INSERT INTO user_roles (id, user_id, role) VALUES (:i, :u, :r)"),
+                      {"i": new_id(), "u": ids[key], "r": role})  # fmt: skip
+    with Session(engines("owner")) as s, s.begin():
+        load_seed(s, store=_store, embedder=None)
+        load(s, loaded_by=ids["loader"], store=_store, replay_deals=False)
+    # Approve with a second person (four-eyes) and activate what is in review.
+    with Session(engines("owner")) as s, s.begin():
+        for v in s.execute(select(RuleVersion).where(RuleVersion.status == "in_review")).scalars().all():
+            versioning.transition(s, v, versioning.Request(to="approved", actor_id=ids["officer"]))
+            versioning.transition(s, v, versioning.Request(to="active", today=date(2026, 12, 2)))
+    os.environ["DATABASE_URL"] = role_url(migrated, "app")
+    get_settings.cache_clear()
+    yield ids
+    from app.core import db
+
+    db._async_engines.clear()
+    get_settings.cache_clear()
+
+
+def _user(ids: dict[str, Any], key: str, role: str) -> CurrentUser:
+    return CurrentUser(
+        id=ids[key], dealer_group_id=ids["group"], email=f"{key}@x", display_name=key, grants=((role, None),)
+    )
+
+
+async def _ingest_hero(ids: dict[str, Any]) -> UUID:
+    from app.core.db import tenant_session
+    from app.events.store import NewEvent, append
+
+    deal_id = None
+    for i, (t, p, at) in enumerate(hero_events(str(ids["dealer"])), 1):
+        ev = NewEvent(deal_number="DT-10482", event_type=t, payload=p, actor_type="dms", actor_id="SP-05", source="test",
+                      idempotency_key=f"pipeline-hero-{i}", occurred_at=at)  # fmt: skip
+        async with tenant_session(ids["group"]) as s:
+            r = await append(s, ids["group"], ev)
+            deal_id = r.event.deal_id
+    assert deal_id is not None
+    return deal_id
+
+
+def _evaluate(engines: Engines, ids: dict[str, Any], deal_id: UUID) -> Any:
+    with Session(engines("app")) as s, s.begin():
+        s.execute(text("SELECT set_config('app.dealer_group_id', :g, true)"), {"g": str(ids["group"])})
+        return evaluate_deal(s, deal_id)
+
+
+def test_hero_findings_and_decisions(world: dict[str, Any], engines: Engines) -> None:
+    deal_id = asyncio.run(_ingest_hero(world))
+    first = _evaluate(engines, world, deal_id)
+    assert len(first.opened) == len(POLICY_HERO)
+    again = _evaluate(engines, world, deal_id)
+    assert again.opened == [] and sorted(again.refreshed) == sorted(first.opened)
+    with Session(engines("owner")) as s:
+        found = s.execute(select(Finding).where(Finding.deal_id == deal_id)).scalars().all()
+        assert {f.rule_key for f in found} == POLICY_HERO
+        assert {f.lane for f in found} == {"policy"} and {f.label for f in found} == {POLICY_FINDING_LABEL}
+        assert all(f.public_id.startswith("F-") and int(f.public_id[2:]) >= 2291 for f in found)
+        masking = next(f for f in found if f.rule_key == "DT.POLICY.PAYMENT_MASKING")
+        cur = s.execute(
+            text("SELECT open_findings, priority_score FROM deal_current WHERE deal_id = :d"), {"d": deal_id}
+        ).one()
+        assert cur.open_findings == 4 and cur.priority_score is not None
+
+    async def decide() -> None:
+        from app.core.db import tenant_session
+        from app.review import service
+
+        officer, auditor = _user(world, "officer", "compliance_officer"), _user(world, "auditor", "auditor")
+        async with tenant_session(world["group"]) as s:
+            with pytest.raises(InvalidTransition, match="evidence"):
+                await service.decide(s, officer, masking.public_id, DecisionIn(action="fix_before_funding"))
+        async with tenant_session(world["group"]) as s:
+            with pytest.raises(Forbidden):
+                await service.decide(s, auditor, masking.public_id, DecisionIn(action="dismiss", note="x"))
+        async with tenant_session(world["group"]) as s:
+            detail = await service.get_finding(s, officer, masking.public_id)
+            assert (
+                detail.finding.lane == "policy" and detail.rule is not None and detail.rule.lane == "policy"
+            )
+        async with tenant_session(world["group"]) as s:
+            out = await service.decide(s, officer, masking.public_id, DecisionIn(action="fix_before_funding"))
+            assert (out.finding.status, out.finding.backend_status) == ("In review", "confirmed")
+            assert out.audit_event.action == "Decision recorded: fix_before_funding"
+        async with tenant_session(world["group"]) as s:
+            out = await service.decide(
+                s,
+                officer,
+                masking.public_id,
+                DecisionIn(action="approve", note="Customer kept both products"),
+            )
+            assert (out.finding.status, out.finding.backend_status) == ("Resolved", "accepted")
+        async with tenant_session(world["group"]) as s:
+            page = await service.list_findings(s, officer, status="open", severity=None, types=None, dealer_id=None,
+                                               deal_id="DT-10482", assignee_id=None, min_refund=None, q=None,
+                                               sort="priority", direction="desc", page=1, page_size=25)  # fmt: skip
+            assert page.counts.resolved == 1 and page.total == 3
+
+    asyncio.run(decide())

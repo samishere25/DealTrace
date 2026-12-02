@@ -131,3 +131,26 @@ this file together.
 | Paint protection card | voids_paint_warranty = true | Also state.vehicle.warranty_basic_remaining_months > 0; the projector records that field on VEHICLE_SELECTED | Team decision 2026-12-02. Three planted cases on used vehicles with no warranty left are now benchmark misses; the labels stay as the spec writes them. |
 | 3-day notice price | Which price? | state.vehicle_price, reasoning kept in the card's review notes | Team decision: the Act's total price excludes taxes and fees, and the data has no dealer-installed items. |
 
+## Phase 7
+
+| Topic | Spec | Built | Why |
+|---|---|---|---|
+| Frontend "Approve" | No matching 8.3 state | New status and decision `accepted` (migration 0015): the reviewer accepts the deal as it stands; shown as Resolved; never counted as confirmed or dismissed | User decision 2026-12-02. fix_before_funding -> confirmed, escalate -> escalated, dismiss -> dismissed. |
+| Decisions on open findings | open -> in_review by assignment | A decision on an open finding first records in_review (the decider becomes the reviewer), then the decision | The frontend has no separate assign-and-review step. |
+| Evidence viewed | API records the evidence endpoint call | GET /findings/{id} returns the evidence and sets evidence_viewed_at; confirming without it is refused | The finding page is where the reviewer reads the evidence. |
+| Hero priority score | Calibrate weights so the hero scores 87 | Spec weights kept (0.45 / 0.35 / 0.20, stage 1.2); the hero's late add-on alone reaches the cap, so the deal scores 100 | The spec forbids hard-coding the value; the demo script does not quote the backend score. The frontend prototype's own risk score is 96. |
+| Reason codes | — | A reason code on the change behind a finding multiplies its confidence by 0.75 (data/scoring.yaml) and is listed in the evidence | User decision 2026-12-02. |
+| Finding ids | F- sequence | The sequence starts at 2291; ids follow detection order, so the hero's ids depend on when it is evaluated | Matches the prototype's numbering without forcing it. |
+| Hero's CARS finding | — | CA.CARS.LOWER_PAYMENT_WARNING has a <<PASTE>> quote, so it stays in draft and the backend hero shows only its four policy findings until the team fills in the quote and approves it | Unverified cards never go live. |
+| Frontend vocabulary | Shapes match frontend/src/types | `type` is the frontend FindingType where one exists, otherwise the rule key's last part; `status` is the frontend status with `backend_status` alongside; `uncertainty` is 1 minus the confidence factor; `refund_exposure` is the card's exposure, `customer_exposure` the deal's total-of-payments rise | Phase 11 generates the frontend types from OpenAPI and adds the new types. |
+| Assignee | User | May be null until someone decides or is assigned | No auto-assignment in v1. |
+| Dashboard window | range=7d or 30d | The window ends on the last day with deal activity (`as_of`), not today | The demo data ends on 2026-11-30. |
+| Notifications | notifications table | Group-wide notifications (user_id empty) share one read state | Enough for one compliance team per group in v1. |
+| Evaluation bursts | Evaluate each new version | A deal.event_recorded handler skips when a later event of the deal exists; the later one evaluates the full state | Seeding posts thousands of events quickly. |
+| Rule activation re-evaluation | Deals dated on or after effective_from | Open deals and deals contracted on or after effective_from | deal_current has no other date. |
+| Approve endpoint | approved, then system activation | One request: approve (four-eyes), then activate now or schedule; a blocked activation leaves the version approved | 8.2 says the system activates immediately. |
+| Sandbox | Builds events from the draft | Takes catalog events (as ingestion does) and returns rule results; the frontend sends its own UI shapes, adapted in phase 11 | One event format on the server. |
+| Audit verify | Recompute the audit chain | Reads the whole chain as the owner role (a chain cannot be checked from a tenant-filtered subset; no row content is returned), plus every deal chain of the caller's group | |
+| Admin reset | Reseed through the owner role | Local or demo only; truncates deals and everything derived (append-only truncate guards lifted inside the transaction), restarts finding ids, reseeds synthetic_v1 with the hero; the audit log is kept and records the reset | Erasing the audit history is never part of a reset. |
+| SSE | /stream/queue | Worker publishes finding.opened to Redis channel dealtrace:queue:<group>; the API relays it with a 15 s heartbeat | |
+
