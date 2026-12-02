@@ -1,0 +1,20 @@
+# Priority score weights (BACKEND_SPEC 12.1). Change them here, never in code.
+# score = 100 x (severity_weight * sev/4 + exposure_weight * min(1, exposure / exposure_full_at)
+#                + confidence_weight * conf) x stage, capped at 100
+severity_weight: "0.45"
+exposure_weight: "0.35"
+confidence_weight: "0.20"
+exposure_full_at: "2000.00"
+severity_points: {low: 1, medium: 2, high: 3, critical: 4}
+confidence:
+  event_and_field_checks: "1.0"
+  benefit_simulation: "0.8"
+  outlier_score: "0.6"
+# A reason code recorded on the change behind the finding (for example a customer_request on a masking term change)
+# never switches a check off; it lowers the confidence factor (user decision 2026-12-02).
+reason_code_confidence_factor: "0.75"
+stage_contracted: "1.2"
+stage_other: "1.0"
+# A deal's priority score: its highest open finding score plus this for each other open finding, capped at 100.
+deal_per_other_finding: "3"
+cap: "100"

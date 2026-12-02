@@ -5,6 +5,7 @@ from __future__ import annotations
 import structlog
 from sqlalchemy import select
 
+import app.review.handlers  # noqa: F401  (registers the findings pipeline's outbox handlers)
 from app.core.db import sync_tenant_session
 from app.workers.celery_app import celery_app
 from app.workers.outbox import due_ids, process_one
@@ -134,3 +135,12 @@ def enqueue_outbox(outbox_id: int | None) -> None:
         outbox_process.apply_async(args=(outbox_id,))
     except Exception as exc:
         log.warning("outbox_enqueue_failed", outbox_id=outbox_id, error=type(exc).__name__)
+
+
+@celery_app.task(name="rules.activate_scheduled")
+def rules_activate_scheduled() -> int:
+    """Daily 00:10 PT: scheduled rule versions whose effective date has come (spec 8.2)."""
+    from app.review.handlers import activate_scheduled
+
+    with sync_tenant_session(None, role="owner") as session:
+        return activate_scheduled(session)

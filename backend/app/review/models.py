@@ -15,8 +15,12 @@ FINDING_LABEL = "Potential violation – human review required"  # noqa: RUF001 
 POLICY_FINDING_LABEL = "Policy check – review recommended"  # noqa: RUF001  (policy lane)
 FINDING_LABELS: tuple[str, ...] = (FINDING_LABEL, POLICY_FINDING_LABEL)
 FINDING_STATUSES: tuple[str, ...] = (
-    "open", "in_review", "auto_resolved", "confirmed", "dismissed", "escalated", "remediated",
+    "open", "in_review", "auto_resolved", "confirmed", "dismissed", "escalated", "remediated", "accepted",
 )  # fmt: skip
+REVIEW_DECISIONS: tuple[str, ...] = (
+    "confirmed", "dismissed", "needs_info", "escalated", "in_review", "remediated", "accepted",
+)  # fmt: skip
+LANES: tuple[str, ...] = ("law", "policy")
 OPEN_LIKE_STATUSES: tuple[str, ...] = ("open", "in_review", "confirmed", "escalated")
 SEVERITIES: tuple[str, ...] = ("low", "medium", "high", "critical")
 
@@ -48,6 +52,15 @@ class Finding(Base):
     deal_id: Mapped[UUID] = mapped_column(ForeignKey("deals.id", ondelete="RESTRICT"))
     rule_id: Mapped[UUID] = mapped_column(ForeignKey("rules.id", ondelete="RESTRICT"))
     rule_version_id: Mapped[UUID] = mapped_column(ForeignKey("rule_versions.id", ondelete="RESTRICT"))
+    rule_key: Mapped[str] = mapped_column(Text)
+    lane: Mapped[str] = mapped_column(Text, server_default=text("'law'"))
+    title: Mapped[str] = mapped_column(Text)
+    explanation: Mapped[str | None] = mapped_column(Text)
+    evidence: Mapped[Json] = mapped_column(server_default=text("'{}'"))
+    evaluation_id: Mapped[UUID | None] = mapped_column(ForeignKey("evaluations.id", ondelete="RESTRICT"))
+    version_from: Mapped[int | None] = mapped_column(Integer)
+    version_to: Mapped[int | None] = mapped_column(Integer)
+    evidence_viewed_at: Mapped[TZ | None]
     first_seen_seq: Mapped[int] = mapped_column(Integer)
     last_evaluated_seq: Mapped[int] = mapped_column(Integer)
     status: Mapped[str] = mapped_column(Text, server_default=text("'open'"))

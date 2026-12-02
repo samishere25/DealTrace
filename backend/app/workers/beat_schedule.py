@@ -20,4 +20,5 @@ BEAT_SCHEDULE: dict[str, dict[str, Any]] = {
     "regwatch.poll.ftc": {"task": "regwatch.poll", "schedule": crontab(minute="45", hour="2"),
                           "args": ("ftc",), "options": REGWATCH},
     "legal_status.advance_dates": {"task": "legal_status.advance_dates", "schedule": crontab(minute="5", hour="0")},
+    "rules.activate_scheduled": {"task": "rules.activate_scheduled", "schedule": crontab(minute="10", hour="0")},
 }  # fmt: skip
