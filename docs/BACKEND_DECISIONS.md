@@ -187,3 +187,15 @@ this file together.
 | Threshold suggestions | 12.2 | Grid of 10 steps between min and max; ties go to the value closest to the current one; no suggestion when nothing beats the current value; the rationale is empty when no key or cached answer is available | Mistral never chooses the value. |
 | Accepting a suggestion | Creates a new draft version | The draft (origin threshold_change, effective tomorrow) copies the base version's citations and tests, then the validation job runs | Same law, same test deals; only the parameter changed. |
 
+## Phase 10
+
+| Topic | Spec | Built | Why |
+|---|---|---|---|
+| Streaming and the banned-word check | Stream tokens; post-check and one rephrase | Tool events stream live; the answer is checked before its tokens are sent; one rephrase; still banned -> the fallback answer | A word cannot be taken back once streamed. |
+| Fallback answer | Pre-written answer | Built only from the tools' data (timeline, findings, evidence, verified quotes), opening with "Offline answer"; used without a key, on a timeout, on 401/429/5xx, and on a cache miss in read mode | Never invents anything, and works offline. |
+| Answer cache | source = cached | data/llm_cache/assistant-<sha>.json keyed by model, prompt, deal, question and the deal's findings | A changed deal never serves a stale answer. |
+| search_law_sections | pgvector top 5 | Keyword match over sections of documents in force (operative, effective, adopted), top 5 | Query embeddings need the key; the tool stays offline. |
+| Evidence through the assistant | get_finding_evidence | Reads the finding without recording "evidence viewed" | Only the reviewer's own view counts for confirming (8.3), and the role is read-only. |
+| Saving exchanges | assistant_threads and messages | Saved after the stream through the app role (the tools use the read-only assistant role); a `saved` event carries the thread id | |
+| Prompt | prompts/assistant_v1.md from AGENT_PROMPT.md | AGENT_PROMPT.md (now with both labels) plus the 12.4 rules and the tool list | |
+

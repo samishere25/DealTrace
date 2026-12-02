@@ -16,6 +16,7 @@ the "Done when" checks that need the running stack are listed here and run in on
 | 7 Findings pipeline and review API | phase 7 (1/3)-(3/3) | done: pipeline, lifecycle with accepted, scoring, every review endpoint, rule version approval, SSE (341 unit tests) | pending |
 | 8 AI drafting, validation, Regulatory inbox | phase 8 (1/3)-(3/3) | done with a stubbed model: drafter, LLM cache, validation chain, NetworkX conflicts, retirements, inbox, replay scenarios (353 unit tests) | pending (needs Docker; the live draft run needs MISTRAL_API_KEY in backend/.env) |
 | 9 ML, evaluation, feedback loop | phase 9 | done: features, Isolation Forest (22/22 planted outliers offline), XGBoost (AUC 0.78 offline), registry with hash check, detector benchmark, draft-vs-gold, threshold suggestions, endpoints (360 unit tests) | pending |
+| 10 AI assistant | phase 10 | done with a stubbed model: nine read-only tools, ReAct agent, banned-word check, cache and fallback, SSE endpoints, saved threads (366 unit tests) | pending (live answers need MISTRAL_API_KEY) |
 
 ## Pending Docker pass
 
@@ -98,4 +99,9 @@ Phase 9 items to confirm:
   ml_models active rows, eval_runs rows); GET /api/v1/metrics/accuracy shows synthetic_v1; pricing dispersion shows
   the planted outliers.
 - The eval role can read injected_issues and insert eval_runs; the weekly feedback.weekly beat entry runs.
+
+Phase 10 items to confirm:
+- `tests/integration/test_assistant_readonly.py`: the assistant role cannot insert, update or delete.
+- With the key: POST /api/v1/deals/DT-10482/assistant/messages {"message": "Why was F-2291 flagged?"} streams tool events, an
+  answer naming the rule and quoting the verified section, and done.source = live; without the key, source = fallback.
 

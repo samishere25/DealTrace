@@ -70,6 +70,7 @@ def create_app() -> FastAPI:
     install_error_handlers(app)
 
     from app.analysis.router import router as analysis_router
+    from app.assistant.router import router as assistant_router
     from app.audit.router import router as audit_router
     from app.auth.router import router as auth_router
     from app.dms_sim.router import router as synthetic_router
@@ -95,6 +96,7 @@ def create_app() -> FastAPI:
     api.include_router(stream_router)
     api.include_router(audit_router)
     api.include_router(ml_router)
+    api.include_router(assistant_router)
     api.include_router(synthetic_router)
     api.include_router(regwatch_router)
     api.include_router(inbox_router)

@@ -186,10 +186,12 @@ async def _user_brief(session: AsyncSession, user_id: UUID | None) -> s.UserBrie
     )
 
 
-async def get_finding(session: AsyncSession, user: CurrentUser, public_id: str) -> s.FindingDetail:
+async def get_finding(
+    session: AsyncSession, user: CurrentUser, public_id: str, *, record_view: bool = True
+) -> s.FindingDetail:
     """Returns the evidence, so it records that the evidence was viewed (spec 8.3: confirming needs it)."""
     f, deal = await _finding(session, user, public_id)
-    if f.evidence_viewed_at is None:
+    if record_view and f.evidence_viewed_at is None:  # the read-only assistant never records a view
         f.evidence_viewed_at = clock.now()
     deal_out = (await _deal_map(session, {deal.id}))[deal.id]
     dealer = await session.get(Dealer, deal.dealer_id)
