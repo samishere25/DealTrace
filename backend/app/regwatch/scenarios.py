@@ -85,7 +85,7 @@ def ftc_cars_withdrawal(session: Session, *, eval_session: EvalSession | None = 
     report.notes.append(f"{FTC_RULE} is {doc.legal_status}")
     section = next((s for s in session.execute(select(DocumentSection).where(DocumentSection.document_version_id == version.id)
                                                .order_by(DocumentSection.char_start)).scalars()
-                    if s.section_ref != "document" and len(s.text.split()) >= 14), None)  # fmt: skip
+                    if len(s.text.split()) >= 14), None)  # fmt: skip
     if section is None:
         report.notes.append(f"{FTC_RULE} has no section long enough to quote.")
         return report

@@ -58,7 +58,17 @@ def rebuild(session: Session, *, check_only: bool, deal_ids: list[UUID] | None =
                 or prior.computed != p.computed
                 or prior.version_no != p.version_no
             ):
-                report.mismatches.append(f"{deal.deal_number} seq {e.seq}: stored projection differs")
+                diff = sorted(
+                    k for k in set(prior.state) | set(p.state) if prior.state.get(k) != p.state.get(k)
+                )
+                part = (
+                    f"state keys {diff}"
+                    if diff
+                    else ("computed" if prior.computed != p.computed else "version_no")
+                )
+                report.mismatches.append(
+                    f"{deal.deal_number} seq {e.seq}: stored projection differs ({part})"
+                )
         if check_only:
             continue
         session.execute(delete(DealVersion).where(DealVersion.deal_id == deal.id))

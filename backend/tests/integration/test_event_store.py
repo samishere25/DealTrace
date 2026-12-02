@@ -167,10 +167,17 @@ def test_tamper_is_reported_at_the_exact_seq(
             {"d": deal_id},
         )
         c.execute(text("ALTER TABLE deal_events ENABLE TRIGGER trg_deal_events_append_only"))
-    su.dispose()
     with Session(engines("owner")) as s:
         result = verify_deal_sync(s, deal_id)
     assert result.status == "broken" and result.first_bad_seq == 5
+    with (
+        su.begin() as c
+    ):  # put the original payload back, as the tamper demo does, so later checks see clean data
+        c.execute(text("ALTER TABLE deal_events DISABLE TRIGGER trg_deal_events_append_only"))
+        c.execute(text("""UPDATE deal_events SET payload = jsonb_set(payload, '{vehicle_price}', '"34000.00"')
+                          WHERE deal_id = :d AND seq = 5"""), {"d": deal_id})  # fmt: skip
+        c.execute(text("ALTER TABLE deal_events ENABLE TRIGGER trg_deal_events_append_only"))
+    su.dispose()
 
 
 def test_rebuild_projections_reproduces_the_tables(engines: Engines) -> None:

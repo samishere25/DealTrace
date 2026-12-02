@@ -55,7 +55,7 @@ def world(engines: Engines, migrated: PostgresContainer) -> Iterator[dict[str, A
             {"g": ids["group"]},
         )
         c.execute(text("INSERT INTO dealers (id, dealer_group_id, name, city, state_code) "
-                       "VALUES (:d, :g, 'Harborline Motors San Jose', 'San Jose', 'CA')"), {"d": ids["dealer"], "g": ids["group"]})  # fmt: skip
+                       "VALUES (:d, :g, 'Harborline Motors San Jose (pipeline)', 'San Jose', 'CA')"), {"d": ids["dealer"], "g": ids["group"]})  # fmt: skip
         for key, role in (
             ("loader", "compliance_officer"),
             ("officer", "compliance_officer"),
@@ -68,7 +68,7 @@ def world(engines: Engines, migrated: PostgresContainer) -> Iterator[dict[str, A
                       {"i": new_id(), "u": ids[key], "r": role})  # fmt: skip
     with Session(engines("owner")) as s, s.begin():
         load_seed(s, store=_store, embedder=None)
-        load(s, loaded_by=ids["loader"], store=_store, replay_deals=False)
+        load(s, loaded_by=ids["loader"], store=_store, replay_deals=True)
     # Approve with a second person (four-eyes) and activate what is in review.
     with Session(engines("owner")) as s, s.begin():
         for v in s.execute(select(RuleVersion).where(RuleVersion.status == "in_review")).scalars().all():

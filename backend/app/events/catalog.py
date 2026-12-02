@@ -113,6 +113,9 @@ class PriceQuoted(Payload):
     vehicle_price: Money
     fees: list[Fee] = []
     total_price: Money
+    # The sales tax rate the dealer applies (percent), carried by the deal itself so a projection never depends on a
+    # lookup made at ingestion. Optional: older events fall back to the dealer's rate (phase 11 Docker pass).
+    sales_tax_rate: Rate | None = None
 
 
 class PriceAccepted(Payload):
@@ -120,6 +123,7 @@ class PriceAccepted(Payload):
     fees: list[Fee] = []
     total_price: Money
     acceptance_method: str
+    sales_tax_rate: Rate | None = None
 
 
 class TermsAccepted(Payload):

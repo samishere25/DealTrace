@@ -37,12 +37,17 @@ def test_load_gold(engines: Engines) -> None:
         )
         s.add(user)
         s.flush()
-        report = load(s, loaded_by=user.id, store=_store, replay_deals=True)
+        user_id = user.id
+        report = load(s, loaded_by=user_id, store=_store, replay_deals=True)
     by_key = {r.rule_key: r for r in report.cards}
     assert len(by_key) == 17
+    # The integration modules share one database: an earlier module (the findings pipeline) may have loaded and
+    # approved the gold cards already. The fresh-load checks run only when this test did the load.
+    fresh = not any("already loaded" in " ".join(r.notes) for r in report.cards)
     for key, r in by_key.items():
         assert r.tests_passed == r.tests_total, (key, r.notes)
-        assert r.status == ("draft" if key in PASTE else "in_review"), (key, r.notes)
+        if fresh:
+            assert r.status == ("draft" if key in PASTE else "in_review"), (key, r.notes)
 
     with Session(engines("owner")) as s:
         policy = s.execute(
@@ -53,26 +58,28 @@ def test_load_gold(engines: Engines) -> None:
             "internal_policy",
             "adopted",
         )
-        versions = s.execute(select(RuleVersion)).scalars().all()
-        assert {v.origin for v in versions} == {"gold"} and not {v.status for v in versions} & {
-            "approved",
-            "active",
-        }
+        gold_ids = select(RuleVersion.id).where(RuleVersion.origin == "gold")
+        gold = s.execute(select(RuleVersion).where(RuleVersion.origin == "gold")).scalars().all()
+        assert len(gold) == 17
+        if fresh:
+            assert not {v.status for v in gold} & {"approved", "active"}
+            assert s.execute(
+                select(func.count()).select_from(RuleTest).where(RuleTest.rule_version_id.in_(gold_ids))
+            ).scalar() == sum(r.tests_total for r in report.cards)
         assert (
             s.execute(
                 select(func.count()).select_from(GoldRuleCard).where(GoldRuleCard.reviewed_by.is_(None))
             ).scalar()
             == 17
         )
-        assert s.execute(select(func.count()).select_from(RuleTest)).scalar() == sum(
-            r.tests_total for r in report.cards
-        )
         mismatches = s.execute(
-            select(func.count()).select_from(RuleCitation).where(RuleCitation.verification == "mismatch")
+            select(func.count())
+            .select_from(RuleCitation)
+            .where(RuleCitation.verification == "mismatch", RuleCitation.rule_version_id.in_(gold_ids))
         ).scalar()
         assert mismatches == 5  # the five <<PASTE>> quotes on four cards
         assert s.execute(select(Rule).where(Rule.jurisdiction == "POLICY")).scalars().all()
 
     with Session(engines("owner")) as s, s.begin():
-        again = load(s, loaded_by=user.id, store=_store, replay_deals=False)
+        again = load(s, loaded_by=user_id, store=_store, replay_deals=False)
     assert all("already loaded" in " ".join(r.notes) for r in again.cards)

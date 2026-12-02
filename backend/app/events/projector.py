@@ -170,10 +170,14 @@ def apply(state: State, event: ProjectorEvent) -> Projection:
     elif t == "TRADE_IN_ADDED":
         s["trade_in"] = {"acv": p["acv"], "payoff": p["payoff"]}
     elif t == "PRICE_QUOTED":
+        if p.get("sales_tax_rate") is not None:
+            s["tax_rate"] = p["sales_tax_rate"]
         s["vehicle_price"] = p["vehicle_price"]
         s["fees"] = _fees_dict(p["fees"])
         s["quoted_total"] = p["total_price"]
     elif t == "PRICE_ACCEPTED":
+        if p.get("sales_tax_rate") is not None:
+            s["tax_rate"] = p["sales_tax_rate"]
         s["vehicle_price"] = p["vehicle_price"]
         s["fees"] = _fees_dict(p["fees"])
         s["price_accepted"] = {"at": at, "seq": event.seq, "vehicle_price": p["vehicle_price"],

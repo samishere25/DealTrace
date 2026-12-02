@@ -54,7 +54,9 @@ class GoldRuleCard(Base):
     document_external_id: Mapped[str] = mapped_column(Text)
     card: Mapped[Json]
     authored_by: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
-    reviewed_by: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
+    reviewed_by: Mapped[UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT")
+    )  # empty until verified
     notes: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[CreatedAt]
 

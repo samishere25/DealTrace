@@ -550,9 +550,11 @@ def render(pl, cfg, seed, batch_id):
     quote_fees = [dict(code="doc_fee", amount=pl["doc_fee"]), dict(code="dmv_fees", amount=pl["dmv_initial"])]
     for j, q in enumerate(pl["quotes"], 1):
         tax_q = money(D(q) * rate / D(100))
-        add("PRICE_QUOTED", "user", sp, dict(vehicle_price=D(q), fees=quote_fees, total_price=D(q) + fees_q + tax_q), 5, 30)
+        add("PRICE_QUOTED", "user", sp, dict(vehicle_price=D(q), fees=quote_fees, total_price=D(q) + fees_q + tax_q,
+                                             sales_tax_rate=R(rate)), 5, 30)
     s_price = add("PRICE_ACCEPTED", "customer", "CUSTOMER", dict(vehicle_price=pl["price"], fees=quote_fees,
-                  total_price=pl["price"] + fees_q + money(pl["price"] * rate / D(100)), acceptance_method="signed_worksheet"), 1, 6)
+                  total_price=pl["price"] + fees_q + money(pl["price"] * rate / D(100)), acceptance_method="signed_worksheet",
+                  sales_tax_rate=R(rate)), 1, 6)
     price_accepted_at = t
     # fee events after price acceptance
     if "hn_dmv_fee_lowered" in C:

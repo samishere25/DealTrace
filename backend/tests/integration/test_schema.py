@@ -90,7 +90,8 @@ def world(engines: Engines) -> Iterator[dict[str, Any]]:
         )
         c.execute(
             text("""INSERT INTO findings (id, dealer_group_id, deal_id, rule_id, rule_version_id, first_seen_seq,
-                              last_evaluated_seq, severity) VALUES (:id, :g, :deal, :rule, :rv, 1, 1, 'high')"""),
+                              last_evaluated_seq, severity, rule_key, title)
+                              VALUES (:id, :g, :deal, :rule, :rv, 1, 1, 'high', 'CA.TEST.RULE', 'Test finding')"""),
             {
                 "id": ids["finding_a"],
                 "g": ids["group_a"],
@@ -156,7 +157,7 @@ def test_every_table_exists(engines: Engines) -> None:
             "SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'alembic_version'"
         )).scalars())  # fmt: skip
     assert tables == set(metadata.tables)
-    assert len(tables) == 43
+    assert len(tables) == 44
 
 
 def test_models_match_the_migrated_schema(engines: Engines) -> None:
@@ -206,14 +207,14 @@ def test_upgrade_downgrade_base_upgrade_on_a_fresh_database(migrated: PostgresCo
     try:
         command.upgrade(cfg, "head")
         with owner_cycle.connect() as c:
-            assert c.execute(count_sql).scalar() == 43
+            assert c.execute(count_sql).scalar() == 44
         command.downgrade(cfg, "base")
         with owner_cycle.connect() as c:
             assert c.execute(count_sql).scalar() == 0
             assert c.execute(text("SELECT count(*) FROM pg_views WHERE schemaname = 'public'")).scalar() == 0
         command.upgrade(cfg, "head")
         with owner_cycle.connect() as c:
-            assert c.execute(count_sql).scalar() == 43
+            assert c.execute(count_sql).scalar() == 44
     finally:
         owner_cycle.dispose()
         os.environ["DATABASE_URL_OWNER"] = main_url
@@ -298,7 +299,8 @@ def test_assistant_role_is_read_only(engines: Engines, world: dict[str, Any]) ->
     with engines("assistant").begin() as c:
         _as_group(c, world["group_a"])
         assert c.execute(text("SELECT count(*) FROM deal_current")).scalar() == 0
-        assert c.execute(text("SELECT count(*) FROM rules")).scalar() == 1
+        # rules are global (not tenant rows); other modules may have loaded the gold cards on this shared database
+        assert c.execute(text("SELECT count(*) FROM rules")).scalar() >= 1
     for sql in ("INSERT INTO rules (id, rule_key, jurisdiction, title, category) "
                 "VALUES (gen_random_uuid(), 'CA.X.Y', 'US-CA', 't', 'pricing')",
                 "UPDATE findings SET status = 'dismissed'",
@@ -426,7 +428,8 @@ def test_only_one_live_finding_per_deal_and_rule(engines: Engines, world: dict[s
         _as_group(c, world["group_a"])
         c.execute(
             text("""INSERT INTO findings (id, dealer_group_id, deal_id, rule_id, rule_version_id, first_seen_seq,
-                              last_evaluated_seq, severity) VALUES (:id, :g, :deal, :rule, :rv, 2, 2, 'high')"""),
+                              last_evaluated_seq, severity, rule_key, title)
+                              VALUES (:id, :g, :deal, :rule, :rv, 2, 2, 'high', 'CA.TEST.RULE', 'Test finding')"""),
             {
                 "id": new_id(),
                 "g": world["group_a"],

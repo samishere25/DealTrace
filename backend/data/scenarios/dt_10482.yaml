@@ -16,9 +16,10 @@ events:
                manufacturer_warranty: {months: 36, miles: 36000, in_service_date: "2026-10-20"},
                fuel_type: gas, has_catalytic_converter: true, history: null}}
   - {at: "2026-10-20T17:02:18Z", actor: SP-05, type: PRICE_QUOTED,
-     payload: {vehicle_price: "34000.00", fees: [], total_price: "34000.00"}}
+     payload: {vehicle_price: "34000.00", fees: [], total_price: "34000.00", sales_tax_rate: "0.000"}}
   - {at: "2026-10-20T17:05:00Z", actor: CUSTOMER, type: PRICE_ACCEPTED,
-     payload: {vehicle_price: "34000.00", fees: [], total_price: "34000.00", acceptance_method: signed_worksheet}}
+     payload: {vehicle_price: "34000.00", fees: [], total_price: "34000.00", acceptance_method: signed_worksheet,
+               sales_tax_rate: "0.000"}}
   - {at: "2026-10-20T17:07:30Z", actor: FM-02, type: FINANCE_TERMS_PROPOSED,
      payload: {apr: "7.900", term_months: 60, down_payment: "6000.00", lender_ref: PCCU}}
   - {at: "2026-10-20T17:12:10Z", actor: FM-02, type: CREDIT_APP_SUBMITTED, payload: {lender_refs: [PCCU]}}
