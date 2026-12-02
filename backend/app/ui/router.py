@@ -32,6 +32,7 @@ from app.review.schemas import AuditEventOut, FindingOut
 from app.review.views import audit_out, finding_out
 from app.rules.models import Rule
 from app.tenancy.models import Dealer
+from app.ui.refs import audit_item, public_refs
 
 router = APIRouter(tags=["ui"])
 Reader = Annotated[CurrentUser, Depends(require(Action.READ))]
@@ -74,6 +75,10 @@ class ActivityItem(BaseModel):
     kind: Literal["finding", "decision", "deal", "rule", "report"]
     text: str
     href: str | None
+
+
+class AuditItem(AuditEventOut):
+    actor_name: str
 
 
 class AuditFacets(BaseModel):
@@ -231,21 +236,45 @@ async def _activity(db: AsyncSession, user: CurrentUser, rows: list[AuditLog]) -
 
 @router.get("/activity", response_model=list[ActivityItem], responses=RESP)
 async def activity(
-    user: Reader, db: TenantDb, limit: Annotated[int, Query(ge=1, le=100)] = 10
+    user: Reader, db: TenantDb, limit: Annotated[int, Query(ge=1, le=100)] = 10, dealer_id: UUID | None = None
 ) -> list[ActivityItem]:
-    rows = (await db.execute(select(AuditLog).order_by(AuditLog.at.desc()).limit(limit))).scalars().all()
-    return await _activity(db, user, list(rows))
+    """The latest audit events as sentences. With dealer_id only events about that rooftop's deals and findings."""
+    q = select(AuditLog).order_by(AuditLog.at.desc())
+    if dealer_id is None:
+        return await _activity(db, user, list((await db.execute(q.limit(limit))).scalars()))
+    rows = list((await db.execute(q.limit(500))).scalars())
+    fids = [r.entity_id for r in rows if r.entity_type == "finding" and r.entity_id]
+    dids = [r.entity_id for r in rows if r.entity_type == "deal" and r.entity_id]
+    dealer_of: dict[UUID, UUID] = {}
+    if fids:
+        dealer_of.update((await db.execute(select(Finding.id, Deal.dealer_id).join(Deal, Deal.id == Finding.deal_id)
+                                           .where(Finding.id.in_(fids)))).tuples().all())  # fmt: skip
+    if dids:
+        dealer_of.update(
+            (await db.execute(select(Deal.id, Deal.dealer_id).where(Deal.id.in_(dids)))).tuples().all()
+        )
+    mine = [r for r in rows if r.entity_id is not None and dealer_of.get(r.entity_id) == dealer_id][:limit]
+    return await _activity(db, user, mine)
 
 
-@router.get("/deals/{deal_id}/activity", response_model=list[ActivityItem], responses=RESP)
-async def deal_activity(deal_id: str, user: Reader, db: TenantDb) -> list[ActivityItem]:
+@router.get("/deals/{deal_id}/activity", response_model=list[AuditItem], responses=RESP)
+async def deal_activity(deal_id: str, user: Reader, db: TenantDb) -> list[AuditItem]:
+    """Audit events about the deal and its findings, newest first, with the hash that links each into the chain."""
     _, deal = await visible_deal(db, user, deal_id)
     finding_ids = [
         f.id for f in (await db.execute(select(Finding).where(Finding.deal_id == deal.id))).scalars()
     ]
     rows = (await db.execute(select(AuditLog).where(or_(AuditLog.entity_id == deal.id, AuditLog.entity_id.in_(finding_ids)))
                              .order_by(AuditLog.at.desc()).limit(100))).scalars().all()  # fmt: skip
-    return await _activity(db, user, list(rows))
+    people = await _users(db, user.dealer_group_id)
+    refs = await public_refs(db, rows)
+    out = []
+    for r in rows:
+        actor = people.get(UUID(r.actor_id)) if r.actor_id and len(r.actor_id) == 36 else None
+        out.append(
+            AuditItem(**audit_item(r, refs).model_dump(), actor_name=actor.name if actor else "DealTrace")
+        )
+    return out
 
 
 @router.get("/audit-log/facets", response_model=AuditFacets, responses=RESP)
@@ -275,9 +304,9 @@ async def search(
     out += [SearchResult(kind="finding", id=f.public_id, title=f"{f.public_id} {f.title}", subtitle=f.label,
                          href=f"/findings/{f.public_id}") for f in (await db.execute(fq)).scalars()]  # fmt: skip
     rq = select(Rule).where(or_(Rule.rule_key.ilike(like), Rule.title.ilike(like))).limit(8)
-    out += [SearchResult(kind="rule", id=r.rule_key, title=r.title, subtitle=r.rule_key, href=f"/rules?rule={r.rule_key}")
+    out += [SearchResult(kind="rule", id=r.rule_key, title=r.title, subtitle=r.rule_key, href=f"/rules/{r.rule_key}/blast-radius")
             for r in (await db.execute(rq)).scalars()]  # fmt: skip
-    out += [SearchResult(kind="dealer", id=str(d.id), title=d.name, subtitle=d.city or "", href=f"/deals?dealer={d.id}")
+    out += [SearchResult(kind="dealer", id=str(d.id), title=d.name, subtitle=f"{d.city}, {d.state_code}" if d.city else "", href=f"/deals?dealer={d.id}")
             for d in (await db.execute(select(Dealer).where(Dealer.name.ilike(like)).limit(5))).scalars()]  # fmt: skip
     return out
 

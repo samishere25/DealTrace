@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { describeFinding, uncertaintyLabel, uncertaintyLevel } from '@/features/queue/findingText'
-import { seed } from '@/mocks/db'
+import { fixtures as seed } from '@/test/fixtures'
 import { heroDeal } from '@/test/hero'
 
 const { deal } = heroDeal()

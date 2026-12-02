@@ -183,11 +183,15 @@ class DealInput:
     events: list[ProjectorEvent]
 
 
-def deals_for_replay(session: Session) -> list[DealInput]:
+def deals_for_replay(session: Session, deal_ids: set[UUID] | None = None) -> list[DealInput]:
+    """Every stored deal with its events (or only deal_ids), as the replay and the benchmark read them."""
     rates = rates_by_dealer_name()
     dealers = {d.id: d for d in session.execute(select(Dealer)).scalars()}
     events: dict[UUID, list[ProjectorEvent]] = defaultdict(list)
-    for e in session.execute(select(DealEvent).order_by(DealEvent.deal_id, DealEvent.seq)).scalars():
+    q = select(DealEvent).order_by(DealEvent.deal_id, DealEvent.seq)
+    if deal_ids is not None:
+        q = q.where(DealEvent.deal_id.in_(deal_ids))
+    for e in session.execute(q).scalars():
         events[e.deal_id].append(ProjectorEvent(e.seq, e.event_type, e.payload, e.occurred_at, str(e.id)))
     out = []
     for deal in session.execute(select(Deal)).scalars():
@@ -221,7 +225,8 @@ def impact_replay(session: Session, items: list[tuple[RuleVersion, cs.RuleCard, 
                 v.effective_to is None or r.basis_date < v.effective_to)  # fmt: skip
             session.add(RuleImpactResult(run_id=run.id, deal_id=d.deal_id, dealer_group_id=d.dealer_group_id,
                                          as_of_seq=d.events[-1].seq, result=r.result, in_effect_on_deal_date=in_effect,
-                                         evidence={"title": r.title, "exposure": format(r.exposure_usd or Decimal("0"), "f"), "deal_number": d.deal_number}
+                                         evidence={"title": r.title, "exposure": format(r.exposure_usd or Decimal("0"), "f"), "deal_number": d.deal_number,
+                                                   "basis_date": r.basis_date.isoformat() if r.basis_date else None}
                                          if r.result == "fire" else None))  # fmt: skip
             s = summary[v.id]
             s["deals"] += 1

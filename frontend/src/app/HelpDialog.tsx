@@ -16,7 +16,7 @@ export function HelpDialog({ open, onOpenChange }: { open: boolean; onOpenChange
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Help and shortcuts</DialogTitle>
-          <DialogDescription>DealTrace {APP_VERSION} runs on demo data. Nothing leaves your browser.</DialogDescription>
+          <DialogDescription>DealTrace {APP_VERSION} runs on synthetic deals from the DMS simulator. All names are fictional.</DialogDescription>
         </DialogHeader>
         <dl className="divide-y rounded-lg border text-[13px] leading-[18px]">
           {SHORTCUTS.map((s) => (

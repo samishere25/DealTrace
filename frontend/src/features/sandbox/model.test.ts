@@ -1,16 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { PRESETS, START_FORM, buildHistory, liveFigures, parseForm, sameTerms, type SandboxForm, type SavedEdit } from '@/features/sandbox/model'
-import { runDetectors } from '@/lib/detectors'
+import { PRESETS, START_FORM, buildHistory, liveFigures, parseForm, sameTerms, type SavedEdit } from '@/features/sandbox/model'
 import { monthlyPayment, totalOfPayments } from '@/lib/finance'
 
 const start = parseForm(START_FORM).terms!
-
-function findingsFor(form: SandboxForm, flags = { priceAgreed: form.priceAgreed, creditApproved: form.creditApproved }) {
-  const terms = parseForm(form).terms!
-  const edit: SavedEdit = { terms, reason: form.reason.trim() || null }
-  return runDetectors(buildHistory(start, [edit], flags)).map((f) => f.type)
-}
 
 describe('form and live figures', () => {
   it('turns the starting form into terms and figures from finance.ts', () => {
@@ -40,47 +33,6 @@ describe('form and live figures', () => {
   })
 })
 
-describe('the presets produce their expected finding with the real detectors', () => {
-  it('GAP added after price agreement: Late add-on, and only that', () => {
-    expect(findingsFor(PRESETS[0]!.form)).toEqual(['LATE_ADD_ON'])
-  })
-
-  it('Stretch term to hide products: Payment masking (with the late add-on it comes with)', () => {
-    expect(findingsFor(PRESETS[1]!.form)).toEqual(['LATE_ADD_ON', 'PAYMENT_MASKING'])
-  })
-
-  it('Rate raised after approval: Rate after approval, and only that', () => {
-    expect(findingsFor(PRESETS[2]!.form)).toEqual(['RATE_AFTER_APPROVAL'])
-  })
-
-  it('each preset names the finding it expects, and gets it', () => {
-    for (const p of PRESETS) expect(findingsFor(p.form), p.id).toContain(p.expects)
-  })
-})
-
-describe('reasons, toggles and untouched deals', () => {
-  it('leaving the reason empty on a change adds Missing reason', () => {
-    expect(findingsFor({ ...PRESETS[0]!.form, reason: '' })).toEqual(['LATE_ADD_ON', 'MISSING_REASON'])
-    expect(findingsFor({ ...PRESETS[2]!.form, reason: '   ' })).toEqual(['RATE_AFTER_APPROVAL', 'MISSING_REASON'])
-  })
-
-  it('an empty reason with no change is nothing to report', () => {
-    expect(runDetectors(buildHistory(start, [], { priceAgreed: true, creditApproved: true }))).toEqual([])
-  })
-
-  it('without a price-agreed event an added product is not late', () => {
-    expect(findingsFor(PRESETS[0]!.form, { priceAgreed: false, creditApproved: true })).toEqual([])
-  })
-
-  it('without a credit-approved event a rate change is not after approval', () => {
-    expect(findingsFor(PRESETS[2]!.form, { priceAgreed: true, creditApproved: false })).toEqual([])
-  })
-
-  it('a reason typed for a change keeps Missing reason away', () => {
-    expect(findingsFor({ ...START_FORM, term: 72, reason: 'Customer asked' })).toEqual(['PAYMENT_MASKING'])
-  })
-})
-
 describe('buildHistory', () => {
   it('records versions and events for each saved edit, in order', () => {
     const e1: SavedEdit = { terms: parseForm(PRESETS[0]!.form).terms!, reason: 'First' }
@@ -93,5 +45,16 @@ describe('buildHistory', () => {
     expect(events.map((e) => e.type)).toEqual(['QUOTE_CREATED', 'PRICE_AGREED', 'CREDIT_APPROVED', 'PRODUCT_ADDED', 'PRODUCT_ADDED', 'PRODUCT_REMOVED', 'TERM_CHANGED'])
     expect(events.filter((e) => e.type === 'PRODUCT_ADDED').map((e) => e.new_value)).toEqual(['GAP', 'VSC'])
     expect(events.at(-1)).toMatchObject({ old_value: '60', new_value: '72', reason: null, version_after: 3 })
+  })
+})
+
+describe('presets', () => {
+  it('each preset is a valid change from the starting deal and names the finding it expects', () => {
+    for (const p of PRESETS) {
+      const parsed = parseForm(p.form)
+      expect(parsed.terms, p.id).toBeDefined()
+      expect(sameTerms(start, parsed.terms!), p.id).toBe(false)
+      expect(p.expects, p.id).toBeTruthy()
+    }
   })
 })

@@ -85,6 +85,7 @@ def create_app() -> FastAPI:
     from app.rules.api import router as rules_router
     from app.rules.versions_api import router as versions_router
     from app.tenancy.router import router as tenancy_router
+    from app.ui.extras import router as ui_extras_router
     from app.ui.router import router as ui_router
     from app.ui.sandbox import router as ui_sandbox_router
 
@@ -102,6 +103,7 @@ def create_app() -> FastAPI:
     api.include_router(ml_router)
     api.include_router(ops_router)
     api.include_router(ui_router)
+    api.include_router(ui_extras_router)
     api.include_router(ui_sandbox_router)
     api.include_router(assistant_router)
     api.include_router(synthetic_router)

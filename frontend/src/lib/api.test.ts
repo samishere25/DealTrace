@@ -1,335 +1,360 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { ApiError, api, armSimulatedError } from '@/lib/api'
-import { db } from '@/mocks/db'
+import { ApiError, api, clearReferenceCache, toDeal, toEvents } from '@/lib/api'
+import { setAccessToken, withQuery } from '@/lib/http'
+import type * as G from '@/types/api.gen'
 
-const seedDealDate = (id: string) => db.seed.deals.find((d) => d.id === id)!.deal_date
+/* A fake DealTrace API: each route answers a method and path; every request is recorded. */
+
+type Handler = (req: { url: URL; method: string; body: unknown; headers: Record<string, string> }) => Response | object | null
+const calls: { method: string; path: string; search: string; body: unknown; auth: string | undefined }[] = []
+let routes: Record<string, Handler> = {}
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+}
+
+function install(r: Record<string, Handler>) {
+  routes = r
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string, init: RequestInit = {}) => {
+      const url = new URL(input, 'http://localhost')
+      const method = init.method ?? 'GET'
+      const headers = (init.headers ?? {}) as Record<string, string>
+      const body = typeof init.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined
+      calls.push({ method, path: url.pathname, search: url.search, body, auth: headers.Authorization })
+      const handler = routes[`${method} ${url.pathname}`]
+      if (!handler) return json({ error: { code: 'not_found', message: `No route ${method} ${url.pathname}` } }, 404)
+      const out = handler({ url, method, body, headers })
+      return out instanceof Response ? out : out === null ? new Response(null, { status: 204 }) : json(out)
+    }),
+  )
+}
+
+const USERS = [{ id: 'u-priya', name: 'Priya Shah', role: 'Compliance Officer', email: 'priya.shah@harborline.example', initials: 'PS' }]
+const DEALERS: G.DealerOut[] = [{ id: 'd-sj', name: 'Harborline Motors San Jose', city: 'San Jose', state: 'CA', group: 'Harborline Auto Group' }]
+const LENDERS = [{ id: 'PCCU', name: 'Pacific Crest Credit Union' }]
+
+function dealOut(over: Partial<G.DealOut> = {}): G.DealOut {
+  return {
+    id: 'DT-10482',
+    dealer_id: 'd-sj',
+    customer_display: 'M. R.',
+    vehicle: { year: 2026, make: 'Toyota', model: 'RAV4', trim: 'XLE', vin: '2T3P1RFV8SC000001', condition: 'new', msrp: 36000, factory_warranty_months: 36, factory_warranty_miles: 36000 },
+    lender_id: 'PCCU',
+    deal_date: '2026-10-20T17:00:00Z',
+    status: 'In review',
+    fi_manager_id: 'FM-02',
+    salesperson_id: 'SP-05',
+    versions: [
+      { version: 1, created_at: '2026-10-20T17:10:00Z', actor_id: 'SP-05', reason: null, vehicle_price: 34000, down_payment: 3000, trade_in_value: null, trade_in_payoff: null, amount_financed: 31000, apr: 7.9, term_months: 60, monthly_payment: 627.1, total_of_payments: 37626, products: [], label: 'Price agreed' },
+      {
+        version: 2,
+        created_at: '2026-10-20T17:40:00Z',
+        actor_id: 'FM-02',
+        reason: null,
+        vehicle_price: 34000,
+        down_payment: 3000,
+        trade_in_value: null,
+        trade_in_payoff: null,
+        amount_financed: 31900,
+        apr: 7.9,
+        term_months: 60,
+        monthly_payment: 645.3,
+        total_of_payments: 38718,
+        products: [{ code: 'GAP', name: 'GAP waiver', provider_id: 'ShieldPoint', price: 900, term_months: null, max_miles: null }],
+        label: 'Products changed',
+      },
+    ],
+    current_version: 2,
+    risk_score: 100,
+    refund_exposure: 900,
+    customer_exposure: 1092,
+    open_findings: 4,
+    ...over,
+  }
+}
+
+function findingOut(over: Partial<G.FindingOut> = {}): G.FindingOut {
+  return {
+    id: 'F-2291',
+    deal_id: 'DT-10482',
+    type: 'LATE_ADD_ON',
+    rule_key: 'DT.POLICY.ADDON_AFTER_TERMS_ACCEPTED',
+    title: 'Add-on added after terms were accepted',
+    explanation: null,
+    severity: 'high',
+    status: 'Open',
+    backend_status: 'open',
+    detected_at: '2026-10-20T17:41:00Z',
+    version_from: 1,
+    version_to: 2,
+    rule_id: 'DT.POLICY.ADDON_AFTER_TERMS_ACCEPTED',
+    evidence: [{ label: 'Added', value: 'GAP waiver, $900.00', event_id: null }],
+    uncertainty: 0.1,
+    refund_exposure: 900,
+    customer_exposure: 900,
+    assignee_id: null,
+    lane: 'policy',
+    label: 'Policy check – review recommended',
+    priority_score: 100,
+    score_breakdown: null,
+    ...over,
+  }
+}
+
+function event(seq: number, event_type: string, type: string, payload: Record<string, unknown>, extra: Partial<G.DealEventOut> = {}): G.DealEventOut {
+  return { id: `e${seq}`, deal_id: 'DT-10482', seq, type, event_type, field: null, old_value: null, new_value: null, actor_id: 'FM-02', reason: null, timestamp: '2026-10-20T17:00:00Z', version_after: 1, hash: `h${seq}`, prev_hash: `h${seq - 1}`, payload, ...extra }
+}
+
+beforeEach(() => {
+  calls.length = 0
+  clearReferenceCache()
+  setAccessToken('token-1')
+})
 
 afterEach(() => {
-  db.reset()
+  vi.unstubAllGlobals()
+  setAccessToken(null)
 })
 
-describe('dashboard', () => {
-  it('shows the agreed numbers for the whole group over 30 days', async () => {
-    const s = await api.dashboardSummary('all', '30d')
-    expect(s.kpis).toEqual({
-      deals_scanned: 1284,
-      open_findings: 61,
-      high_severity_open: 9,
-      refund_exposure: 48920.4,
-      median_decision_minutes: 192,
+describe('transport', () => {
+  it('sends the access token and repeats array query values', async () => {
+    install({ 'GET /api/v1/findings': () => ({ items: [], total: 0, page: 1, page_size: 25, counts: { all: 0, open: 0, in_review: 0, resolved: 0, dismissed: 0 } }) })
+    await api.listFindings({ status: 'open', type: ['LATE_ADD_ON', 'PAYMENT_MASKING'], q: '  DT-10482 ' }, { field: 'refund_exposure', direction: 'asc' }, 2, 50)
+    const c = calls[0]!
+    expect(c.auth).toBe('Bearer token-1')
+    const q = new URLSearchParams(c.search)
+    expect(q.get('status')).toBe('open')
+    expect(q.getAll('type')).toEqual(['LATE_ADD_ON', 'PAYMENT_MASKING'])
+    expect(q.get('q')).toBe('DT-10482')
+    expect([q.get('sort'), q.get('direction'), q.get('page'), q.get('page_size')]).toEqual(['refund_exposure', 'asc', '2', '50'])
+  })
+
+  it('leaves out empty query values', () => {
+    expect(withQuery('/x', { a: undefined, b: null, c: '', d: 0, e: false })).toBe('/x?d=0&e=false')
+    expect(withQuery('/x')).toBe('/x')
+  })
+
+  it('refreshes the token once on a 401 and retries the request', async () => {
+    let first = true
+    install({
+      'GET /api/v1/me': ({ headers }) => {
+        if (first) {
+          first = false
+          return json({ error: { code: 'unauthorized', message: 'Token expired.' } }, 401)
+        }
+        expect(headers.Authorization).toBe('Bearer token-2')
+        return USERS[0]!
+      },
+      'POST /api/v1/auth/refresh': () => ({ access_token: 'token-2', expires_in: 900, expires_at: '2026-12-02T10:00:00Z', user: { ...USERS[0], roles: ['compliance_officer'] } }),
     })
-    expect(s.scanned_series).toHaveLength(30)
-    expect(s.findings_by_severity.reduce((n, x) => n + x.count, 0)).toBe(61)
-    expect(s.top_deals.map((d) => d.id)).toContain('DT-10482')
-    expect(s.top_deals).toHaveLength(5)
+    await expect(api.me()).resolves.toMatchObject({ name: 'Priya Shah' })
+    expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(['GET /api/v1/me', 'POST /api/v1/auth/refresh', 'GET /api/v1/me'])
   })
 
-  it('filters by dealer', async () => {
-    const s = await api.dashboardSummary('DLR-01', '7d')
-    const all = await api.dashboardSummary('all', '7d')
-    expect(s.kpis.deals_scanned).toBeLessThan(all.kpis.deals_scanned)
-    expect(s.exposure_by_dealer.map((d) => d.dealer_id)).toEqual(['DLR-01'])
-  })
-})
-
-describe('findings and decisions', () => {
-  it('lists open findings with a queue tab count of 61 and pages of 25', async () => {
-    const r = await api.listFindings({ status: 'open' })
-    expect(r.counts.open).toBe(61)
-    expect(r.total).toBe(61)
-    expect(r.page_size).toBe(25)
-    expect(r.items).toHaveLength(25)
-    expect(r.items[0]?.severity).toBe('high')
+  it('turns API errors into ApiError with the server message and a code', async () => {
+    install({
+      'GET /api/v1/findings/F-9': () => json({ error: { code: 'not_found', message: 'Finding F-9 was not found.' } }, 404),
+      'POST /api/v1/findings/F-1/decision': () => json({ error: { code: 'invalid_transition', message: 'F-1 is already dismissed.' } }, 409),
+    })
+    await expect(api.getFinding('F-9')).rejects.toMatchObject({ name: 'ApiError', code: 'NOT_FOUND', status: 404, message: 'Finding F-9 was not found.' })
+    await expect(api.saveDecision({ finding_id: 'F-1', action: 'approve', note: 'ok' })).rejects.toMatchObject({ code: 'CONFLICT' })
   })
 
-  it('saving a decision updates the status, the counts and the audit chain', async () => {
-    const result = await api.saveDecision({ finding_id: 'F-2291', action: 'approve', note: 'Customer signed add-on acknowledgment' })
-    expect(result.finding.status).toBe('Resolved')
-    expect(result.audit_event.entity_id).toBe('F-2291')
-
-    const list = await api.listFindings({ status: 'open' })
-    expect(list.counts.open).toBe(60)
-    const detail = await api.getFinding('F-2291')
-    expect(detail.decisions).toHaveLength(1)
-    const verification = await api.verifyAuditChain()
-    expect(verification.valid).toBe(true)
-    expect(verification.total).toBe(db.seed.audit.length + 1)
-  })
-
-  it('requires a note to dismiss', async () => {
-    await expect(api.saveDecision({ finding_id: 'F-2294', action: 'dismiss', note: ' ' })).rejects.toMatchObject({ code: 'VALIDATION' })
-  })
-
-  it('reset clears decisions', async () => {
-    await api.saveDecision({ finding_id: 'F-2292', action: 'fix_before_funding', note: '' })
-    await api.resetDemoData()
-    expect((await api.getFinding('F-2292')).finding.status).toBe('Open')
-    expect((await api.listFindings({ status: 'open' })).total).toBe(61)
-  })
-
-  it('closing every finding on a deal clears its exposure from the dashboard', async () => {
-    for (const id of ['F-2291', 'F-2292', 'F-2293']) await api.saveDecision({ finding_id: id, action: 'approve', note: '' })
-    await api.saveDecision({ finding_id: 'F-2294', action: 'dismiss', note: 'Reasons added to the jacket' })
-    const s = await api.dashboardSummary('all', '30d')
-    expect(s.kpis.open_findings).toBe(57)
-    expect(s.kpis.high_severity_open).toBe(7)
-    expect(s.kpis.refund_exposure).toBe(45620.4)
+  it('says so when the backend cannot be reached', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))))
+    const err = await api.notifications().catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(ApiError)
+    expect(err).toMatchObject({ code: 'NETWORK' })
   })
 })
 
-describe('exposure after decisions', () => {
-  it('approving F-2291 leaves the service contract exposure from F-2293 on the hero deal', async () => {
-    await api.saveDecision({ finding_id: 'F-2291', action: 'approve', note: 'Add-on acknowledgment on file' })
-    const s = await api.dashboardSummary('all', '30d')
-    expect(s.kpis.open_findings).toBe(60)
-    expect(s.kpis.high_severity_open).toBe(8)
-    expect(s.kpis.refund_exposure).toBe(48020.4) // only the $900.00 GAP waiver comes off
-    expect((await api.getDeal('DT-10482')).deal.refund_exposure).toBe(2400)
+describe('shapes', () => {
+  it('fills missing deal figures and keeps nulls where nothing is known', () => {
+    const d = toDeal(dealOut({ lender_id: null, vehicle: { ...dealOut().vehicle, trim: null, msrp: null } }))
+    expect(d.lender_id).toBeNull()
+    expect(d.vehicle.trim).toBe('')
+    expect(d.vehicle.msrp).toBe(0)
+    expect(d.versions[0]?.trade_in_value).toBe(0)
+    expect(d.versions[1]?.products[0]).toEqual({ code: 'GAP', name: 'GAP waiver', provider_id: 'ShieldPoint', price: 900, term_months: 0 })
   })
 
-  it('fix before funding keeps the finding open, now In review', async () => {
-    await api.saveDecision({ finding_id: 'F-2291', action: 'fix_before_funding', note: 'Needs reasons from the F&I manager' })
-    const open = await api.listFindings({ status: 'open' })
-    expect(open.counts.open).toBe(61)
-    expect(open.counts.in_review).toBe(12)
-    expect((await api.dashboardSummary('all', '30d')).kpis.refund_exposure).toBe(48920.4)
-  })
-})
-
-describe('dashboard extras', () => {
-  it('returns findings per day for the range, stacked by severity', async () => {
-    const s = await api.dashboardSummary('all', '30d')
-    expect(s.findings_by_day).toHaveLength(30)
-    const inRange = s.findings_by_day.reduce((n, d) => n + d.critical + d.high + d.medium + d.low, 0)
-    expect(inRange).toBeGreaterThan(40)
-    expect(inRange).toBeLessThanOrEqual(74)
-    const oct20 = s.findings_by_day.find((d) => d.date === '2026-10-20')
-    expect(oct20).toMatchObject({ high: 2, medium: 2, low: 1 })
-  })
-
-  it('filters findings per day by rooftop', async () => {
-    const all = await api.dashboardSummary('all', '30d')
-    const san = await api.dashboardSummary('DLR-01', '30d')
-    const total = (s: typeof all) => s.findings_by_day.reduce((n, d) => n + d.critical + d.high + d.medium + d.low, 0)
-    expect(total(san)).toBeLessThan(total(all))
-    expect(san.findings_by_day.find((d) => d.date === '2026-10-20')).toMatchObject({ high: 2 })
-  })
-
-  it('lists recent activity newest first, with the decision on top after one is saved', async () => {
-    const before = await api.recentActivity('all', 6)
-    expect(before).toHaveLength(6)
-    expect(before.every((a) => a.text.length > 0)).toBe(true)
-    await api.saveDecision({ finding_id: 'F-2291', action: 'fix_before_funding', note: 'Hold funding' })
-    const after = await api.recentActivity('all', 6)
-    expect(after[0]).toMatchObject({ actor_name: 'Priya Shah', kind: 'decision', text: 'marked F-2291 Fix before funding', href: '/findings/F-2291' })
-  })
-
-  it('limits recent activity to one rooftop', async () => {
-    const items = await api.recentActivity('DLR-01', 20)
-    const detail = await Promise.all(items.filter((a) => a.href?.startsWith('/findings/')).map((a) => api.getFinding(a.href!.split('/')[2]!)))
-    expect(detail.length).toBeGreaterThan(0)
-    expect(detail.every((d) => d.dealer.id === 'DLR-01')).toBe(true)
+  it('maps catalog events to timeline events, with product codes and the approved rate', () => {
+    const out = toEvents([
+      event(1, 'DEAL_CREATED', 'DEAL_CREATED', { deal_number: 'DT-10482' }),
+      event(2, 'LENDER_DECISION', 'CREDIT_APPROVED', { decision: 'approved', buy_rate: '5.900' }, { new_value: 'approved' }),
+      event(3, 'PRODUCT_ADDED', 'PRODUCT_ADDED', { product_id: 'P-1', product_type: 'APPEARANCE', price: '600.00' }, { field: 'product:PAINT_FABRIC', new_value: '600.00' }),
+      event(4, 'PRODUCT_REMOVED', 'PRODUCT_REMOVED', { product_id: 'P-1', reason_code: null }, { old_value: 'P-1' }),
+      event(5, 'FEE_CHANGED', 'PRICE_CHANGED', { fee_code: 'doc_fee', from: '85.00', to: '95.00' }),
+    ])
+    expect(out.map((e) => e.type)).toEqual(['OTHER', 'CREDIT_APPROVED', 'PRODUCT_ADDED', 'PRODUCT_REMOVED', 'OTHER'])
+    expect(out[1]?.new_value).toBe('5.900')
+    expect(out[2]?.new_value).toBe('PAINT_FABRIC')
+    expect(out[3]).toMatchObject({ old_value: null, new_value: 'PAINT_FABRIC' })
+    expect(out[4]?.event_type).toBe('FEE_CHANGED')
   })
 })
 
-describe('bulk assign and min refund filter', () => {
-  it('assigns findings, filters by the new assignee and writes audit events', async () => {
-    const before = await api.listFindings({ status: 'open', assignee_id: 'U-02' })
-    const r = await api.assignFindings(['F-2291', 'F-2292'], 'U-02')
-    expect(r.updated.map((f) => f.assignee_id)).toEqual(['U-02', 'U-02'])
-    expect(r.audit_events).toHaveLength(2)
-    const after = await api.listFindings({ status: 'open', assignee_id: 'U-02' })
-    expect(after.total).toBe(before.total + 2)
-    expect((await api.getFinding('F-2291')).assignee.name).toBe('Marcus Reed')
-    expect((await api.verifyAuditChain()).valid).toBe(true)
+describe('deals and findings', () => {
+  it('builds the deal page from the deal, rooftops, lenders and people; staff without a login show their DMS reference', async () => {
+    install({
+      'GET /api/v1/deals/DT-10482': () => dealOut(),
+      'GET /api/v1/dealers': () => DEALERS,
+      'GET /api/v1/lenders': () => LENDERS,
+      'GET /api/v1/users': () => USERS,
+    })
+    const detail = await api.getDeal('DT-10482')
+    expect(detail.dealer.name).toBe('Harborline Motors San Jose')
+    expect(detail.lender?.name).toBe('Pacific Crest Credit Union')
+    expect(detail.fi_manager).toMatchObject({ id: 'FM-02', name: 'FM-02', role: 'F&I Manager' })
+    // the reference lists are read once per session
+    await api.getDeal('DT-10482')
+    expect(calls.filter((c) => c.path === '/api/v1/dealers')).toHaveLength(1)
   })
 
-  it('does not write audit events for findings that already have that assignee', async () => {
-    const r = await api.assignFindings(['F-2291'], 'U-01')
-    expect(r.audit_events).toHaveLength(0)
+  it('reads a finding with no assignee and orders decisions newest first', async () => {
+    install({
+      'GET /api/v1/findings/F-2291': () => ({
+        finding: findingOut(),
+        deal: dealOut(),
+        dealer: DEALERS[0],
+        assignee: null,
+        rule: null,
+        decisions: [
+          { finding_id: 'F-2291', action: 'escalate', decision: 'escalated', reason_code: null, note: 'a', actor_id: 'u-priya', timestamp: '2026-10-21T10:00:00Z' },
+          { finding_id: 'F-2291', action: 'remediated', decision: 'remediated', reason_code: null, note: '', actor_id: 'system', timestamp: '2026-10-22T10:00:00Z' },
+        ],
+      }),
+    })
+    const d = await api.getFinding('F-2291')
+    expect(d.assignee).toBeNull()
+    expect(d.finding.assignee_id).toBeNull()
+    expect(d.finding.evidence[0]).toEqual({ label: 'Added', value: 'GAP waiver, $900.00' })
+    expect(d.decisions.map((x) => x.action)).toEqual(['remediated', 'escalate'])
   })
 
-  it('rejects an empty selection', async () => {
-    await expect(api.assignFindings([], 'U-01')).rejects.toMatchObject({ code: 'VALIDATION' })
+  it('asks for a note before dismissing or escalating, without calling the API', async () => {
+    install({})
+    await expect(api.saveDecision({ finding_id: 'F-2291', action: 'dismiss', note: '  ' })).rejects.toMatchObject({ code: 'VALIDATION' })
+    expect(calls).toHaveLength(0)
   })
 
-  it('filters by minimum refund exposure', async () => {
-    const r = await api.listFindings({ status: 'open', min_refund: 2000 })
-    expect(r.total).toBe(16)
-    expect(r.items.every((f) => f.refund_exposure >= 2000)).toBe(true)
-  })
-})
-
-describe('deals', () => {
-  it('lists the 28 flagged deals and reports 1,284 scanned', async () => {
-    const r = await api.listDeals()
-    expect(r.total).toBe(28)
-    expect(r.total_scanned).toBe(1284)
-  })
-
-  it('returns the hero deal diff, what-if and dependency graph', async () => {
-    const diff = await api.getDiff('DT-10482', 1, 3)
-    expect(diff.deal_id).toBe('DT-10482')
-    expect(diff.products_added).toHaveLength(2)
-    const w = await api.whatIf('DT-10482', { removeProducts: ['VSC'] })
-    expect(w.scenario.amount_financed).toBe(28900)
-    const g = await api.getDependencyGraph('DT-10482')
-    expect(g.explanation.summary).toContain('$5,418.96')
-  })
-
-  it('reports the flagged and scanned totals for the Flagged and All deals tabs', async () => {
-    const r = await api.listDeals()
-    expect([r.flagged_total, r.total_scanned, r.total_scanned - r.flagged_total]).toEqual([28, 1284, 1256])
-    const filtered = await api.listDeals({ status: ['Funded'] })
-    expect(filtered.total).toBe(3)
-    expect(filtered.flagged_total).toBe(28)
-    const oneRooftop = await api.listDeals({ dealer_id: 'DLR-01' })
-    expect(oneRooftop.flagged_total).toBe(oneRooftop.total)
-  })
-
-  it('lists a deal\'s audit events (deal and finding events), newest first', async () => {
-    const before = await api.getDealActivity('DT-10482')
-    expect(before.map((a) => a.action)).toEqual(expect.arrayContaining(['Deal scanned', 'Finding created']))
-    expect(before.filter((a) => a.action === 'Finding created')).toHaveLength(5)
-    await api.saveDecision({ finding_id: 'F-2293', action: 'dismiss', note: 'Contract starts after the warranty ends' })
-    const after = await api.getDealActivity('DT-10482')
-    expect(after[0]).toMatchObject({ action: 'Decision recorded: dismiss', entity_id: 'F-2293', actor_name: 'Priya Shah' })
-    expect(after).toHaveLength(before.length + 1)
-  })
-
-  it('rejects unknown deals with NOT_FOUND', async () => {
-    await expect(api.getDeal('DT-00000')).rejects.toBeInstanceOf(ApiError)
-    await expect(api.getDeal('DT-00000')).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  it('sends what-if parameters in the API names', async () => {
+    install({ 'POST /api/v1/deals/DT-10482/what-if': ({ body }) => ({ echoed: body }) })
+    await api.whatIf('DT-10482', { removeProducts: ['GAP'], termMonths: 60 }, 3)
+    expect(calls[0]?.body).toEqual({ remove_products: ['GAP'], term_months: 60, apr: null, version: 3 })
   })
 })
 
-describe('rules, versions and impact check', () => {
-  it('returns a rule with its version history, newest first', async () => {
-    const r = await api.getRule('CA-CARS-ADDON-01')
-    expect(r).toMatchObject({ version: '1.0.3', enabled: true, effective_from: '2026-10-01' })
-    const v = await api.getRuleVersions('CA-CARS-ADDON-01')
-    expect(v.map((x) => x.version)).toEqual(['1.0.3', '1.0.2', '1.0.1', '1.0.0'])
-    expect(v[0]?.recorded_at).toBe(r.recorded_at)
-    expect(v[0]?.change).toBe('Also checks add-ons added after the price is agreed, not only at signing.')
-    await expect(api.getRule('NOPE-01')).rejects.toMatchObject({ code: 'NOT_FOUND' })
-  })
-
-  it('every rule has a history ending at its current version', async () => {
-    for (const rule of (await api.listRules({}, 1, 50)).items) {
-      expect((await api.getRuleVersions(rule.id))[0]?.version, rule.id).toBe(rule.version)
-    }
-  })
-
-  it('estimates the impact of a change to CA-CARS-ADDON-01: 37 deals, 4 rooftops, $21,486.10', async () => {
-    const r = await api.runImpactCheck('CA-CARS-ADDON-01', { type: 'effective_date', effective_date: '2026-10-01' })
-    expect(r).toMatchObject({ affected_deals: 37, affected_dealers: 4, estimated_refund_exposure: 21486.1, scanned_deals: 1284 })
-    expect(r.by_rooftop).toHaveLength(4)
-    expect(r.by_rooftop.reduce((n, x) => n + x.deals, 0)).toBe(37)
-    expect(Math.round(r.by_rooftop.reduce((n, x) => n + x.refund_exposure, 0) * 100)).toBe(2148610)
-    expect(r.sample_deals.length).toBeGreaterThan(0)
-    expect(r.sample_deals.length).toBeLessThanOrEqual(6)
-    expect(r.sample_deals.map((d) => d.refund_exposure)).toEqual([...r.sample_deals.map((d) => d.refund_exposure)].sort((a, b) => b - a))
-    expect(r.change_summary).toBe('Effective date moved from Oct 1, 2026 to Oct 1, 2026.')
-  })
-
-  it('disabling the rule has the full impact; a later start has less; a draft has none', async () => {
-    expect((await api.runImpactCheck('CA-CARS-ADDON-01', { type: 'disable' })).affected_deals).toBe(37)
-    const later = await api.runImpactCheck('CA-CARS-ADDON-01', { type: 'effective_date', effective_date: '2026-10-25' })
-    expect(later.affected_deals).toBeLessThan(37)
-    expect(later.sample_deals.every((d) => seedDealDate(d.deal_id) >= '2026-10-25')).toBe(true)
-    const draft = await api.runImpactCheck('TX-GAP-01', { type: 'disable' })
-    expect(draft).toMatchObject({ affected_deals: 0, affected_dealers: 0, estimated_refund_exposure: 0, by_rooftop: [], sample_deals: [] })
-  })
-
-  it('validates the change', async () => {
-    await expect(api.runImpactCheck('CA-CARS-ADDON-01', { type: 'effective_date', effective_date: 'soon' })).rejects.toMatchObject({ code: 'VALIDATION' })
-    await expect(api.runImpactCheck('CA-CARS-ADDON-01', { type: 'threshold', threshold_pct: Number.NaN })).rejects.toMatchObject({ code: 'VALIDATION' })
-    await expect(api.runImpactCheck('NOPE-01', { type: 'disable' })).rejects.toMatchObject({ code: 'NOT_FOUND' })
-  })
-
-  it('toggling a rule adds a hash-chained audit event that the log can find', async () => {
-    const before = (await api.verifyAuditChain()).total
-    await api.toggleRule('CA-GAP-LTV-01', false)
-    const log = await api.listAudit({ entity: 'rule', action: 'Rule disabled' })
-    expect(log.items[0]).toMatchObject({ action: 'Rule disabled', entity_id: 'CA-GAP-LTV-01', actor_id: 'U-01' })
-    const v = await api.verifyAuditChain()
-    expect(v.valid).toBe(true)
-    expect(v.total).toBe(before + 1)
-  })
-})
-
-describe('audit filters, facets and verification', () => {
-  it('filters by actor, action prefix and Pacific date range', async () => {
-    const all = await api.listAudit({}, 1, 1000)
-    expect(all.total).toBe(297)
-    const decisions = await api.listAudit({ action: 'Decision recorded' }, 1, 1000)
-    expect(decisions.total).toBe(13)
-    const day = await api.listAudit({ from: '2026-10-20', to: '2026-10-20' }, 1, 1000)
-    expect(day.total).toBeGreaterThan(0)
-    expect(day.total).toBeLessThan(40)
-    const priya = await api.listAudit({ actor_id: 'U-01', action: 'Signed in' }, 1, 1000)
-    expect(priya.items.every((a) => a.actor_id === 'U-01' && a.action === 'Signed in')).toBe(true)
-    expect((await api.listAudit({ from: '2027-01-01' })).total).toBe(0)
-  })
-
-  it('lists facets: the actors and the action names without details', async () => {
-    const f = await api.getAuditFacets()
-    expect(f.actors.map((a) => a.name)).toEqual(['DealTrace', 'Elena Torres', 'Marcus Reed', 'Priya Shah'])
-    expect(f.actions).toContain('Decision recorded')
-    expect(f.actions).not.toContain('Decision recorded: approve')
-    expect(f.actions).toEqual(expect.arrayContaining(['Rule published', 'Rule drafted', 'Signed in', 'Finding created']))
-  })
-
-  it('verifies the real chain and reports its head hash', async () => {
-    const v = await api.verifyAuditChain()
-    expect(v).toMatchObject({ valid: true, total: 297, checked: 297, first_invalid_id: null })
-    expect(v.head_hash).toMatch(/^[0-9a-f]{64}$/)
-    expect(v.head_hash).toBe(db.seed.audit[296]?.hash)
-  })
-
-  it('catches a tampered record without changing the stored log', async () => {
-    const v = await api.verifyAuditChain({ tamper: true })
-    expect(v.valid).toBe(false)
-    expect(v.first_invalid_id).toBe(db.seed.audit[Math.floor(297 * 0.4)]?.id)
-    expect(v.head_hash).toBeNull()
-    expect(v.reason).toContain('changed after it was written')
-    expect((await api.verifyAuditChain()).valid).toBe(true)
-  })
-})
-
-describe('rules, synthetic jobs, search and errors', () => {
-  it('toggles an active rule and refuses a draft', async () => {
-    const r = await api.toggleRule('CA-GAP-LTV-01', false)
+describe('rules', () => {
+  it('needs a reason to pause a rule and sends it', async () => {
+    install({ 'PATCH /api/v1/rules/DT.POLICY.PAYMENT_MASKING': ({ body }) => ({ id: 'DT.POLICY.PAYMENT_MASKING', name: 'x', description: '', jurisdiction: 'POLICY', source: '', category: '', effective_from: '2026-09-01', effective_to: null, recorded_at: '2026-09-01', version: 'v1', severity: 'medium', status: 'Active', enabled: (body as { enabled: boolean }).enabled, lane: 'policy', label: '' }) })
+    await expect(api.toggleRule('DT.POLICY.PAYMENT_MASKING', false, 'x')).rejects.toMatchObject({ code: 'VALIDATION' })
+    const r = await api.toggleRule('DT.POLICY.PAYMENT_MASKING', false, 'Testing with the lender this week')
     expect(r.enabled).toBe(false)
-    expect((await api.listRules({ status: 'Active' })).items.find((x) => x.id === 'CA-GAP-LTV-01')?.enabled).toBe(false)
-    await expect(api.toggleRule('TX-GAP-01', true)).rejects.toMatchObject({ code: 'CONFLICT' })
+    expect(r).not.toHaveProperty('effective_to')
+    expect(calls[0]?.body).toEqual({ enabled: false, reason: 'Testing with the lender this week' })
   })
 
-  it('runs a synthetic job that starts at 0% progress', async () => {
-    const job = await api.startSyntheticJob({ deal_count: 480, products_per_deal: 1.57, vsc_rate: 0.45, gap_rate: 0.4, issue_rate: 0.35, detectors: ['LATE_ADD_ON', 'MISSING_REASON'], seed: 7 })
-    expect(job.status).toBe('running')
-    expect(job.progress).toBeLessThan(10)
-    expect((await api.getSyntheticJob(job.id)).id).toBe(job.id)
+  it('lists rule versions newest first with their status and origin in a sentence', async () => {
+    const v = (n: number, status: string, origin: string): G.RuleVersionOut => ({ id: `v${n}`, rule_id: 'r', rule_key: 'CA.CARS.LOWER_PAYMENT_WARNING', version_no: n, status, origin, effective_from: '2026-10-01', effective_to: null, created_by: 'u-priya', approved_by: n === 1 ? 'u-dana' : null, approved_at: n === 1 ? '2026-10-02T10:00:00Z' : null, rejected_reason: null, card: {}, citations: [], tests: [], validation: [] })
+    install({ 'GET /api/v1/rules/CA.CARS.LOWER_PAYMENT_WARNING/versions': () => [v(1, 'active', 'gold'), v(2, 'draft', 'ai_draft')] })
+    const out = await api.getRuleVersions('CA.CARS.LOWER_PAYMENT_WARNING')
+    expect(out.map((x) => x.version)).toEqual(['v2', 'v1'])
+    expect(out[0]).toMatchObject({ change: 'Draft (AI draft), effective 2026-10-01.', actor_id: 'u-priya' })
+    expect(out[1]).toMatchObject({ change: 'Active (reviewed card), effective 2026-10-01.', actor_id: 'u-dana', recorded_at: '2026-10-02T10:00:00Z' })
   })
 
-  it('searches deals, findings and rules', async () => {
-    const results = await api.searchAll('10482')
-    expect(results[0]).toMatchObject({ kind: 'deal', id: 'DT-10482' })
-    expect((await api.searchAll('CA-GAP')).some((r) => r.kind === 'rule')).toBe(true)
+  it('words the impact check and marks a threshold change as an estimate', async () => {
+    const rule = { id: 'R', name: 'x', description: '', jurisdiction: 'US-CA', source: '', category: '', effective_from: '2026-10-01', effective_to: null, recorded_at: '', version: 'v1', severity: 'high', status: 'Active', enabled: true, lane: 'law', label: '' }
+    install({
+      'GET /api/v1/rules/R': () => rule,
+      'POST /api/v1/rules/R/impact-check': ({ body }) => ({ rule_id: 'R', change: body, change_summary: '', latest_change: 'v1', affected_deals: 3, affected_dealers: 1, estimated_refund_exposure: 10, by_rooftop: [], sample_deals: [], scanned_deals: 40, basis: (body as { type: string }).type === 'threshold' ? 'estimate' : 'replay', run_finished_at: null }),
+    })
+    const a = await api.runImpactCheck('R', { type: 'disable' })
+    expect(a.change_summary).toBe('Rule disabled: it stops flagging deals until it is enabled again.')
+    const b = await api.runImpactCheck('R', { type: 'threshold', threshold_pct: 10 })
+    expect(b.change_summary).toBe('Threshold made 10% stricter. Estimated from the latest replay.')
+  })
+})
+
+describe('accuracy, synthetic jobs and notifications', () => {
+  it('adds the F1 history of earlier benchmarks, oldest first', async () => {
+    install({
+      'GET /api/v1/metrics/accuracy': () => ({ dataset: 'synthetic_v1', overall: { precision: 0.9, recall: 0.95, f1: 0.92 }, per_detector: [], confusion_matrix: { tp: 9, fp: 1, fn: 0, tn: 90 }, evaluated_at: '2026-11-02T00:00:00Z' }),
+      'GET /api/v1/eval/runs': () => [
+        { id: '2', kind: 'detector_benchmark', dataset_label: 'synthetic_v1', metrics: { overall: { f1: 0.92 } }, created_at: '2026-11-02T00:00:00Z' },
+        { id: '1', kind: 'detector_benchmark', dataset_label: 'synthetic_v1', metrics: { overall: { f1: 0.81 } }, created_at: '2026-11-01T00:00:00Z' },
+      ],
+    })
+    const m = await api.getAccuracy()
+    expect(m.history.map((h) => h.f1)).toEqual([0.81, 0.92])
+    expect(m.confusion_matrix).toEqual({ tp: 9, fp: 1, fn: 0, tn: 90 })
   })
 
-  it('rejects the next request when an error is simulated, then recovers', async () => {
-    armSimulatedError()
-    await expect(api.me()).rejects.toMatchObject({ code: 'SIMULATED_ERROR' })
-    expect((await api.me()).name).toBe('Priya Shah')
+  it('shows a finished job result and a failed job with its error', async () => {
+    const base = { created_at: '2026-12-02T10:00:00Z', params: { deal_count: 300, seed: 42 }, progress: 100, stage: 'done' }
+    install({
+      'GET /api/v1/synthetic/jobs/ok': () => ({ ...base, id: 'ok', status: 'completed', error: null, result: { deals_generated: 300, issues_injected: 30, issues_detected: 33, true_positives: 29, false_positives: 4, false_negatives: 1, precision: 0.88, recall: 0.97, f1: 0.92, per_detector: [], actual: { products_per_deal: 1.5, vsc_rate: 0.44, gap_rate: 0.4, issue_rate: 0.1 } } }),
+      'GET /api/v1/synthetic/jobs/bad': () => ({ ...base, id: 'bad', status: 'failed', stage: 'failed', error: 'IngestError: boom', result: null }),
+    })
+    const ok = await api.getSyntheticJob('ok')
+    expect(ok.result).toMatchObject({ true_positives: 29, f1: 0.92 })
+    expect(ok.params).toMatchObject({ deal_count: 300, seed: 42, vsc_rate: 0.45 })
+    const bad = await api.getSyntheticJob('bad')
+    expect(bad).toMatchObject({ status: 'failed', error: 'IngestError: boom', result: null })
   })
 
-  it('evaluates a sandbox deal with the real detectors', async () => {
-    const deal = db.seed.deals.find((d) => d.id === 'DT-10482')!
-    const events = db.seed.events.filter((e) => e.deal_id === deal.id)
-    const r = await api.sandboxEvaluate({ versions: deal.versions, events })
-    expect(r.findings.map((f) => f.type)).toEqual(['LATE_ADD_ON', 'PAYMENT_MASKING', 'MISSING_REASON'])
-    expect(r.current.total_of_payments).toBe(39402.96)
+  it('marks every notification read with one call, or the given ones one by one', async () => {
+    install({
+      'POST /api/v1/notifications/read-all': () => ({ updated: 2 }),
+      'PATCH /api/v1/notifications/n1': () => ({}),
+      'GET /api/v1/notifications': () => [],
+    })
+    await api.markRead()
+    await api.markRead(['n1'])
+    expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(['POST /api/v1/notifications/read-all', 'GET /api/v1/notifications', 'PATCH /api/v1/notifications/n1', 'GET /api/v1/notifications'])
+  })
+})
+
+describe('assistant stream', () => {
+  it('reads server-sent events split across chunks, then the saved thread', async () => {
+    const text = [
+      'event: tool\ndata: {"name":"get_findings","label":"Reading findings"}\n\n',
+      'event: token\ndata: {"text":"Two open "}\n\nevent: tok',
+      'en\ndata: {"text":"findings."}\n\n',
+      'event: done\ndata: {"model":"mistral-medium-latest","latency_ms":1400,"tools_used":["get_findings"],"source":"live"}\n\n',
+      'event: saved\ndata: {"thread_id":"t-1"}\n\n',
+    ]
+    install({
+      'POST /api/v1/deals/DT-10482/assistant/messages': () =>
+        new Response(
+          new ReadableStream({
+            start(c) {
+              for (const t of text) c.enqueue(new TextEncoder().encode(t))
+              c.close()
+            },
+          }),
+          { headers: { 'Content-Type': 'text/event-stream' } },
+        ),
+    })
+    const events: unknown[] = []
+    await api.streamAssistant('DT-10482', 'What should I do?', 't-0', (e) => events.push(e))
+    expect(calls[0]?.body).toEqual({ message: 'What should I do?', thread_id: 't-0' })
+    expect(events).toEqual([
+      { type: 'tool', name: 'get_findings', label: 'Reading findings' },
+      { type: 'token', text: 'Two open ' },
+      { type: 'token', text: 'findings.' },
+      { type: 'done', model: 'mistral-medium-latest', latency_ms: 1400, tools_used: ['get_findings'], source: 'live' },
+      { type: 'saved', thread_id: 't-1' },
+    ])
+  })
+
+  it('asks for the case summary when there is no question', async () => {
+    install({ 'POST /api/v1/deals/DT-10482/agent-summary': () => new Response('', { headers: { 'Content-Type': 'text/event-stream' } }) })
+    await api.streamAssistant('DT-10482', null, null, () => undefined)
+    expect(calls[0]).toMatchObject({ path: '/api/v1/deals/DT-10482/agent-summary', body: {} })
   })
 })

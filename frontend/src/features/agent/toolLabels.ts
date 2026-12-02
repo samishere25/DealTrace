@@ -1,13 +1,14 @@
-/** Friendly names for the tools listed under an answer. */
+/** Friendly names for the assistant's read-only tools (backend app/assistant/tools.py). */
 const LABELS: Record<string, string> = {
-  get_deal_versions: 'Deal versions',
-  diff_versions: 'Version diff',
-  run_detectors: 'Detectors',
-  check_benefit: 'Benefit check',
-  lookup_rule: 'Rule lookup',
-  pricing_dispersion: 'Pricing data',
+  get_deal: 'Deal record',
   get_timeline: 'Timeline',
-  list_findings: 'Findings',
+  get_diff: 'Version diff',
+  get_findings: 'Findings',
+  get_finding_evidence: 'Finding evidence',
+  get_benefit_checks: 'Benefit checks',
+  lookup_rule: 'Rule lookup',
+  get_rule_citations: 'Rule citations',
+  search_law_sections: 'Law search',
 }
 
 export function toolLabel(name: string): string {

@@ -26,6 +26,12 @@ ERR: dict[int | str, dict[str, Any]] = {401: {"model": ErrorResponse}, 403: {"mo
 class SyntheticJobParams(BaseModel):
     deal_count: int = Field(ge=10, le=10_000)
     seed: int | None = Field(default=None, ge=0)
+    # Optional deal mix; left out, the batch follows the calibrated dataset spec.
+    products_per_deal: float | None = Field(default=None, ge=0, le=6)
+    vsc_rate: float | None = Field(default=None, ge=0, le=1)
+    gap_rate: float | None = Field(default=None, ge=0, le=1)
+    issue_rate: float | None = Field(default=None, ge=0, le=1)
+    detectors: list[str] | None = Field(default=None, max_length=30)
 
 
 class SyntheticJobOut(BaseModel):
@@ -36,6 +42,7 @@ class SyntheticJobOut(BaseModel):
     progress: int
     stage: str
     result: dict[str, Any] | None
+    error: str | None = None
 
 
 def _out(job: JobRun) -> SyntheticJobOut:
@@ -46,7 +53,7 @@ def _out(job: JobRun) -> SyntheticJobOut:
     return SyntheticJobOut(
         id=str(job.id), created_at=job.started_at, params=stats.get("params", {}), status=state,
         progress=int(stats.get("progress", 100 if state == "completed" else 0)), stage=stats.get("stage", ""),
-        result=stats.get("result"),
+        result=stats.get("result"), error=stats.get("error"),
     )  # fmt: skip
 
 
@@ -61,7 +68,7 @@ async def start_job(
     seed = body.seed if body.seed is not None else int(clock.now().timestamp())
     job = JobRun(
         id=new_id(), job_name=JOB_NAME, status="running", started_at=clock.now(),
-        stats={"params": {"deal_count": body.deal_count, "seed": seed}, "progress": 0, "stage": "queued",
+        stats={"params": {**body.model_dump(exclude_none=True), "seed": seed}, "progress": 0, "stage": "queued",
                "dealer_group_id": str(user.dealer_group_id)},
     )  # fmt: skip
     async with tenant_session(None) as s:

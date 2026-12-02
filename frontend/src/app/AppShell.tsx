@@ -49,7 +49,7 @@ export function AppShell() {
           </div>
           <footer className="flex shrink-0 items-center gap-2 px-6 pb-4 text-xs leading-4 text-text-muted">
             <span className="size-1.5 rounded-full bg-success" aria-hidden="true" />
-            DealTrace {APP_VERSION} · Demo data
+            DealTrace {APP_VERSION} · Synthetic data
           </footer>
         </main>
       </div>

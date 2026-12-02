@@ -12,7 +12,8 @@ import { JobError, JobProgress } from '@/features/synthetic/components/JobProgre
 import { JobSummary } from '@/features/synthetic/components/JobSummary'
 import { ParamSlider } from '@/features/synthetic/components/ParamSlider'
 import { useStartSyntheticJob, useSyntheticJob } from '@/features/synthetic/hooks'
-import { SYNTHETIC_DEFAULTS, SYNTHETIC_DETECTORS, SYNTHETIC_LIMITS } from '@/lib/synthetic'
+import { SYNTHETIC_DEFAULTS, SYNTHETIC_LIMITS } from '@/features/synthetic/model'
+import { ApiError } from '@/lib/api'
 import { formatCount, formatPercent } from '@/lib/format'
 import type { SyntheticJobParams } from '@/types'
 
@@ -29,7 +30,7 @@ export function SyntheticPage() {
 
   function generate() {
     start.mutate(
-      { ...settings, detectors: [...SYNTHETIC_DETECTORS] },
+      { ...settings, detectors: [] },
       {
         onSuccess: (j) => {
           setParams((prev) => {
@@ -57,7 +58,7 @@ export function SyntheticPage() {
       <PageHeader
         breadcrumbs={[{ label: 'Tools' }, { label: 'Synthetic data' }]}
         title="Synthetic data"
-        subtitle="Generate labelled deals with known issues to test the detectors."
+        subtitle="Generate labelled deals with known issues, post them through ingestion and score every active rule on them."
       />
       <div className="grid gap-4 lg:grid-cols-[360px_minmax(0,1fr)]">
         <SectionCard title="Deal mix" description="The same settings and seed always give the same deals">
@@ -107,6 +108,12 @@ export function SyntheticPage() {
             </div>
           )}
           {job.data?.status === 'running' && <JobProgress job={job.data} dealCount={job.data.params.deal_count} />}
+          {job.data?.status === 'failed' && (
+            <JobError
+              error={new ApiError({ code: 'SERVER', message: `Job ${job.data.id} failed on the worker${job.data.error ? `: ${job.data.error}` : '.'}` })}
+              onRetry={again}
+            />
+          )}
           {job.data?.status === 'completed' && job.data.result && <JobSummary job={job.data} result={job.data.result} onAgain={again} />}
         </div>
       </div>

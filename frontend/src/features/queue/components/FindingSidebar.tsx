@@ -44,10 +44,14 @@ export function FindingSidebar({ detail, onDecide }: { detail: FindingDetail; on
       <SectionCard title="Details">
         <dl className="-my-2 divide-y">
           <Row label="Assignee">
-            <span className="inline-flex items-center gap-2">
-              <UserAvatar name={assignee.name} initials={assignee.initials} />
-              {assignee.name}
-            </span>
+            {assignee ? (
+              <span className="inline-flex items-center gap-2">
+                <UserAvatar name={assignee.name} initials={assignee.initials} />
+                {assignee.name}
+              </span>
+            ) : (
+              <span className="text-text-muted">Unassigned</span>
+            )}
           </Row>
           <Row label="Refund exposure">
             <Money mono value={finding.refund_exposure} />

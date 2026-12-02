@@ -4,14 +4,17 @@ import { toast } from 'sonner'
 
 import { queryClient } from '@/app/queryClient'
 import { signOut } from '@/app/session'
+import { clearReferenceCache } from '@/lib/api'
 
-/** Ends the fake session, clears cached data and returns to /login. */
+/** Ends the session on the server (the refresh cookie is revoked), clears cached data and returns to /login. */
 export function useSignOut(): () => void {
   const navigate = useNavigate()
   return useCallback(() => {
-    navigate('/login', { replace: true })
-    signOut()
-    queryClient.clear()
-    toast.success('Signed out')
+    void signOut().finally(() => {
+      navigate('/login', { replace: true })
+      queryClient.clear()
+      clearReferenceCache()
+      toast.success('Signed out')
+    })
   }, [navigate])
 }

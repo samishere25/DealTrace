@@ -5,7 +5,7 @@ import { pacificDate } from '@/lib/format'
 import type { FindingFilters, FindingListItem, FindingSortField, Sort, User } from '@/types'
 
 function columns(users: readonly User[]): CsvColumn<FindingListItem>[] {
-  const name = (id: string) => users.find((u) => u.id === id)?.name ?? id
+  const name = (id: string | null) => (id ? (users.find((u) => u.id === id)?.name ?? id) : 'Unassigned')
   return [
     { header: 'Finding', value: (f) => f.id },
     { header: 'Severity', value: (f) => f.severity },

@@ -61,6 +61,15 @@ export const FINDING_TYPE_LABELS: Record<FindingType, string> = {
   PRICE_OUTLIER: 'Price outlier',
   RECORDKEEPING_GAP: 'Recordkeeping gap',
   LOWER_PAYMENT_WARNING: 'Lower payment without warning',
+  FEE_AFTER_PRICE_ACCEPTED: 'Fee after price accepted',
+  ADDON_NOT_REQUIRED_DISCLOSURE: 'Add-on disclosure missing',
+  TOTAL_OF_PAYMENTS_DISCLOSURE: 'Total of payments not shown',
+  THREE_DAY_CANCEL_NOTICE: '3-day cancellation notice missing',
+  CAT_MARKING_NO_CONVERTER: 'Catalytic marking without converter',
+  EV_OIL_CHANGE: 'Oil-change plan on an EV',
+  NITROGEN_LOW_PURITY: 'Nitrogen fill below 95% purity',
+  PAINT_PROTECTION_VOIDS_WARRANTY: 'Protection voids paint warranty',
+  VSC_VOID_PREEXISTING: 'Service contract void (preexisting)',
 }
 
 /**
@@ -77,7 +86,16 @@ export const FINDING_LANE: Record<FindingType, FindingLane> = {
   MISSING_REASON: 'policy',
   PRICE_OUTLIER: 'policy',
   RECORDKEEPING_GAP: 'policy',
+  FEE_AFTER_PRICE_ACCEPTED: 'policy',
   LOWER_PAYMENT_WARNING: 'law',
+  ADDON_NOT_REQUIRED_DISCLOSURE: 'law',
+  TOTAL_OF_PAYMENTS_DISCLOSURE: 'law',
+  THREE_DAY_CANCEL_NOTICE: 'law',
+  CAT_MARKING_NO_CONVERTER: 'law',
+  EV_OIL_CHANGE: 'law',
+  NITROGEN_LOW_PURITY: 'law',
+  PAINT_PROTECTION_VOIDS_WARRANTY: 'law',
+  VSC_VOID_PREEXISTING: 'law',
 }
 
 export const LANE_LABEL: Record<FindingLane, FindingLabel> = { law: LAW_LABEL, policy: POLICY_LABEL }
@@ -100,6 +118,27 @@ export const EVENT_TYPE_LABELS: Record<EventType, string> = {
   PRICE_CHANGED: 'Price changed',
   CONTRACT_SIGNED: 'Contract signed',
   DECISION_RECORDED: 'Decision recorded',
+  OTHER: 'Recorded event',
+}
+
+/** Catalog events whose payload carries a reason code, so a missing one is shown on the timeline. */
+export const REASON_EVENT_TYPES: ReadonlySet<string> = new Set([
+  'RATE_CHANGED',
+  'TERM_CHANGED',
+  'DOWN_PAYMENT_CHANGED',
+  'FEE_CHANGED',
+  'PRODUCT_PRICE_CHANGED',
+  'PRODUCT_REMOVED',
+])
+
+/** Backend product types (event payloads) to the product codes the screens use. */
+export const PRODUCT_CODE_OF_TYPE: Record<string, ProductCode> = {
+  GAP: 'GAP',
+  VSC: 'VSC',
+  TIRE_WHEEL: 'TIRE_WHEEL',
+  APPEARANCE: 'PAINT_FABRIC',
+  MAINTENANCE: 'PREPAID_MAINT',
+  THEFT: 'THEFT_ETCH',
 }
 
 /** Events that change deal terms and therefore need a recorded reason. */

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { detectorBadges, fieldRows, overlapsDiff, triggeredWithin } from '@/features/deals/diffRows'
 import { diffVersions } from '@/lib/diff'
-import { seed } from '@/mocks/db'
+import { fixtures as seed } from '@/test/fixtures'
 import { heroDeal, version } from '@/test/hero'
 
 const { deal } = heroDeal()

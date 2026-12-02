@@ -22,13 +22,14 @@ export function useRuleVersions(id: string | null) {
 }
 
 /**
- * The enabled switch. It flips at once, then api.toggleRule confirms it and records an audit event.
+ * Pausing or resuming a rule (with the reason from the dialog). The switch flips at once, then api.toggleRule
+ * confirms it and the API records an audit event.
  * If the call fails the switch goes back and a toast says so.
  */
 export function useToggleRule() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) => api.toggleRule(id, enabled),
+    mutationFn: ({ id, enabled, reason }: { id: string; enabled: boolean; reason: string }) => api.toggleRule(id, enabled, reason),
     onMutate: async ({ id, enabled }) => {
       await queryClient.cancelQueries({ queryKey: ['rules'] })
       const previous = queryClient.getQueriesData<Paginated<Rule>>({ queryKey: ['rules', 'list'] })
@@ -38,7 +39,7 @@ export function useToggleRule() {
       return { previous }
     },
     onSuccess: (_rule, { id, enabled }) => {
-      toast.success(`${id} ${enabled ? 'enabled' : 'disabled'} · Audit event recorded`)
+      toast.success(`${id} ${enabled ? 'resumed' : 'paused'} · Audit event recorded`)
     },
     onError: (error, _vars, context) => {
       context?.previous.forEach(([key, data]) => queryClient.setQueryData(key, data))

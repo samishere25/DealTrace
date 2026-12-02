@@ -1,129 +1,41 @@
-import type { AgentSummary } from '@/types'
-
 /**
- * The review assistant is scripted. It replays pre-written answers with the timing of a live response:
- * a few tool steps first, then the text in small chunks. Nothing here calls a model.
+ * Helpers for the review assistant's answers. The answers themselves stream from the backend (src/lib/api.ts,
+ * streamAssistant): tool steps first, then the text, then a done event naming the model and whether the answer was
+ * live, cached or the record-based fallback.
  */
 
-export type StreamEvent =
-  | { type: 'tool'; name: string; label: string }
-  | { type: 'token'; text: string }
-  | { type: 'done'; latency_ms: number; tools_used: string[] }
+export type { AssistantEvent } from '@/lib/api'
 
-export interface ScriptedTool {
-  name: string
-  label: string
-}
+export const SUGGESTED_QUESTIONS: readonly string[] = ['Why is the service contract flagged?', 'What is the refund exposure?', 'What should I do?']
 
-export interface ScriptedAnswer {
-  /** Markdown with citations such as [F-2291], [event E-1043], [rule CA-CARS-ADDON-01] and [v2]. */
-  text: string
-  tools: ScriptedTool[]
-  tools_used: string[]
-}
-
-export interface StreamTimings {
-  /** Pause before each tool step, in ms. */
-  toolDelayMs: number
-  /** Pause between text chunks, in ms. */
-  tokenDelayMs: number
-  /** Roughly how many characters go into one chunk. */
-  chunkSize: number
-}
-
-export const DEFAULT_TIMINGS: StreamTimings = { toolDelayMs: 400, tokenDelayMs: 30, chunkSize: 8 }
-
-export interface StreamOptions {
-  timings?: Partial<StreamTimings>
-  /** Stops the stream: the generator ends without a done event. */
-  signal?: AbortSignal
-}
-
-/** Splits text into word-aligned chunks of about `size` characters. Joining the chunks gives the text back. */
-export function chunkText(text: string, size: number): string[] {
-  const words = text.match(/\s*\S+\s*/g) ?? (text ? [text] : [])
-  const chunks: string[] = []
-  let current = ''
-  for (const w of words) {
-    current += w
-    if (current.length >= size) {
-      chunks.push(current)
-      current = ''
-    }
+/** The bullets under "Suggested next steps" in a case summary, without the leading dash. */
+export function suggestedSteps(markdown: string): string[] {
+  const lines = markdown.split('\n')
+  const start = lines.findIndex((l) => /^\s*(?:-\s*)?\*\*suggested next steps:?\*\*:?\s*$/i.test(l))
+  if (start < 0) return []
+  const out: string[] = []
+  for (const line of lines.slice(start + 1)) {
+    const t = line.trim()
+    if (t === '' && out.length === 0) continue
+    const m = /^[-*]\s+(.+)$/.exec(t)
+    if (!m?.[1]) break
+    out.push(m[1].trim())
   }
-  if (current) chunks.push(current)
-  return chunks
+  return out
 }
 
-function wait(ms: number, signal?: AbortSignal): Promise<void> {
-  if (ms <= 0 || signal?.aborted) return Promise.resolve()
-  return new Promise((resolve) => {
-    const timer = setTimeout(resolve, ms)
-    signal?.addEventListener(
-      'abort',
-      () => {
-        clearTimeout(timer)
-        resolve()
-      },
-      { once: true },
-    )
-  })
-}
+export type AnswerSource = 'live' | 'cached' | 'fallback'
 
-/** Plays a scripted answer: tool events about 400 ms apart, then text chunks about every 30 ms, then done. */
-export async function* streamAnswer(answer: ScriptedAnswer, options: StreamOptions = {}): AsyncGenerator<StreamEvent> {
-  const t = { ...DEFAULT_TIMINGS, ...options.timings }
-  const { signal } = options
-  const started = performance.now()
-
-  for (const tool of answer.tools) {
-    await wait(t.toolDelayMs, signal)
-    if (signal?.aborted) return
-    yield { type: 'tool', name: tool.name, label: tool.label }
+/** How an answer was produced, for the badge in the panel header. */
+export function sourceLabel(source: AnswerSource | undefined, model: string | null | undefined): string {
+  switch (source) {
+    case 'live':
+      return model ? `Live model · ${model}` : 'Live model'
+    case 'cached':
+      return 'Cached answer'
+    case 'fallback':
+      return 'Model unavailable · built from the deal record'
+    default:
+      return 'Connecting'
   }
-  // The last tool takes its time to finish before the answer starts.
-  await wait(answer.tools.length > 0 ? t.toolDelayMs : 0, signal)
-
-  for (const chunk of chunkText(answer.text, t.chunkSize)) {
-    if (signal?.aborted) return
-    yield { type: 'token', text: chunk }
-    await wait(t.tokenDelayMs, signal)
-  }
-  if (signal?.aborted) return
-  yield { type: 'done', latency_ms: Math.round(performance.now() - started), tools_used: answer.tools_used }
-}
-
-/** The case summary for a deal as markdown: a summary line, key points and suggested next steps. */
-export function summaryMarkdown(summary: Pick<AgentSummary, 'summary' | 'key_points' | 'suggested_actions'>): string {
-  return [
-    `**Summary** – ${summary.summary}`,
-    '',
-    '**Key points**',
-    ...summary.key_points.map((k) => `- ${k}`),
-    '',
-    '**Suggested next steps**',
-    ...summary.suggested_actions.map((a) => `- ${a}`),
-  ].join('\n')
-}
-
-/** Rule id cited in a text, for the "Looking up …" tool step. */
-function citedRule(text: string): string | undefined {
-  return /\[rule ([A-Z0-9-]+)\]/.exec(text)?.[1]
-}
-
-/** Turns a stored summary into a scripted answer: two or three tool steps, then the text. */
-export function answerFromSummary(summary: AgentSummary): ScriptedAnswer {
-  const text = summaryMarkdown(summary)
-  const rule = citedRule(text)
-  const tools: ScriptedTool[] = [
-    { name: 'get_timeline', label: 'Reading timeline' },
-    { name: 'list_findings', label: 'Checking findings' },
-  ]
-  if (rule) tools.push({ name: 'lookup_rule', label: `Looking up ${rule}` })
-  return { text, tools, tools_used: summary.tools_used }
-}
-
-/** Convenience: stream the stored summary of a deal. */
-export function streamSummary(summary: AgentSummary, options?: StreamOptions): AsyncGenerator<StreamEvent> {
-  return streamAnswer(answerFromSummary(summary), options)
 }

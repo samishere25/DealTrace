@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest'
 
 import { buildKpiCards } from '@/features/dashboard/kpis'
-import { api } from '@/lib/api'
+import type { DashboardKpis } from '@/types'
+
+// A dashboard summary as GET /dashboard/summary returns it (only the parts the cards read).
+const kpis: DashboardKpis = { deals_scanned: 1284, open_findings: 61, high_severity_open: 9, refund_exposure: 48920.4, median_decision_minutes: 192 }
+const previous: DashboardKpis = { deals_scanned: 1146, open_findings: 54, high_severity_open: 11, refund_exposure: 43679, median_decision_minutes: 240 }
 
 describe('buildKpiCards', () => {
-  it('shows the numbers that must agree with docs/DATA.md', async () => {
-    const cards = buildKpiCards(await api.dashboardSummary('all', '30d'))
-    expect(cards.map((c) => [c.label, c.value])).toEqual([
+  it('formats each number', () => {
+    expect(buildKpiCards({ kpis, previous }).map((c) => [c.label, c.value])).toEqual([
       ['Deals scanned (30 days)', '1,284'],
       ['Open findings', '61'],
       ['High severity', '9'],
@@ -15,8 +18,8 @@ describe('buildKpiCards', () => {
     ])
   })
 
-  it('compares with the previous period and marks good and bad news', async () => {
-    const cards = Object.fromEntries(buildKpiCards(await api.dashboardSummary('all', '30d')).map((c) => [c.id, c.change]))
+  it('compares with the previous period and marks good and bad news', () => {
+    const cards = Object.fromEntries(buildKpiCards({ kpis, previous }).map((c) => [c.id, c.change]))
     expect(cards.scanned).toEqual({ text: '+12% vs last 30 days', direction: 'up', tone: 'neutral' })
     expect(cards.open).toEqual({ text: '+7 vs last 30 days', direction: 'up', tone: 'negative' })
     expect(cards.high).toEqual({ text: '−2 vs last 30 days', direction: 'down', tone: 'positive' })

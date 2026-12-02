@@ -39,6 +39,16 @@ export function AssistantMessageView({ message, dealId, targets, onNavigate, onR
 
       {message.text && <AssistantMarkdown text={message.text} dealId={dealId} onNavigate={onNavigate} />}
 
+      {message.status === 'error' && (
+        <div role="alert" className="flex items-center justify-between gap-3 rounded-md border border-sev-high/20 bg-sev-high/10 px-3 py-2">
+          <p className="text-xs leading-4 text-text">{message.error}</p>
+          <Button variant="secondary" size="xs" onClick={onRegenerate}>
+            <RotateCcw />
+            Retry
+          </Button>
+        </div>
+      )}
+
       {done && (
         <>
           {targets.length > 0 && (
@@ -79,7 +89,7 @@ export function AssistantMessageView({ message, dealId, targets, onNavigate, onR
                 className={cn(message.feedback === 'up' && 'bg-brand-subtle text-brand')}
                 onClick={() => {
                   onFeedback('up')
-                  toast.success('Feedback recorded: helpful')
+                  toast.success('Noted as helpful for this session')
                 }}
               >
                 <ThumbsUp />
@@ -92,7 +102,7 @@ export function AssistantMessageView({ message, dealId, targets, onNavigate, onR
                 className={cn(message.feedback === 'down' && 'bg-brand-subtle text-brand')}
                 onClick={() => {
                   onFeedback('down')
-                  toast.success('Feedback recorded: not helpful')
+                  toast.success('Noted as not helpful for this session')
                 }}
               >
                 <ThumbsDown />

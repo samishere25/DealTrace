@@ -1,4 +1,5 @@
 import { Scale } from 'lucide-react'
+import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 
 import { EmptyState } from '@/components/common/EmptyState'
@@ -10,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { RuleSheet } from '@/features/rules/components/RuleSheet'
 import { RulesTable } from '@/features/rules/components/RulesTable'
+import { ToggleRuleDialog } from '@/features/rules/components/ToggleRuleDialog'
 import { useRules, useToggleRule } from '@/features/rules/hooks'
 
 const ANY = '__any__'
@@ -21,6 +23,7 @@ export function RulesPage() {
   const all = useRules(null)
   const filtered = useRules(jurisdiction)
   const toggle = useToggleRule()
+  const [change, setChange] = useState<{ id: string; enabled: boolean } | null>(null)
   const query = jurisdiction ? filtered : all
 
   const setParam = (key: string, value: string | null) =>
@@ -105,12 +108,21 @@ export function RulesPage() {
             rules={rules}
             stale={query.isPlaceholderData}
             onOpen={(id) => setParam('rule', id)}
-            onToggle={(id, enabled) => toggle.mutate({ id, enabled })}
+            onToggle={(id, enabled) => setChange({ id, enabled })}
           />
         )}
       </div>
 
       <RuleSheet ruleId={openRule} onClose={() => setParam('rule', null)} />
+      <ToggleRuleDialog
+        change={change}
+        pending={toggle.isPending}
+        onClose={() => setChange(null)}
+        onConfirm={(reason) => {
+          if (!change) return
+          toggle.mutate({ ...change, reason }, { onSettled: () => setChange(null) })
+        }}
+      />
     </>
   )
 }

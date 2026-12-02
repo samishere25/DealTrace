@@ -1,7 +1,7 @@
-import { Copy, KeyRound, Plug, RotateCcw, UserPlus } from 'lucide-react'
+import { Copy, Plug, RotateCcw, UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { useDealers, useMe, useUsers } from '@/app/queries'
 import { ErrorState } from '@/components/common/ErrorState'
@@ -35,7 +35,6 @@ const SECTIONS = [
   { id: 'rule-packs', label: 'Rule packs' },
   { id: 'notifications', label: 'Notifications' },
   { id: 'team', label: 'Team members' },
-  { id: 'api-keys', label: 'API keys' },
   { id: 'integrations', label: 'Integrations' },
 ] as const
 
@@ -45,11 +44,6 @@ const NOTIFICATION_ROWS: { key: keyof NotificationPrefs; label: string; detail: 
   { key: 'ruleChange', label: 'Rule changes', detail: 'When a rule is switched on or off or a new version takes effect' },
   { key: 'weeklyReport', label: 'Weekly summary', detail: 'A Monday summary of open findings and refund exposure' },
   { key: 'channelEmail', label: 'Also send by email', detail: 'Email copies of the notifications above' },
-]
-
-const MASKED_KEYS = [
-  { id: 'prod', label: 'Production', value: 'dt_live_••••••••••••3f9a' },
-  { id: 'sandbox', label: 'Sandbox', value: 'dt_test_••••••••••••c21e' },
 ]
 
 function SwitchRow({ label, detail, checked, onChange, disabled, badge }: { label: string; detail: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean; badge?: string }) {
@@ -93,39 +87,32 @@ function SettingsLoading() {
   )
 }
 
-function InviteDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
-  const [email, setEmail] = useState('')
-  const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+function AddMemberDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+  const command = 'dealtrace users create --email name@harborline.example --role auditor --group "Harborline Auto Group" --name "Full Name"'
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(o) => {
-        onOpenChange(o)
-        if (!o) setEmail('')
-      }}
-    >
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Invite a team member</DialogTitle>
-          <DialogDescription>They get an invitation by email. Prototype: nothing is sent.</DialogDescription>
+          <DialogTitle>Add a team member</DialogTitle>
+          <DialogDescription>
+            An admin adds people on the DealTrace server. The password is typed at a hidden prompt, never sent through this page. Roles: admin, compliance_officer, legal_reviewer, auditor, or fi_manager (with --dealer).
+          </DialogDescription>
         </DialogHeader>
-        <div className="space-y-1.5">
-          <Label htmlFor="invite-email">Work email</Label>
-          <Input id="invite-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@harborline.example" />
-        </div>
+        <pre className="overflow-x-auto rounded-md border bg-app p-3 font-mono text-xs leading-5 text-text">{command}</pre>
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            Cancel
+            Close
           </Button>
           <Button
-            disabled={!valid}
             onClick={() => {
-              toast.success(`Invitation sent to ${email}`)
-              setEmail('')
-              onOpenChange(false)
+              void navigator.clipboard
+                ?.writeText(command)
+                .then(() => toast.success('Command copied'))
+                .catch(() => toast.error('Could not copy. Select the command and copy it.'))
             }}
           >
-            Send invitation
+            <Copy />
+            Copy command
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -133,11 +120,64 @@ function InviteDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
   )
 }
 
+function IntegrationRow({ label, state, detail, ok }: { label: string; state: string; detail: string; ok: boolean }) {
+  return (
+    <li className="flex items-center gap-3 py-3">
+      <Plug className="size-4 shrink-0 text-text-muted" aria-hidden="true" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-[13px] leading-[18px] font-medium text-text">
+          {label} <span className="font-normal text-text-muted">— {state}</span>
+        </span>
+        <span className="block text-xs leading-4 text-text-muted">{detail}</span>
+      </span>
+      <span className={ok ? 'size-2 rounded-full bg-success' : 'size-2 rounded-full bg-sev-medium'} aria-label={ok ? 'Working' : 'Not configured'} />
+    </li>
+  )
+}
+
+function IntegrationsCard() {
+  const status = useQuery({ queryKey: ['integrations'], queryFn: () => api.integrations() })
+  return (
+    <SectionCard title="Integrations" description="What the server is connected to. Keys live in backend/.env and are never shown here.">
+      {status.isError ? (
+        <ErrorState error={status.error} onRetry={() => void status.refetch()} compact />
+      ) : !status.data ? (
+        <FieldsSkeleton fields={3} />
+      ) : (
+        <ul className="divide-y">
+          <IntegrationRow
+            label="Review assistant"
+            ok={status.data.mistral}
+            state={status.data.mistral ? `Live model · ${status.data.model}` : 'No model key'}
+            detail={
+              status.data.mistral
+                ? `Answers stream from ${status.data.model} with read-only tools. Answer cache: ${status.data.llm_cache_mode}.`
+                : 'MISTRAL_API_KEY is not set: the assistant answers from the deal record only (shown as a fallback answer).'
+            }
+          />
+          <IntegrationRow
+            label="Open States"
+            ok={status.data.openstates}
+            state={status.data.openstates ? 'Connected' : 'No key'}
+            detail={`Watches California bills for rule changes. Regulatory watch mode: ${status.data.regwatch_mode}.`}
+          />
+          <IntegrationRow
+            label="DMS events"
+            ok
+            state="Ingestion API"
+            detail="Deal events arrive at POST /api/v1/ingest/events with an X-API-Key header (the synthetic DMS simulator posts the same way)."
+          />
+        </ul>
+      )}
+    </SectionCard>
+  )
+}
+
 function SettingsForms({ me, dealers, users }: { me: User; dealers: Dealer[]; users: User[] }) {
   const queryClient = useQueryClient()
   const [saved, setSaved] = useState<AppSettings>(() => loadSettings(me.name))
   const [draft, setDraft] = useState<AppSettings>(saved)
-  const [inviteOpen, setInviteOpen] = useState(false)
+  const [addOpen, setAddOpen] = useState(false)
   const [resetOpen, setResetOpen] = useState(false)
   const [resetting, setResetting] = useState(false)
 
@@ -162,10 +202,10 @@ function SettingsForms({ me, dealers, users }: { me: User; dealers: Dealer[]; us
       setSaved(fresh)
       setDraft(fresh)
       await queryClient.invalidateQueries()
-      toast.success('Demo data reset')
+      toast.success('Reset started · the synthetic deals are being reseeded')
       setResetOpen(false)
-    } catch {
-      toast.error('Could not reset the demo data. Try again.')
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Could not reset the demo data. Try again.')
     } finally {
       setResetting(false)
     }
@@ -254,7 +294,7 @@ function SettingsForms({ me, dealers, users }: { me: User; dealers: Dealer[]; us
         </div>
 
         <div id="team" className="scroll-mt-4">
-          <SectionCard title="Team members" description={`${users.length} people in Harborline Auto Group`} action={<Button variant="secondary" size="sm" onClick={() => setInviteOpen(true)}><UserPlus />Invite member</Button>} flush>
+          <SectionCard title="Team members" description={`${users.length} people in Harborline Auto Group`} action={<Button variant="secondary" size="sm" onClick={() => setAddOpen(true)}><UserPlus />Add member</Button>} flush>
             <ul className="divide-y">
               {users.map((u) => (
                 <li key={u.id} className="flex h-12 items-center gap-3 px-4 text-[13px] leading-[18px]">
@@ -270,50 +310,11 @@ function SettingsForms({ me, dealers, users }: { me: User; dealers: Dealer[]; us
           </SectionCard>
         </div>
 
-        <div id="api-keys" className="scroll-mt-4">
-          <SectionCard title="API keys" description="Placeholder values. This prototype has no API.">
-            <ul className="divide-y">
-              {MASKED_KEYS.map((k) => (
-                <li key={k.id} className="flex items-center gap-3 py-3">
-                  <KeyRound className="size-4 shrink-0 text-text-muted" aria-hidden="true" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[13px] leading-[18px] font-medium text-text">{k.label}</span>
-                    <span className="block truncate font-mono text-xs leading-4 text-text-muted">{k.value}</span>
-                  </span>
-                  <Button variant="ghost" size="icon-sm" aria-label={`Copy ${k.label} key`} onClick={() => { void navigator.clipboard?.writeText(k.value).catch(() => undefined); toast.success(`${k.label} key copied (masked placeholder)`) }}>
-                    <Copy />
-                  </Button>
-                  <Button variant="secondary" size="sm" onClick={() => toast.success(`${k.label} key regenerated (placeholder)`)}>Regenerate</Button>
-                </li>
-              ))}
-            </ul>
-          </SectionCard>
-        </div>
-
         <div id="integrations" className="scroll-mt-4">
-          <SectionCard title="Integrations" description="Connections to other systems">
-            <ul className="divide-y">
-              <li className="flex items-center gap-3 py-3">
-                <Plug className="size-4 shrink-0 text-text-muted" aria-hidden="true" />
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[13px] leading-[18px] font-medium text-text">Tekion ARC <span className="font-normal text-text-muted">— Not connected</span></span>
-                  <span className="block text-xs leading-4 text-text-muted">Pulls deal events from the dealer management system</span>
-                </span>
-                <Button variant="secondary" size="sm" onClick={() => toast.success('Integration request sent')}>Connect</Button>
-              </li>
-              <li className="flex items-center gap-3 py-3">
-                <Plug className="size-4 shrink-0 text-text-muted" aria-hidden="true" />
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[13px] leading-[18px] font-medium text-text">Review assistant <span className="font-normal text-text-muted">— Prototype mode</span></span>
-                  <span className="block text-xs leading-4 text-text-muted">Responses are scripted in this prototype. No live model is connected.</span>
-                </span>
-                <span className="rounded-md border bg-app px-1.5 text-xs leading-5 text-text-muted">Scripted</span>
-              </li>
-            </ul>
-          </SectionCard>
+          <IntegrationsCard />
         </div>
 
-        <SectionCard title="Demo data" description="Clears decisions, rule toggles, read notifications, branches, synthetic jobs and saved preferences">
+        <SectionCard title="Demo data" description="Reseeds the synthetic deals on the server (admins only)">
           <div className="flex items-center justify-between gap-6">
             <p className="text-[13px] leading-[18px] text-text-muted">Use this to start a demo from the original data.</p>
             <Button variant="secondary" onClick={() => setResetOpen(true)}>
@@ -324,12 +325,14 @@ function SettingsForms({ me, dealers, users }: { me: User; dealers: Dealer[]; us
         </SectionCard>
       </div>
 
-      <InviteDialog open={inviteOpen} onOpenChange={setInviteOpen} />
+      <AddMemberDialog open={addOpen} onOpenChange={setAddOpen} />
       <Dialog open={resetOpen} onOpenChange={setResetOpen}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Reset demo data?</DialogTitle>
-            <DialogDescription>Decisions, rule toggles, read notifications, branches and saved preferences return to their starting values.</DialogDescription>
+            <DialogDescription>
+              Every deal and what was derived from it (events, findings, decisions, notifications, branches) is removed and the synthetic deals are posted again through ingestion. Users, rules, legal documents and the audit log stay, and the reset is written to the audit log. Admins only, and only on a local or demo server.
+            </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setResetOpen(false)}>Cancel</Button>

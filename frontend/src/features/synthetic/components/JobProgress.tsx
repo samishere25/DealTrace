@@ -2,13 +2,13 @@ import { Check, LoaderCircle } from 'lucide-react'
 
 import { ErrorState } from '@/components/common/ErrorState'
 import { SectionCard } from '@/components/common/SectionCard'
-import { SYNTHETIC_STEPS, stepIndexAt } from '@/lib/synthetic'
+import { SYNTHETIC_STEPS, stepIndexAt } from '@/features/synthetic/model'
 import { cn } from '@/lib/utils'
 import type { SyntheticJob } from '@/types'
 
-/** A progress bar with the five named steps. Steps before the current one are checked. */
+/** A progress bar with the worker's named steps. Steps before the current one are checked. */
 export function JobProgress({ job, dealCount }: { job: SyntheticJob; dealCount: number }) {
-  const current = stepIndexAt(job.progress)
+  const current = stepIndexAt(job)
   return (
     <SectionCard title={`Generating ${dealCount.toLocaleString('en-US')} deals`} description={`Job ${job.id}`}>
       <div className="flex items-center gap-3">

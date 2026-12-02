@@ -15,10 +15,10 @@ const MIN_PROGRESS_MS = 1100
 type Phase = { name: 'idle' } | { name: 'running' } | { name: 'done'; result: ChainVerification; at: string } | { name: 'failed' }
 
 /**
- * Verify hash chain. Runs the real api.verifyAuditChain, which recomputes every SHA-256 hash in this browser,
+ * Verify hash chain. Asks the server to recompute every SHA-256 hash in the audit log and in each deal's event chain,
  * and shows a green result or a red one that names the first record that does not match.
  */
-export function VerifyPanel({ tamper }: { tamper: boolean }) {
+export function VerifyPanel() {
   const [phase, setPhase] = useState<Phase>({ name: 'idle' })
   const [width, setWidth] = useState(0)
   const running = phase.name === 'running'
@@ -34,7 +34,7 @@ export function VerifyPanel({ tamper }: { tamper: boolean }) {
     setWidth(0)
     setPhase({ name: 'running' })
     try {
-      const [result] = await Promise.all([api.verifyAuditChain({ tamper }), new Promise((r) => setTimeout(r, MIN_PROGRESS_MS))])
+      const [result] = await Promise.all([api.verifyAuditChain(), new Promise((r) => setTimeout(r, MIN_PROGRESS_MS))])
       setWidth(100)
       setPhase({ name: 'done', result, at: new Date().toISOString() })
     } catch {
@@ -48,11 +48,10 @@ export function VerifyPanel({ tamper }: { tamper: boolean }) {
         <div className="min-w-0">
           <h2 className="text-base leading-6 font-semibold text-text">Hash chain</h2>
           <p className="max-w-[640px] text-xs leading-4 text-text-muted">
-            Each record&rsquo;s SHA-256 hash covers the record and the hash before it, so changing any record breaks every link after it. Verifying recomputes all of them in this browser.
+            Each record&rsquo;s SHA-256 hash covers the record and the hash before it, so changing any record breaks every link after it. Verifying recomputes all of them on the server, for the audit log and for every deal&rsquo;s event chain.
           </p>
         </div>
         <div className="flex items-center gap-3">
-          {tamper && <span className="rounded-md bg-sev-medium/10 px-2 py-0.5 text-xs leading-4 font-medium text-sev-medium">Tamper test on</span>}
           <Button onClick={verify} disabled={running}>
             {running ? <LoaderCircle className="animate-spin" /> : <ShieldCheck />}
             {running ? 'Verifying' : 'Verify hash chain'}
@@ -74,7 +73,8 @@ export function VerifyPanel({ tamper }: { tamper: boolean }) {
           <CircleCheck className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
           <div className="min-w-0">
             <p className="text-sm leading-5 font-semibold">
-              Chain valid · {formatCount(phase.result.checked)} events checked · head{' '}
+              Chain valid · {formatCount(phase.result.checked)} audit records
+              {phase.result.deals_checked !== undefined ? ` and ${formatCount(phase.result.deals_checked)} deal chains` : ''} checked · head{' '}
               {phase.result.head_hash ? <MonoId value={phase.result.head_hash} display={headLabel(phase.result.head_hash)} className="text-sm font-semibold text-success [&_button]:text-success" /> : 'none'}
             </p>
             <p className="text-xs leading-4 text-success/90">Every hash was recomputed and matches the one stored. Checked at {formatTime(phase.at)}.</p>
@@ -86,10 +86,26 @@ export function VerifyPanel({ tamper }: { tamper: boolean }) {
         <div role="alert" className="mt-4 flex items-start gap-3 rounded-lg border border-sev-critical/30 bg-sev-critical/10 p-3 text-sev-critical">
           <CircleX className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
           <div className="min-w-0">
-            <p className="text-sm leading-5 font-semibold">Chain broken at event {phase.result.first_invalid_id}</p>
-            <p className="text-xs leading-4">
-              {phase.result.reason}. {formatCount(phase.result.checked)} of {formatCount(phase.result.total)} records were checked before it stopped, and the records after it cannot be trusted until it is reviewed.
+            <p className="text-sm leading-5 font-semibold">
+              {phase.result.first_invalid_id ? `Chain broken at record ${phase.result.first_invalid_id}` : 'A deal event chain is broken'}
             </p>
+            <p className="text-xs leading-4">
+              {phase.result.reason ? `${phase.result.reason.replace(/\.$/, '')}. ` : ''}
+              {formatCount(phase.result.checked)} of {formatCount(phase.result.total)} audit records were checked, and records after a break cannot be trusted until it is reviewed.
+            </p>
+            {phase.result.deals_broken && phase.result.deals_broken.length > 0 && (
+              <p className="mt-1 text-xs leading-4">
+                Deals with a broken event chain:{' '}
+                {phase.result.deals_broken.map((d, i) => (
+                  <span key={d}>
+                    {i > 0 && ', '}
+                    <a href={`/deals/${d}?tab=activity`} className="font-mono underline">
+                      {d}
+                    </a>
+                  </span>
+                ))}
+              </p>
+            )}
           </div>
         </div>
       )}

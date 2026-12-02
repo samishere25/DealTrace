@@ -18,7 +18,7 @@ import { useAudit, useAuditFacets, useAuditParams } from '@/features/audit/hooks
 import { formatCount } from '@/lib/format'
 
 export function AuditPage() {
-  const { state, update, clearFilters, tamper } = useAuditParams()
+  const { state, update, clearFilters } = useAuditParams()
   const { data, isPending, isError, error, refetch, isPlaceholderData } = useAudit(state)
   const { data: facets } = useAuditFacets()
   const { data: users } = useUsers()
@@ -52,7 +52,7 @@ export function AuditPage() {
         subtitle="Every decision and rule change, linked in a SHA-256 hash chain."
       />
       <div className="flex flex-col gap-4">
-        <VerifyPanel tamper={tamper} />
+        <VerifyPanel />
         <AuditToolbar state={state} update={update} clearFilters={clearFilters} facets={facets} exporting={exporting} onExport={runExport} />
 
         {isPending && !isError && (

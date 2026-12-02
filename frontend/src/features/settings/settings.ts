@@ -1,4 +1,4 @@
-/** Preferences saved on this device (prototype: no server). */
+/** Display preferences saved on this device (the browser). Everything else lives on the DealTrace server. */
 const KEY = 'dealtrace.settings.v1'
 
 export interface NotificationPrefs {

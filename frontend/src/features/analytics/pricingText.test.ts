@@ -1,39 +1,40 @@
 import { describe, expect, it } from 'vitest'
 
 import { aboveMedianMultiple, jitterFor, parsePricingProduct, pricingSentence } from '@/features/analytics/pricingText'
-import { api } from '@/lib/api'
+import type { PriceStats, PricingPoint, ProductCode } from '@/types'
+
+// Prices as GET /analytics/pricing-dispersion returns them (is_outlier comes from the backend's outlier model).
+function point(deal_id: string, product_code: ProductCode, price: number, is_outlier = false): PricingPoint {
+  return { deal_id, dealer_id: 'd-sj', product_code, price, segment: 'compact_suv', is_outlier }
+}
+
+function stats(points: PricingPoint[]): PriceStats {
+  const p = points.map((x) => x.price).sort((a, b) => a - b)
+  const median = p.length % 2 ? p[(p.length - 1) / 2]! : (p[p.length / 2 - 1]! + p[p.length / 2]!) / 2
+  return { count: p.length, min: p[0] ?? 0, p25: 0, median, p75: 0, max: p.at(-1) ?? 0, outliers: points.filter((x) => x.is_outlier).length }
+}
+
+const GAP = [point('DT-1', 'GAP', 606), point('DT-2', 'GAP', 850), point('DT-3', 'GAP', 900), point('DT-4', 'GAP', 1000), point('DT-5', 'GAP', 1595, true), point('DT-6', 'GAP', 2231.5, true)]
+const TIRE = [point('DT-7', 'TIRE_WHEEL', 510), point('DT-8', 'TIRE_WHEEL', 700), point('DT-9', 'TIRE_WHEEL', 1890.3, true)]
 
 describe('pricing sentence from the data', () => {
-  it('GAP: range $606.00 to $2,231.50 and 5 deals above 1.5× the median', async () => {
-    const d = await api.pricingDispersion({ product_code: 'GAP' })
-    expect(pricingSentence(d)).toBe('GAP prices range from $606.00 to $2,231.50; 5 deals are above 1.5× the median.')
+  it('names the range and the deals above 1.5× the median', () => {
+    expect(pricingSentence({ product_code: 'GAP', points: GAP, overall: stats(GAP) })).toBe('GAP prices range from $606.00 to $2,231.50; 2 deals are above 1.5× the median.')
+    expect(pricingSentence({ product_code: 'TIRE_WHEEL', points: TIRE, overall: stats(TIRE) })).toBe('Tire and wheel prices range from $510.00 to $1,890.30; 1 deal is above 1.5× the median.')
   })
 
-  it('service contract: 4 deals; tire and wheel: 1 deal (singular)', async () => {
-    expect(pricingSentence(await api.pricingDispersion({ product_code: 'VSC' }))).toBe('Service contract prices range from $1,498.00 to $6,118.32; 4 deals are above 1.5× the median.')
-    expect(pricingSentence(await api.pricingDispersion({ product_code: 'TIRE_WHEEL' }))).toBe('Tire and wheel prices range from $510.00 to $1,890.30; 1 deal is above 1.5× the median.')
-  })
-
-  it('the deals above 1.5× the median are exactly the flagged outliers, for every product', async () => {
-    for (const product_code of ['GAP', 'VSC', 'TIRE_WHEEL'] as const) {
-      const d = await api.pricingDispersion({ product_code })
-      expect(aboveMedianMultiple(d.points, d.overall.median).map((p) => p.deal_id).sort(), product_code).toEqual(d.points.filter((p) => p.is_outlier).map((p) => p.deal_id).sort())
+  it('the deals above 1.5× the median are the flagged outliers in this data', () => {
+    for (const pts of [GAP, TIRE]) {
+      expect(aboveMedianMultiple(pts, stats(pts).median).map((p) => p.deal_id).sort()).toEqual(pts.filter((p) => p.is_outlier).map((p) => p.deal_id).sort())
     }
   })
 
-  it('handles an empty selection and a single deal', () => {
+  it('handles an empty selection', () => {
     expect(pricingSentence({ product_code: 'GAP', points: [], overall: { count: 0, min: 0, p25: 0, median: 0, p75: 0, max: 0, outliers: 0 } })).toBe('No GAP prices are recorded for this selection.')
   })
 })
 
 describe('helpers', () => {
-  it('knows the stored deals among the points, so only those get links', async () => {
-    const d = await api.pricingDispersion({ product_code: 'GAP' })
-    expect(d.stored_deal_ids.length).toBeGreaterThan(5)
-    expect(d.points.filter((p) => p.is_outlier).every((p) => d.stored_deal_ids.includes(p.deal_id))).toBe(true)
-    expect(d.stored_deal_ids.length).toBeLessThan(d.points.length)
-  })
-
   it('defaults to GAP for an unknown product', () => {
     expect(parsePricingProduct('VSC')).toBe('VSC')
     expect(parsePricingProduct('PAINT_FABRIC')).toBe('GAP')

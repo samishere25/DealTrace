@@ -96,11 +96,13 @@ def score(
 EvalSession = Callable[[], AbstractContextManager[Session]]
 
 
-def run(session: Session, eval_session: EvalSession, *, created_by: UUID | None = None) -> dict[str, Any]:
-    """Predict with every active rule on every deal (as the owner role), score against the answer key, store the run."""
+def run(session: Session, eval_session: EvalSession, *, created_by: UUID | None = None,
+        deal_ids: set[UUID] | None = None, store: bool = True) -> dict[str, Any]:  # fmt: skip
+    """Predict with every active rule on every deal (as the owner role), score against the answer key, store the run.
+    With deal_ids only those deals are scored; with store=False no eval_runs row is written (a synthetic job)."""
     predicted: set[Key] = set()
     rule_keys: set[str] = set()
-    deals = deals_for_replay(session)
+    deals = deals_for_replay(session, deal_ids)
     groups = {g.id for g in session.execute(select(DealerGroup)).scalars()}
     rules_by_group = {g: live_rules(session, g) for g in groups}
     for d in deals:
@@ -131,8 +133,38 @@ def run(session: Session, eval_session: EvalSession, *, created_by: UUID | None 
     dataset = max(labels, key=lambda k: labels[k]) if labels else "synthetic"
     metrics = score(positives, negatives, predicted, sorted(rule_keys), known)
     metrics.update(dataset=dataset, deals=len(known), predictions=len(predicted), positives=len(positives))
+    if not store:
+        return metrics
     session.execute(text("INSERT INTO eval_runs (id, kind, dataset_label, code_version, params, metrics, created_by) "
                          "VALUES (:i, 'detector_benchmark', :l, :c, CAST(:p AS jsonb), CAST(:m AS jsonb), :u)"),
                     {"i": str(new_id()), "l": dataset, "c": EVALUATOR_VERSION, "p": json.dumps({"rules": sorted(rule_keys)}),
                      "m": json.dumps(metrics), "u": str(created_by) if created_by else None})  # fmt: skip
     return metrics
+
+
+def job_result(metrics: dict[str, Any], detectors: list[str] | None) -> dict[str, Any]:
+    """The benchmark of one synthetic batch in the Synthetic data page's shape, limited to the chosen detectors."""
+    rows = [r for r in metrics["per_detector"] if not detectors or r["detector"] in detectors]
+    total = Counts(sum(r["tp"] for r in rows), sum(r["fp"] for r in rows), sum(r["fn"] for r in rows), 0)
+    return {
+        "issues_injected": sum(r["support"] for r in rows),
+        "issues_detected": total.tp + total.fp,
+        "true_positives": total.tp,
+        "false_positives": total.fp,
+        "false_negatives": total.fn,
+        "precision": total.precision,
+        "recall": total.recall,
+        "f1": total.f1,
+        "per_detector": [
+            {
+                "detector": r["detector"],
+                "rule_key": r["rule_key"],
+                "injected": r["support"],
+                "detected": r["tp"] + r["fp"],
+                "true_positives": r["tp"],
+                "false_positives": r["fp"],
+                "false_negatives": r["fn"],
+            }
+            for r in rows
+        ],
+    }

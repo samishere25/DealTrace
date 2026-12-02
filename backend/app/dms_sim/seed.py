@@ -121,12 +121,36 @@ def tenant_for_group(group_id: UUID) -> Tenant:
     return Tenant(group_id, {code_by_name[r.name]: str(r.id) for r in rows if r.name in code_by_name})
 
 
+def apply_mix(cfg: dict[str, Any], mix: dict[str, float] | None) -> dict[str, Any]:
+    """Settings from the Synthetic data page scale the calibrated assumptions (spec targets: VSC 45%, GAP 39%, 1.55
+    products per deal, about 10.5% of deals with a planted issue). synthetic_v1 and the holdout never pass a mix."""
+    if not mix:
+        return cfg
+    a = dict(cfg["A"])
+    t = cfg["targets"]
+    vsc0, gap0, ppd0 = (
+        float(t[k]["value"]) for k in ("vsc_penetration", "gap_penetration", "products_per_deal")
+    )
+    vsc, gap = mix.get("vsc_rate", vsc0), mix.get("gap_rate", gap0)
+    a["vsc_pen_gross"] = min(1.0, a["vsc_pen_gross"] * vsc / vsc0)
+    a["gap_pen_of_eligible"] = min(1.0, a["gap_pen_of_eligible"] * gap / gap0)
+    if "products_per_deal" in mix:
+        factor = max(0.0, mix["products_per_deal"] - vsc - gap) / max(1e-9, ppd0 - vsc0 - gap0)
+        for k in ("pen_paint_fabric", "pen_prepaid_maint", "pen_tire_wheel", "pen_theft"):
+            a[k] = min(1.0, a[k] * factor)
+    if "issue_rate" in mix:
+        total = sum(a["plant_rates"].values())
+        a["plant_rates"] = {k: r * mix["issue_rate"] / total for k, r in a["plant_rates"].items()}
+    return {**cfg, "A": a}
+
+
 def build_tables(
-    tenant: Tenant, *, seed: int, deals: int, deal_start: int, with_hero: bool, batch_id: str
-) -> dict[str, Any]:
+    tenant: Tenant, *, seed: int, deals: int, deal_start: int, with_hero: bool, batch_id: str,
+    mix: dict[str, float] | None = None,
+) -> dict[str, Any]:  # fmt: skip
     from app.dms_sim import batch, reference
 
-    cfg = reference.load_cfg(BACKEND)
+    cfg = apply_mix(reference.load_cfg(BACKEND), mix)
     cfg["dealer_ids"] = tenant.dealer_ids
     return dict(batch.build(cfg, batch_id, seed, deals, deal_start, with_hero))  # type: ignore[no-untyped-call]
 
@@ -229,12 +253,12 @@ def next_deal_number(tenant: Tenant) -> int:
 
 
 def generate_and_post(settings: Settings, tenant: Tenant, *, batch_label: str, seed: int, deals: int, with_hero: bool,
-                      progress: Progress | None = None) -> dict[str, Any]:  # fmt: skip
+                      progress: Progress | None = None, mix: dict[str, float] | None = None) -> dict[str, Any]:  # fmt: skip
     start = 20000 if batch_label == "synthetic_v1" else next_deal_number(tenant)
     if progress:
         progress("generating deals", 0.0)
     tables = build_tables(
-        tenant, seed=seed, deals=deals, deal_start=start, with_hero=with_hero, batch_id=batch_label
+        tenant, seed=seed, deals=deals, deal_start=start, with_hero=with_hero, batch_id=batch_label, mix=mix
     )
     report = post_events(tables["events"], settings, progress)
     if progress:
@@ -245,5 +269,21 @@ def generate_and_post(settings: Settings, tenant: Tenant, *, batch_label: str, s
     return {
         "batch": batch_label, "deals_generated": len(tables["deals"]), "events": len(tables["events"]),
         "created": report.created, "duplicates": report.duplicates, "errors": report.errors,
-        "issues_injected": issues, "first_errors": report.first_errors,
+        "issues_injected": issues, "first_errors": report.first_errors, "actual": actual_mix(tables),
+        "deal_ids": sorted(report.deal_ids.values()),
+    }  # fmt: skip
+
+
+def actual_mix(tables: dict[str, Any]) -> dict[str, float]:
+    """What the batch really looks like, to set beside the settings."""
+    n = max(1, len(tables["deals"]))
+    sold = tables["products"][tables["products"].sold]
+    labels = tables["labels"]
+
+    def pen(code: str) -> float:
+        return float(sold[sold.product_code == code].deal_number.nunique() / n)
+
+    return {
+        "products_per_deal": round(len(sold) / n, 3), "vsc_rate": round(pen("VSC"), 4), "gap_rate": round(pen("GAP"), 4),
+        "issue_rate": round(float(labels[labels.expected_result == "fire"].deal_number.nunique() / n), 4),
     }  # fmt: skip

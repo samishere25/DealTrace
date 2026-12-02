@@ -1,6 +1,6 @@
 /**
- * Domain types. These match the interfaces in docs/DATA.md exactly.
- * Do not change a field here without changing docs/DATA.md and the seed script.
+ * Domain types. These match the interfaces in docs/DATA.md and the shapes the DealTrace API returns
+ * (src/lib/api.ts turns the generated API types in api.gen.ts into these).
  */
 
 export type Severity = 'critical' | 'high' | 'medium' | 'low'
@@ -72,11 +72,13 @@ export interface Deal {
   dealer_id: string
   customer_display: string
   vehicle: Vehicle
-  lender_id: string
+  /** Lender reference (PCCU, SAF, GBB); null before a lender decision. */
+  lender_id: string | null
   deal_date: string
   status: DealStatus
-  fi_manager_id: string
-  salesperson_id: string
+  /** DMS staff references (FM-01, SP-05) as the dealer's system records them. */
+  fi_manager_id: string | null
+  salesperson_id: string | null
   versions: DealVersion[]
   current_version: number
   risk_score: number
@@ -96,6 +98,8 @@ export type EventType =
   | 'PRICE_CHANGED'
   | 'CONTRACT_SIGNED'
   | 'DECISION_RECORDED'
+  /** Any other recorded event (deal opened, disclosure presented, terms accepted, fee or down payment changed...). */
+  | 'OTHER'
 
 export interface DealEvent {
   id: string
@@ -111,6 +115,9 @@ export interface DealEvent {
   version_after: number
   hash: string
   prev_hash: string
+  /** The catalog event type as stored (DEAL_CREATED, DISCLOSURE_PRESENTED...). Absent on sandbox drafts. */
+  event_type?: string
+  payload?: Record<string, unknown>
 }
 
 export type FindingType =
@@ -124,6 +131,15 @@ export type FindingType =
   | 'PRICE_OUTLIER'
   | 'RECORDKEEPING_GAP'
   | 'LOWER_PAYMENT_WARNING'
+  | 'FEE_AFTER_PRICE_ACCEPTED'
+  | 'ADDON_NOT_REQUIRED_DISCLOSURE'
+  | 'TOTAL_OF_PAYMENTS_DISCLOSURE'
+  | 'THREE_DAY_CANCEL_NOTICE'
+  | 'CAT_MARKING_NO_CONVERTER'
+  | 'EV_OIL_CHANGE'
+  | 'NITROGEN_LOW_PURITY'
+  | 'PAINT_PROTECTION_VOIDS_WARRANTY'
+  | 'VSC_VOID_PREEXISTING'
 
 /** Law lane: a check against the California CARS Act. */
 export const LAW_LABEL = 'Potential violation – human review required' as const
@@ -154,7 +170,8 @@ export interface Finding {
   uncertainty: number
   refund_exposure: number
   customer_exposure: number
-  assignee_id: string
+  /** Null until someone is assigned. */
+  assignee_id: string | null
   /** law: CARS Act check; policy: internal best-practice policy (shown with a Policy badge). */
   lane: FindingLane
   label: FindingLabel
@@ -211,20 +228,13 @@ export interface BlastRadius {
   sample_deal_ids: string[]
 }
 
-export interface AgentSummary {
-  deal_id: string
-  summary: string
-  key_points: string[]
-  suggested_actions: string[]
-  tools_used: string[]
-  generated_at: string
-}
-
 export type DecisionAction = 'approve' | 'fix_before_funding' | 'escalate' | 'dismiss'
+/** Recorded decisions also include ones made outside the four review buttons (a fix recorded on the deal). */
+export type RecordedAction = DecisionAction | 'remediated' | 'needs_info' | 'in_review'
 
 export interface Decision {
   finding_id: string
-  action: DecisionAction
+  action: RecordedAction
   note: string
   actor_id: string
   timestamp: string
@@ -296,12 +306,4 @@ export interface DashboardSnapshot {
   high_severity_open: number
   refund_exposure: number
   median_decision_minutes: number
-}
-
-/** scan_stats.json: deals scanned per day and dealer (most are cleared automatically and not stored). */
-export interface ScanStats {
-  as_of: string
-  daily: { date: string; by_dealer: Record<string, number> }[]
-  median_decision_minutes: Record<DashboardRange, Record<string, number>>
-  prior: Record<DashboardRange, Record<string, DashboardSnapshot>>
 }

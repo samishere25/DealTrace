@@ -88,11 +88,24 @@ def synthetic_generate(job_id: str) -> dict[str, object]:
             update(stage=stage, progress=pct)
 
     try:
+        from app.eval import detector_benchmark
+        from app.regwatch.handlers import eval_session
+
         tenant = tenant_for_group(UUID(stats["dealer_group_id"]))
+        mix = {
+            k: float(params[k])
+            for k in ("products_per_deal", "vsc_rate", "gap_rate", "issue_rate")
+            if params.get(k) is not None
+        }
         result = generate_and_post(
             get_settings(), tenant, batch_label=f"job-{job_id[:8]}", seed=int(params["seed"]),
-            deals=int(params["deal_count"]), with_hero=False, progress=progress,
+            deals=int(params["deal_count"]), with_hero=False, progress=progress, mix=mix or None,
         )  # fmt: skip
+        deal_ids = {UUID(str(x)) for x in result.pop("deal_ids", [])}
+        update(stage="scoring the detectors", progress=99)
+        with sync_tenant_session(None, role="owner") as session:
+            metrics = detector_benchmark.run(session, eval_session, deal_ids=deal_ids, store=False)
+        result.update(detector_benchmark.job_result(metrics, params.get("detectors")))
         update(stage="done", progress=100, result=result, status="succeeded")
         return result
     except Exception as exc:

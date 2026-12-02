@@ -1,4 +1,5 @@
 import { Target } from 'lucide-react'
+import { toast } from 'sonner'
 import { CartesianGrid, Line, LineChart, LabelList, XAxis, YAxis } from 'recharts'
 
 import { EmptyState } from '@/components/common/EmptyState'
@@ -13,6 +14,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { cellShare, formatScore, historyPoints } from '@/features/metrics/accuracyText'
 import { useAccuracy } from '@/features/metrics/hooks'
+import { ApiError, api } from '@/lib/api'
 import { formatCount } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { Metrics } from '@/types'
@@ -87,6 +89,17 @@ function AccuracySkeleton() {
 
 export function AccuracyPage() {
   const { data, isPending, isError, error, refetch } = useAccuracy()
+  const noBenchmark = error instanceof ApiError && error.code === 'NOT_FOUND'
+
+  async function runBenchmark() {
+    try {
+      await api.runBenchmark()
+      toast.success('Benchmark queued · the results appear here when it finishes')
+      window.setTimeout(() => void refetch(), 15000)
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Could not start the benchmark. Try again.')
+    }
+  }
 
   return (
     <>
@@ -96,7 +109,16 @@ export function AccuracyPage() {
         subtitle="Detector precision and recall on labelled synthetic test sets."
       />
       {isPending && <AccuracySkeleton />}
-      {isError && (
+      {isError && noBenchmark && (
+        <div className="rounded-lg border bg-card">
+          <EmptyState
+            icon={Target}
+            title="No detector benchmark has run yet. Run one to score every active rule against the synthetic answer key."
+            action={{ label: 'Run benchmark', onClick: () => void runBenchmark() }}
+          />
+        </div>
+      )}
+      {isError && !noBenchmark && (
         <div className="rounded-lg border bg-card">
           <ErrorState error={error} onRetry={() => refetch()} />
         </div>

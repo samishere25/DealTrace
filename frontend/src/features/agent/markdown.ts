@@ -13,7 +13,7 @@ export type Inline = { kind: 'text'; text: string } | { kind: 'bold'; text: stri
 
 export type Block = { kind: 'heading'; text: string } | { kind: 'paragraph'; inline: Inline[] } | { kind: 'list'; items: Inline[][] }
 
-const INLINE = /\*\*(.+?)\*\*|\[(F-\d+)\]|\[event (E-\d+)\]|\[rule ([A-Z0-9][A-Z0-9-]*)\]|\[v(\d+)\]/g
+const INLINE = /\*\*(.+?)\*\*|\[(F-\d+)\]|\[event (E-\d+|\d+)\]|\[rule ([A-Z0-9][A-Z0-9._-]*)(?: v\d+)?\]|\[v(\d+)\]/g
 
 export function parseInline(text: string): Inline[] {
   const out: Inline[] = []
@@ -57,7 +57,7 @@ export function citationHref(cite: Citation, dealId: string): string {
     case 'finding':
       return `/findings/${cite.id}`
     case 'event':
-      return `/deals/${dealId}?tab=timeline#event-${cite.id}`
+      return `/deals/${dealId}?tab=timeline#event-${/^\d+$/.test(cite.id) ? `seq-${cite.id}` : cite.id}`
     case 'rule':
       return `/rules/${cite.id}/blast-radius`
     case 'version':

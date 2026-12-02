@@ -1,5 +1,4 @@
 import type {
-  AgentSummary,
   AuditEvent,
   Deal,
   DealEvent,
@@ -106,6 +105,10 @@ export interface ChainVerification {
   reason: string | null
   /** Hash of the last record in the chain; null when the chain is broken or empty. */
   head_hash: string | null
+  verified_at?: string
+  /** Deal event chains checked alongside the audit log, and the deals whose chain is broken. */
+  deals_checked?: number
+  deals_broken?: string[]
 }
 
 /* ---------------- Findings and queue ---------------- */
@@ -149,10 +152,9 @@ export interface FindingDetail {
   finding: Finding
   deal: Deal
   dealer: Dealer
-  assignee: User
+  assignee: User | null
   rule: Rule | null
   decisions: Decision[]
-  agent_summary: AgentSummary | null
 }
 
 export interface SaveDecisionInput {
@@ -190,9 +192,10 @@ export type AuditItem = AuditEvent & { actor_name: string }
 export interface DealDetail {
   deal: Deal
   dealer: Dealer
-  lender: Lender
-  fi_manager: User
-  salesperson: User
+  lender: Lender | null
+  /** The DMS staff on the deal. Staff without a DealTrace login show their DMS reference. */
+  fi_manager: User | null
+  salesperson: User | null
 }
 
 /* ---------------- Version diff and dependency graph ---------------- */
@@ -366,8 +369,11 @@ export interface ImpactResult {
   estimated_refund_exposure: number
   by_rooftop: ImpactRooftop[]
   sample_deals: ImpactSampleDeal[]
-  /** Deals scanned in the last 30 days that the estimate is drawn from. */
+  /** Deals in the rule's latest impact replay that the result is drawn from. */
   scanned_deals: number
+  /** replay: counted on the replayed deals; estimate: a threshold change scaled from the replay. */
+  basis: 'replay' | 'estimate'
+  run_finished_at: string | null
 }
 
 /* ---------------- Rules ---------------- */
@@ -418,7 +424,8 @@ export interface SyntheticJobParams {
   gap_rate: number
   /** Share of deals that get an injected issue, 0 to 1. */
   issue_rate: number
-  detectors: DetectorType[]
+  /** Finding types to score; empty scores every active rule. */
+  detectors: FindingType[]
   seed: number
 }
 
@@ -434,7 +441,8 @@ export interface SyntheticJobResult {
   recall: number
   f1: number
   per_detector: {
-    detector: DetectorType
+    detector: FindingType
+    rule_key: string
     injected: number
     detected: number
     true_positives: number
@@ -449,10 +457,12 @@ export interface SyntheticJob {
   id: string
   created_at: string
   params: SyntheticJobParams
-  status: 'running' | 'completed'
+  status: 'running' | 'completed' | 'failed'
   progress: number
   stage: string
   result: SyntheticJobResult | null
+  /** Why the job failed, from the worker. */
+  error: string | null
 }
 
 /* ---------------- Audit ---------------- */

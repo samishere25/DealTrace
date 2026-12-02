@@ -1,8 +1,8 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
-  /** Mock API latency in ms. Unset: random 150 to 400 ms. "0" disables the delay. */
-  readonly VITE_MOCK_LATENCY_MS?: string
+  /** Origin of the DealTrace API when it is not served from the same origin (empty: /api through the Vite proxy). */
+  readonly VITE_API_BASE_URL?: string
 }
 
 interface ImportMeta {

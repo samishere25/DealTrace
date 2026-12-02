@@ -74,7 +74,7 @@ function SummaryCard({ version, previous }: { version: DealVersion; previous: De
 function EventRow({ event, deal, users, dimmed, highlighted, last }: { event: DealEvent; deal: Deal; users: readonly User[]; dimmed: boolean; highlighted: boolean; last: boolean }) {
   const Icon = EVENT_ICONS[event.type]
   const actor = users.find((u) => u.id === event.actor_id)?.name ?? event.actor_id
-  const missing = needsReason(event.type) && !event.reason?.trim()
+  const missing = needsReason(event) && !event.reason?.trim()
   return (
     <li
       id={`event-${event.id}`}
@@ -97,7 +97,7 @@ function EventRow({ event, deal, users, dimmed, highlighted, last }: { event: De
         </span>
       </div>
       <p className="text-xs leading-4 text-text-muted">
-        {actor} · {formatDateTime(event.timestamp)} · <span className="font-mono">{event.id}</span>
+        {actor} · {formatDateTime(event.timestamp)} · <span className="font-mono">event {event.seq}</span>
       </p>
       {event.reason?.trim() ? (
         <p className="mt-0.5 text-xs leading-4 text-text">Reason: {event.reason}</p>
@@ -126,21 +126,25 @@ export function TimelineTab({ deal }: { deal: Deal }) {
     setPlaying(false)
   }
 
-  // A link to #event-<id> opens the replay at that event's version, then scrolls to it.
+  // A link to #event-<id> or #event-seq-<n> (an [event 7] citation) opens the replay at that event's version, then
+  // scrolls to it.
   const hashEventId = hash.startsWith('#event-') ? hash.slice('#event-'.length) : null
+  const findTarget = (list: readonly DealEvent[]) =>
+    hashEventId?.startsWith('seq-') ? list.find((e) => String(e.seq) === hashEventId.slice(4)) : list.find((e) => e.id === hashEventId)
   const [appliedHash, setAppliedHash] = useState<string | null>(null)
   if (events.data && hashEventId !== appliedHash) {
     setAppliedHash(hashEventId)
-    const target = events.data.find((e) => e.id === hashEventId)
+    const target = findTarget(events.data)
     if (target) {
       setVersion(target.version_after)
       setPlaying(false)
     }
   }
+  const targetId = events.data && hashEventId ? findTarget(events.data)?.id : undefined
   useEffect(() => {
-    if (!hashEventId || !events.data) return
-    document.getElementById(`event-${hashEventId}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
-  }, [hashEventId, events.data])
+    if (!targetId) return
+    document.getElementById(`event-${targetId}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  }, [targetId])
 
   // While playing, move to the next version every 1.4 seconds and stop on the last one.
   useEffect(() => {

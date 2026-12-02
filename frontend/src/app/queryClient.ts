@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query'
 
 /**
- * No automatic retries: the mock API only fails on purpose (?simulateError=1),
+ * No automatic retries: a failed request shows its error state with a Retry button,
  * and the error state with its Retry button should be what people see.
  */
 export const queryClient = new QueryClient({

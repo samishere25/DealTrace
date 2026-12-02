@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { dealRefundExposure, findingProductCodes } from '@/lib/exposure'
-import { seed } from '@/mocks/db'
+import { fixtures as seed } from '@/test/fixtures'
 import { heroDeal } from '@/test/hero'
 
 const hero = heroDeal()

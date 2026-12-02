@@ -78,7 +78,7 @@ export function DealPage() {
         breadcrumbs={crumbs}
         title={`${deal.id} · ${deal.customer_display}`}
         documentTitle={deal.id}
-        subtitle={`${deal.vehicle.year} ${deal.vehicle.make} ${deal.vehicle.model} ${deal.vehicle.trim} · ${dealer.name} · ${lender.name}`}
+        subtitle={`${deal.vehicle.year} ${deal.vehicle.make} ${deal.vehicle.model} ${deal.vehicle.trim} · ${dealer.name}${lender ? ` · ${lender.name}` : ''}`}
         meta={<StatusBadge status={deal.status} />}
         actions={<DealActions dealId={deal.id} onAskAssistant={() => setAssistantOpen(true)} onOpenActivity={() => setTab('activity')} />}
       />

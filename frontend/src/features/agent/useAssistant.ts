@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef } from 'react'
 
-import { followUpAnswer, type AnswerContext } from '@/features/agent/answers'
-import { answerFromSummary, streamAnswer, type ScriptedAnswer, type StreamEvent } from '@/features/agent/stream'
-import type { AgentSummary, Deal } from '@/types'
+import type { AnswerSource, AssistantEvent } from '@/features/agent/stream'
+import { api } from '@/lib/api'
 
 export interface Step {
   name: string
@@ -14,13 +13,16 @@ export interface AssistantMessage {
   id: string
   role: 'assistant'
   kind: 'summary' | 'followup'
-  /** What gets played. Kept so Regenerate can play it again. */
-  answer: ScriptedAnswer
+  /** The question asked; null for the case summary. Kept so Regenerate can ask again. */
+  question: string | null
   steps: Step[]
   text: string
-  status: 'streaming' | 'done'
+  status: 'streaming' | 'done' | 'error'
+  error?: string
   latency_ms?: number
   tools_used: string[]
+  model?: string | null
+  source?: AnswerSource
   feedback: 'up' | 'down' | null
 }
 
@@ -36,14 +38,16 @@ type Action =
   | { type: 'clear' }
   | { type: 'add'; message: Message }
   | { type: 'reset'; id: string }
-  | { type: 'event'; id: string; event: StreamEvent }
+  | { type: 'event'; id: string; event: AssistantEvent }
+  | { type: 'finish'; id: string }
+  | { type: 'fail'; id: string; error: string }
   | { type: 'feedback'; id: string; value: 'up' | 'down' }
 
-function newAssistant(id: string, kind: AssistantMessage['kind'], answer: ScriptedAnswer): AssistantMessage {
-  return { id, role: 'assistant', kind, answer, steps: [], text: '', status: 'streaming', tools_used: [], feedback: null }
+export function newAssistant(id: string, kind: AssistantMessage['kind'], question: string | null): AssistantMessage {
+  return { id, role: 'assistant', kind, question, steps: [], text: '', status: 'streaming', tools_used: [], feedback: null }
 }
 
-function applyEvent(m: AssistantMessage, event: StreamEvent): AssistantMessage {
+function applyEvent(m: AssistantMessage, event: AssistantEvent): AssistantMessage {
   const finished = m.steps.map((s) => ({ ...s, done: true }))
   switch (event.type) {
     case 'tool':
@@ -51,65 +55,80 @@ function applyEvent(m: AssistantMessage, event: StreamEvent): AssistantMessage {
     case 'token':
       return { ...m, steps: finished, text: m.text + event.text }
     case 'done':
-      return { ...m, steps: finished, status: 'done', latency_ms: event.latency_ms, tools_used: event.tools_used }
+      return {
+        ...m,
+        steps: finished,
+        status: 'done',
+        latency_ms: event.latency_ms,
+        tools_used: event.tools_used,
+        model: event.model,
+        source: event.source,
+      }
+    case 'saved':
+      return m
   }
 }
 
-function reducer(state: Message[], action: Action): Message[] {
+export function reducer(state: Message[], action: Action): Message[] {
+  const update = (id: string, f: (m: AssistantMessage) => AssistantMessage) =>
+    state.map((m) => (m.id === id && m.role === 'assistant' ? f(m) : m))
   switch (action.type) {
     case 'clear':
       return []
     case 'add':
       return [...state, action.message]
     case 'reset':
-      return state.map((m) => (m.id === action.id && m.role === 'assistant' ? newAssistant(m.id, m.kind, m.answer) : m))
+      return update(action.id, (m) => newAssistant(m.id, m.kind, m.question))
     case 'event':
-      return state.map((m) => (m.id === action.id && m.role === 'assistant' ? applyEvent(m, action.event) : m))
+      return update(action.id, (m) => applyEvent(m, action.event))
+    case 'finish':
+      return update(action.id, (m) => (m.status === 'streaming' ? { ...m, status: 'done', steps: m.steps.map((s) => ({ ...s, done: true })) } : m))
+    case 'fail':
+      return update(action.id, (m) => ({ ...m, status: 'error', error: action.error, steps: m.steps.map((s) => ({ ...s, done: true })) }))
     case 'feedback':
-      return state.map((m) => (m.id === action.id && m.role === 'assistant' ? { ...m, feedback: action.value } : m))
-  }
-}
-
-/** What the assistant says about a deal with no open findings. */
-function cleanDealAnswer(deal: Deal): ScriptedAnswer {
-  return {
-    text: `**Summary** – ${deal.id} has no open findings. Its versions and events were checked and nothing in the record needs a decision before funding. [v${deal.current_version}]`,
-    tools: [
-      { name: 'get_timeline', label: 'Reading timeline' },
-      { name: 'list_findings', label: 'Checking findings' },
-    ],
-    tools_used: ['get_deal_versions', 'run_detectors'],
+      return update(action.id, (m) => ({ ...m, feedback: action.value }))
   }
 }
 
 /**
- * The scripted conversation: the case summary plays on open, follow-up questions get canned answers,
- * and every answer streams the same way. Nothing here calls a model.
+ * The review assistant for one deal: the case summary streams when the panel opens, follow-up questions continue the
+ * same saved thread, and every answer streams from the backend (tool steps, text, then done).
  */
-export function useAssistant(summary: AgentSummary | null, ctx: AnswerContext) {
+export function useAssistant(dealId: string) {
   const [messages, dispatch] = useReducer(reducer, [])
   const controllers = useRef(new Map<string, AbortController>())
+  const thread = useRef<string | null>(null)
   const counter = useRef(0)
-  // The latest context, read when a stream starts, so a refetch while the sheet is open does not replay the answer.
-  const latest = useRef({ summary, ctx })
-  useEffect(() => {
-    latest.current = { summary, ctx }
-  })
 
-  const run = useCallback(async (id: string, answer: ScriptedAnswer) => {
-    controllers.current.get(id)?.abort()
-    const ctrl = new AbortController()
-    controllers.current.set(id, ctrl)
-    for await (const event of streamAnswer(answer, { signal: ctrl.signal })) dispatch({ type: 'event', id, event })
-  }, [])
+  const run = useCallback(
+    async (id: string, question: string | null) => {
+      controllers.current.get(id)?.abort()
+      const ctrl = new AbortController()
+      controllers.current.set(id, ctrl)
+      try {
+        await api.streamAssistant(
+          dealId,
+          question,
+          thread.current,
+          (event) => {
+            if (event.type === 'saved') thread.current = event.thread_id || thread.current
+            else dispatch({ type: 'event', id, event })
+          },
+          ctrl.signal,
+        )
+        if (!ctrl.signal.aborted) dispatch({ type: 'finish', id })
+      } catch (e) {
+        if (!ctrl.signal.aborted) dispatch({ type: 'fail', id, error: e instanceof Error ? e.message : 'The assistant could not answer. Try again.' })
+      }
+    },
+    [dealId],
+  )
 
-  const dealId = ctx.deal.id
   useEffect(() => {
-    const { summary: s, ctx: c } = latest.current
-    const answer = s ? answerFromSummary(s) : cleanDealAnswer(c.deal)
+    thread.current = null
     dispatch({ type: 'clear' })
-    dispatch({ type: 'add', message: newAssistant('summary', 'summary', answer) })
-    void run('summary', answer)
+    dispatch({ type: 'add', message: newAssistant('summary', 'summary', null) })
+    void run('summary', null)
     const live = controllers.current
     return () => {
       live.forEach((c) => c.abort())
@@ -122,10 +141,9 @@ export function useAssistant(summary: AgentSummary | null, ctx: AnswerContext) {
       const text = question.trim()
       if (!text) return
       const id = `q${++counter.current}`
-      const answer = followUpAnswer(text, latest.current.ctx)
       dispatch({ type: 'add', message: { id: `${id}-user`, role: 'user', text } })
-      dispatch({ type: 'add', message: newAssistant(id, 'followup', answer) })
-      void run(id, answer)
+      dispatch({ type: 'add', message: newAssistant(id, 'followup', text) })
+      void run(id, text)
     },
     [run],
   )
@@ -135,7 +153,7 @@ export function useAssistant(summary: AgentSummary | null, ctx: AnswerContext) {
       const m = messages.find((x) => x.id === id)
       if (!m || m.role !== 'assistant') return
       dispatch({ type: 'reset', id })
-      void run(id, m.answer)
+      void run(id, m.question)
     },
     [messages, run],
   )

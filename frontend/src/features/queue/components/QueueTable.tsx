@@ -116,7 +116,7 @@ export function QueueTable({ rows, users, sort, dir, onSort, rowSelection, onRow
         id: 'assignee',
         header: 'Assignee',
         cell: ({ row }) => {
-          const u = userById.get(row.original.assignee_id)
+          const u = row.original.assignee_id ? userById.get(row.original.assignee_id) : undefined
           return u ? <UserAvatar name={u.name} initials={u.initials} /> : <span className="text-text-muted">Unassigned</span>
         },
       },

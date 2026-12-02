@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { citationHref, parseBlocks, parseInline } from '@/features/agent/markdown'
-import { summaryMarkdown } from '@/features/agent/stream'
-import { seed } from '@/mocks/db'
+import { fixtures as seed } from '@/test/fixtures'
 
 describe('parseInline', () => {
   it('finds the four kinds of citation and bold text', () => {
@@ -36,7 +35,8 @@ describe('parseBlocks', () => {
 
   it('parses the whole hero answer into three sections with 4 and 3 bullets', () => {
     const hero = seed.agent_summaries.find((s) => s.deal_id === 'DT-10482')!
-    const blocks = parseBlocks(summaryMarkdown(hero))
+    const text = ['**Summary:** ' + hero.summary, '', '**Key points:**', ...hero.key_points.map((k) => `- ${k}`), '', '**Suggested next steps:**', ...hero.suggested_actions.map((a) => `- ${a}`)].join('\n')
+    const blocks = parseBlocks(text)
     expect(blocks.map((b) => b.kind)).toEqual(['paragraph', 'heading', 'list', 'heading', 'list'])
     expect(blocks.filter((b) => b.kind === 'list').map((b) => (b.kind === 'list' ? b.items.length : 0))).toEqual([4, 3])
   })
@@ -48,5 +48,20 @@ describe('citationHref', () => {
     expect(citationHref({ kind: 'event', id: 'E-1043' }, 'DT-10482')).toBe('/deals/DT-10482?tab=timeline#event-E-1043')
     expect(citationHref({ kind: 'rule', id: 'CA-CARS-ADDON-01' }, 'DT-10482')).toBe('/rules/CA-CARS-ADDON-01/blast-radius')
     expect(citationHref({ kind: 'version', version: 2 }, 'DT-10482')).toBe('/deals/DT-10482?tab=timeline&v=2')
+  })
+})
+
+describe('citations in the backend format', () => {
+  it('reads event numbers and dotted rule keys with a version', () => {
+    const nodes = parseInline('See [event 7] and [rule CA.CARS.LOWER_PAYMENT_WARNING v1] and [rule DT.POLICY.PAYMENT_MASKING].')
+    expect(nodes.filter((n) => n.kind === 'cite').map((n) => (n.kind === 'cite' ? n.cite : null))).toEqual([
+      { kind: 'event', id: '7' },
+      { kind: 'rule', id: 'CA.CARS.LOWER_PAYMENT_WARNING' },
+      { kind: 'rule', id: 'DT.POLICY.PAYMENT_MASKING' },
+    ])
+  })
+
+  it('links an event number to that event on the timeline', () => {
+    expect(citationHref({ kind: 'event', id: '7' }, 'DT-10482')).toBe('/deals/DT-10482?tab=timeline#event-seq-7')
   })
 })

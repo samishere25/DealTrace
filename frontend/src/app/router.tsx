@@ -8,6 +8,8 @@ import { AuditPage } from '@/features/audit/AuditPage'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import { DealPage } from '@/features/deals/DealPage'
 import { DealsPage } from '@/features/deals/DealsPage'
+import { InboxPage } from '@/features/inbox/InboxPage'
+import { RuleVersionPage } from '@/features/inbox/RuleVersionPage'
 import { AccuracyPage } from '@/features/metrics/AccuracyPage'
 import { FindingPage } from '@/features/queue/FindingPage'
 import { QueuePage } from '@/features/queue/QueuePage'
@@ -34,6 +36,8 @@ export const router = createBrowserRouter([
           { path: 'deals/:id', element: <DealPage /> },
           { path: 'rules', element: <RulesPage /> },
           { path: 'rules/:id/blast-radius', element: <BlastRadiusPage /> },
+          { path: 'inbox', element: <InboxPage /> },
+          { path: 'inbox/versions/:id', element: <RuleVersionPage /> },
           { path: 'insights/pricing', element: <PricingPage /> },
           { path: 'insights/accuracy', element: <AccuracyPage /> },
           { path: 'tools/synthetic', element: <SyntheticPage /> },

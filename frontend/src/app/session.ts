@@ -1,82 +1,75 @@
 import { useSyncExternalStore } from 'react'
 
+import { get, hasAccessToken, login, logout, onTokenChange, refreshSession } from '@/lib/http'
+import type { User } from '@/types'
+
 /**
- * Fake session kept in localStorage. There is no backend and no real authentication:
- * any sign-in click opens the workspace as the demo compliance officer.
+ * The signed-in session. The access token lives in memory only (src/lib/http.ts); the refresh token is an httpOnly
+ * cookie, so a reload restores the session through POST /auth/refresh and GET /me. Nothing is kept in localStorage.
  */
-export interface Session {
-  user_id: string
-  signed_in_at: string
-}
+export type SessionUser = User & { roles: string[] }
 
-export const DEMO_EMAIL = 'priya.shah@harborline.example'
-export const DEMO_PASSWORD = 'harborline-demo'
-const DEMO_USER_ID = 'U-01'
-const KEY = 'dealtrace.session.v1'
+export type SessionState =
+  | { status: 'restoring' }
+  | { status: 'signed_out' }
+  | { status: 'signed_in'; user: SessionUser; signed_in_at: string }
 
-let fallbackRaw: string | null = null // used when localStorage is blocked
-let cache: { raw: string | null; value: Session | null } = { raw: null, value: null }
+let state: SessionState = { status: 'restoring' }
+let restoring: Promise<void> | null = null
 const listeners = new Set<() => void>()
 
-function readRaw(): string | null {
-  try {
-    return window.localStorage.getItem(KEY)
-  } catch {
-    return fallbackRaw
-  }
-}
-
-function writeRaw(raw: string | null): void {
-  fallbackRaw = raw
-  try {
-    if (raw === null) window.localStorage.removeItem(KEY)
-    else window.localStorage.setItem(KEY, raw)
-  } catch {
-    // Storage blocked: the in-memory copy keeps the session for this tab.
-  }
+function set(next: SessionState): void {
+  state = next
   for (const l of listeners) l()
 }
 
-function parse(raw: string | null): Session | null {
-  if (!raw) return null
-  try {
-    const v: unknown = JSON.parse(raw)
-    if (typeof v === 'object' && v !== null && 'user_id' in v && typeof v.user_id === 'string' && 'signed_in_at' in v && typeof v.signed_in_at === 'string') {
-      return { user_id: v.user_id, signed_in_at: v.signed_in_at }
+export function getSession(): SessionState {
+  return state
+}
+
+/** On load: use the refresh cookie, if there is one, for a token and the user. */
+export function restoreSession(): Promise<void> {
+  restoring ??= (async () => {
+    try {
+      if (await refreshSession()) {
+        const user = await get<SessionUser>('/me')
+        set({ status: 'signed_in', user, signed_in_at: new Date().toISOString() })
+        return
+      }
+    } catch {
+      // fall through to signed out
     }
-  } catch {
-    // fall through
+    set({ status: 'signed_out' })
+  })().finally(() => {
+    restoring = null
+  })
+  return restoring
+}
+
+export async function signIn(email: string, password: string): Promise<SessionUser> {
+  const token = await login(email.trim(), password)
+  set({ status: 'signed_in', user: token.user, signed_in_at: new Date().toISOString() })
+  return token.user
+}
+
+export async function signOut(): Promise<void> {
+  try {
+    await logout()
+  } finally {
+    set({ status: 'signed_out' })
   }
-  return null
 }
 
-/** Stable snapshot: the same object is returned until the stored text changes. */
-export function getSession(): Session | null {
-  const raw = readRaw()
-  if (raw !== cache.raw) cache = { raw, value: parse(raw) }
-  return cache.value
-}
-
-export function signIn(): void {
-  writeRaw(JSON.stringify({ user_id: DEMO_USER_ID, signed_in_at: new Date().toISOString() } satisfies Session))
-}
-
-export function signOut(): void {
-  writeRaw(null)
-}
+// A refresh that fails mid-session (the cookie expired or was revoked) signs the user out.
+onTokenChange(() => {
+  if (state.status === 'signed_in' && !hasAccessToken()) set({ status: 'signed_out' })
+})
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener)
-  const onStorage = (e: StorageEvent) => {
-    if (e.key === KEY || e.key === null) listener()
-  }
-  window.addEventListener('storage', onStorage)
-  return () => {
-    listeners.delete(listener)
-    window.removeEventListener('storage', onStorage)
-  }
+  return () => listeners.delete(listener)
 }
 
-export function useSession(): Session | null {
-  return useSyncExternalStore(subscribe, getSession, () => null)
+export function useSession(): SessionState {
+  return useSyncExternalStore(subscribe, getSession, getSession)
 }

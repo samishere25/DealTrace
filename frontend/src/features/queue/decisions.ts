@@ -1,6 +1,6 @@
 import { CircleCheck, CircleX, Hammer, TriangleAlert, type LucideIcon } from 'lucide-react'
 
-import type { DecisionAction } from '@/types'
+import type { DecisionAction, RecordedAction } from '@/types'
 
 export interface DecisionConfig {
   action: DecisionAction
@@ -43,6 +43,20 @@ export const DECISION_CONFIG: readonly DecisionConfig[] = [
     icon: CircleX,
   },
 ]
+
+/** How a recorded decision reads in the history, including fixes recorded on the deal outside the review buttons. */
+export function recordedLabel(action: RecordedAction): string {
+  switch (action) {
+    case 'remediated':
+      return 'Fixed on the deal'
+    case 'needs_info':
+      return 'Needs more information'
+    case 'in_review':
+      return 'In review'
+    default:
+      return decisionConfig(action).marked
+  }
+}
 
 export function decisionConfig(action: DecisionAction): DecisionConfig {
   const c = DECISION_CONFIG.find((d) => d.action === action)

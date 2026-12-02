@@ -25,10 +25,11 @@ from app.core import clock
 from app.core.db import new_id
 from app.core.errors import ErrorResponse, InvalidTransition, NotFound, ValidationFailed
 from app.events.canonical import canonical_hash
+from app.regwatch.models import DocumentSection, DocumentVersion, LegalDocument
 from app.rules import card_schema as cs
 from app.rules import versioning
 from app.rules.load_gold import CardReport, add_citations
-from app.rules.models import Rule, RuleCitation, RuleTest, RuleValidationRun, RuleVersion
+from app.rules.models import Rule, RuleCitation, RuleConflict, RuleTest, RuleValidationRun, RuleVersion
 
 router = APIRouter(tags=["rules"])
 Reader = Annotated[CurrentUser, Depends(require(Action.READ))]
@@ -42,6 +43,20 @@ class CitationOut(BaseModel):
     verification: str
     char_start: int | None
     char_end: int | None
+    # Where the quote sits, for the reviewer: the law's citation and section, the section text, and the quote's span
+    # inside that text (offsets above are into the whole document).
+    document: str | None = None
+    section_ref: str | None = None
+    section_text: str | None = None
+    highlight_start: int | None = None
+    highlight_end: int | None = None
+
+
+class ConflictOut(BaseModel):
+    other_rule_key: str
+    other_version_no: int
+    conflict_type: str
+    explanation: str | None
 
 
 class TestOut(BaseModel):
@@ -74,6 +89,7 @@ class RuleVersionOut(BaseModel):
     citations: list[CitationOut]
     tests: list[TestOut]
     validation: list[RunOut]
+    conflicts: list[ConflictOut] = []
     activation_error: str | None = None
 
 
@@ -103,6 +119,29 @@ async def _version(session: AsyncSession, vid: UUID) -> tuple[RuleVersion, Rule]
     return v, rule
 
 
+async def _citation(session: AsyncSession, c: RuleCitation) -> CitationOut:
+    section = await session.get(DocumentSection, c.section_id)
+    dv = await session.get(DocumentVersion, c.document_version_id)
+    doc = await session.get(LegalDocument, dv.document_id) if dv else None
+    start = end = None
+    if section is not None and c.char_start is not None and c.char_end is not None:
+        start, end = c.char_start - section.char_start, c.char_end - section.char_start
+        if not (0 <= start <= end <= len(section.text)):
+            start = end = None
+    return CitationOut(
+        quoted_text=c.quoted_text, verification=c.verification, char_start=c.char_start, char_end=c.char_end,
+        document=(doc.citation or doc.external_id) if doc else None, section_ref=section.section_ref if section else None,
+        section_text=section.text if section else None, highlight_start=start, highlight_end=end,
+    )  # fmt: skip
+
+
+async def _conflicts(session: AsyncSession, v: RuleVersion) -> list[ConflictOut]:
+    q = (select(RuleConflict, RuleVersion, Rule).join(RuleVersion, RuleVersion.id == RuleConflict.other_rule_version_id)
+         .join(Rule, Rule.id == RuleVersion.rule_id).where(RuleConflict.rule_version_id == v.id))  # fmt: skip
+    return [ConflictOut(other_rule_key=r.rule_key, other_version_no=o.version_no, conflict_type=c.conflict_type,
+                        explanation=c.explanation) for c, o, r in (await session.execute(q)).tuples()]  # fmt: skip
+
+
 async def _out(session: AsyncSession, v: RuleVersion, rule: Rule) -> RuleVersionOut:
     cites = (
         (await session.execute(select(RuleCitation).where(RuleCitation.rule_version_id == v.id)))
@@ -117,8 +156,8 @@ async def _out(session: AsyncSession, v: RuleVersion, rule: Rule) -> RuleVersion
         origin=v.origin, effective_from=v.effective_from, effective_to=v.effective_to,
         created_by=str(v.created_by) if v.created_by else None, approved_by=str(v.approved_by) if v.approved_by else None,
         approved_at=v.approved_at, rejected_reason=v.rejected_reason, card=v.definition,
-        citations=[CitationOut(quoted_text=c.quoted_text, verification=c.verification, char_start=c.char_start,
-                               char_end=c.char_end) for c in cites],
+        citations=[await _citation(session, c) for c in cites],
+        conflicts=await _conflicts(session, v),
         tests=[TestOut(name=t.name, expected=t.expected, given=(t.deal_fixture or {}).get("given")) for t in tests],
         validation=[RunOut(kind=r.kind, status=r.status, summary=r.summary, finished_at=r.finished_at) for r in runs],
     )  # fmt: skip

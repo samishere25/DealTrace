@@ -160,5 +160,8 @@ export function describeFinding(f: Finding, deal: Deal): string[] {
         `The total of payments rose by ${rise}. California's CARS Act requires that warning.`,
       ]
     }
+    default:
+      // CARS disclosure and product checks: the title and the evidence say it best.
+      return fallback
   }
 }

@@ -6,31 +6,39 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
-import { SUGGESTED_QUESTIONS } from '@/features/agent/answers'
 import { suggestedActionTargets } from '@/features/agent/actions'
 import { AssistantMessageView } from '@/features/agent/components/AssistantMessageView'
-import { useAgentSummary } from '@/features/agent/hooks'
+import { SUGGESTED_QUESTIONS, sourceLabel, suggestedSteps } from '@/features/agent/stream'
 import { useAssistant } from '@/features/agent/useAssistant'
-import { useBenefitChecks, useDealDetail, useDealFindings } from '@/features/deals/hooks'
+import { useDealDetail, useDealFindings } from '@/features/deals/hooks'
 import { DecisionDialog } from '@/features/queue/components/DecisionDialog'
-import type { DecisionAction, Deal, Finding, BenefitCheck, AgentSummary } from '@/types'
+import { cn } from '@/lib/utils'
+import type { Deal, DecisionAction, Finding } from '@/types'
 
 interface BodyProps {
   deal: Deal
   findings: Finding[]
-  benefit: BenefitCheck[]
-  summary: AgentSummary | null
   onClose: () => void
+  onSource: (label: string, live: boolean) => void
 }
 
-function AssistantBody({ deal, findings, benefit, summary, onClose }: BodyProps) {
-  const ctx = useMemo(() => ({ deal, findings, benefit, summary }), [deal, findings, benefit, summary])
-  const { messages, busy, ask, regenerate, giveFeedback } = useAssistant(summary, ctx)
+function AssistantBody({ deal, findings, onClose, onSource }: BodyProps) {
+  const { messages, busy, ask, regenerate, giveFeedback } = useAssistant(deal.id)
   const [draft, setDraft] = useState('')
   const [decision, setDecision] = useState<{ findingId: string; action: DecisionAction } | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const stickToBottom = useRef(true)
-  const targets = useMemo(() => suggestedActionTargets(summary?.suggested_actions ?? [], findings), [summary, findings])
+  const summary = messages.find((m) => m.role === 'assistant' && m.kind === 'summary')
+  const summaryText = summary?.role === 'assistant' && summary.status === 'done' ? summary.text : ''
+  const targets = useMemo(() => suggestedActionTargets(suggestedSteps(summaryText), findings), [summaryText, findings])
+
+  // The header badge follows the latest finished answer: live model, cached answer or the record-based fallback.
+  const last = [...messages].reverse().find((m) => m.role === 'assistant' && m.status === 'done')
+  const lastSource = last?.role === 'assistant' ? last.source : undefined
+  const lastModel = last?.role === 'assistant' ? last.model : undefined
+  useEffect(() => {
+    onSource(sourceLabel(lastSource, lastModel), lastSource === 'live' || lastSource === 'cached')
+  }, [lastSource, lastModel, onSource])
 
   // Follow the answer as it streams, unless the reader has scrolled up.
   useEffect(() => {
@@ -104,15 +112,14 @@ interface ReviewAssistantProps {
 }
 
 /**
- * The review assistant. A 480px right sheet that drafts a case summary and answers a few follow-ups.
- * It is scripted and says so; it reads the deal and cannot change it.
+ * The review assistant. A 480px right sheet: the backend drafts a case summary with read-only tools and answers
+ * follow-ups, streamed as they are written. It cites the record and cannot change deals; a person decides.
  */
 export function ReviewAssistant({ dealId, open, onOpenChange }: ReviewAssistantProps) {
   const detail = useDealDetail(dealId)
   const findings = useDealFindings(dealId)
-  const benefit = useBenefitChecks(dealId)
-  const summary = useAgentSummary(dealId)
-  const queries = [detail, findings, benefit, summary]
+  const [badge, setBadge] = useState<{ label: string; live: boolean }>({ label: 'Connecting', live: false })
+  const queries = [detail, findings]
   const failed = queries.find((q) => q.isError)
   const loading = queries.some((q) => q.isPending)
 
@@ -122,26 +129,31 @@ export function ReviewAssistant({ dealId, open, onOpenChange }: ReviewAssistantP
         <SheetHeader className="gap-1 border-b pr-12">
           <div className="flex flex-wrap items-center gap-2">
             <SheetTitle>Review assistant</SheetTitle>
-            <span className="inline-flex h-5 items-center gap-1.5 rounded-md border bg-card px-2 text-xs leading-4 text-text-muted">
-              <span className="size-1.5 rounded-full bg-sev-medium" aria-hidden="true" />
-              Prototype mode · scripted responses
+            <span className="inline-flex h-5 items-center gap-1.5 rounded-md border bg-card px-2 text-xs leading-4 text-text-muted" aria-live="polite">
+              <span className={cn('size-1.5 rounded-full', badge.live ? 'bg-success' : 'bg-sev-medium')} aria-hidden="true" />
+              {badge.label}
             </span>
           </div>
-          <SheetDescription>The assistant drafts only. It cannot change deals.</SheetDescription>
+          <SheetDescription>The assistant drafts only, from this deal's record. It cannot change deals; you make every decision.</SheetDescription>
         </SheetHeader>
 
         {failed ? (
-          <ErrorState error={failed.error} onRetry={() => queries.filter((q) => q.isError).forEach((q) => q.refetch())} compact />
-        ) : loading || !detail.data || !findings.data || !benefit.data || summary.data === undefined ? (
+          <ErrorState error={failed.error} onRetry={() => queries.filter((q) => q.isError).forEach((q) => void q.refetch())} compact />
+        ) : loading || !detail.data || !findings.data ? (
           <div className="space-y-3 p-4" role="status" aria-label="Loading the deal record">
             <Skeleton className="h-3.5 w-40" />
             <Skeleton className="h-3.5 w-full" />
             <Skeleton className="h-3.5 w-11/12" />
             <Skeleton className="h-3.5 w-3/4" />
           </div>
-        ) : (
-          <AssistantBody deal={detail.data.deal} findings={findings.data.items} benefit={benefit.data} summary={summary.data} onClose={() => onOpenChange(false)} />
-        )}
+        ) : open ? (
+          <AssistantBody
+            deal={detail.data.deal}
+            findings={findings.data.items}
+            onClose={() => onOpenChange(false)}
+            onSource={(label, live) => setBadge((b) => (b.label === label && b.live === live ? b : { label, live }))}
+          />
+        ) : null}
       </SheetContent>
     </Sheet>
   )

@@ -40,13 +40,13 @@ def world(engines: Engines) -> Iterator[dict[str, Any]]:
     with engines("owner").begin() as c:
         c.execute(
             text(
-                "INSERT INTO dealer_groups (id, name) VALUES (:a, 'Harborline Auto Group'), (:b, 'Other Group')"
+                "INSERT INTO dealer_groups (id, name) VALUES (:a, 'Harborline Auto Group (schema)'), (:b, 'Other Group')"
             ),
             {"a": ids["group_a"], "b": ids["group_b"]},
         )
         c.execute(
             text("""INSERT INTO dealers (id, dealer_group_id, name, state_code) VALUES
-                          (:da, :ga, 'Harborline Motors San Jose', 'CA'), (:db, :gb, 'Other Motors', 'CA')"""),
+                          (:da, :ga, 'Harborline Motors San Jose (schema)', 'CA'), (:db, :gb, 'Other Motors', 'CA')"""),
             {"da": ids["dealer_a"], "ga": ids["group_a"], "db": ids["dealer_b"], "gb": ids["group_b"]},
         )
         c.execute(
@@ -269,7 +269,9 @@ def test_rls_hides_tenant_b_from_tenant_a(engines: Engines, world: dict[str, Any
         _as_group(c, world["group_a"])
         numbers = set(c.execute(text("SELECT deal_number FROM deals")).scalars())
         assert numbers == {"DT-10482"}
-        assert set(c.execute(text("SELECT name FROM dealers")).scalars()) == {"Harborline Motors San Jose"}
+        assert set(c.execute(text("SELECT name FROM dealers")).scalars()) == {
+            "Harborline Motors San Jose (schema)"
+        }
     with engines("app").begin() as c:
         _as_group(c, world["group_b"])
         assert set(c.execute(text("SELECT deal_number FROM deals")).scalars()) == {"DT-90001"}

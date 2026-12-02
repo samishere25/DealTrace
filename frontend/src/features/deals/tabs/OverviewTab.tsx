@@ -161,13 +161,13 @@ export function OverviewTab({ detail }: { detail: DealDetail }) {
               <Landmark className="size-4" aria-hidden="true" />
             </span>
             <div className="min-w-0">
-              <p className="truncate text-[13px] leading-[18px] font-medium text-text">{lender.name}</p>
+              <p className="truncate text-[13px] leading-[18px] font-medium text-text">{lender?.name ?? 'No lender decision yet'}</p>
               <p className="text-xs leading-4 text-text-muted">Lender</p>
             </div>
           </div>
           <ul className="divide-y">
-            <Person user={fi_manager} role={`${fi_manager.role} · structured the deal`} />
-            <Person user={salesperson} role={`${salesperson.role} · sold the vehicle`} />
+            {fi_manager && <Person user={fi_manager} role={`${fi_manager.role} · structured the deal`} />}
+            {salesperson && <Person user={salesperson} role={`${salesperson.role} · sold the vehicle`} />}
           </ul>
         </SectionCard>
       </div>

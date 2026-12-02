@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { cellShare, formatScore, historyPoints } from '@/features/metrics/accuracyText'
-import { seed } from '@/mocks/db'
+import { fixtures as seed } from '@/test/fixtures'
 
 describe('accuracy text', () => {
   const m = seed.metrics

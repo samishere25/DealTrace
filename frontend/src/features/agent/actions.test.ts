@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { actionFor, suggestedActionTargets } from '@/features/agent/actions'
-import { seed } from '@/mocks/db'
+import { fixtures as seed } from '@/test/fixtures'
 
 const heroFindings = seed.findings.filter((f) => f.deal_id === 'DT-10482')
 const hero = seed.agent_summaries.find((s) => s.deal_id === 'DT-10482')!

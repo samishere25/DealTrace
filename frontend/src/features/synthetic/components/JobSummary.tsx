@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { downloadSyntheticCsv } from '@/features/synthetic/downloadCsv'
 import { formatScore } from '@/features/metrics/accuracyText'
-import { DETECTOR_LABELS } from '@/lib/catalog'
+import { FINDING_TYPE_LABELS } from '@/lib/catalog'
 import { formatCount, formatPercent } from '@/lib/format'
 import type { SyntheticJob, SyntheticJobResult } from '@/types'
 
@@ -27,8 +27,8 @@ export function JobSummary({ job, result, onAgain }: { job: SyntheticJob; result
 
   function download() {
     try {
-      const { count, filename } = downloadSyntheticCsv(job)
-      toast.success(`Downloaded ${formatCount(count)} deals as ${filename}`)
+      const { count, filename } = downloadSyntheticCsv(job, result)
+      toast.success(`Downloaded ${formatCount(count)} result rows as ${filename}`)
     } catch {
       toast.error('Could not build the CSV. Try again.')
     }
@@ -47,7 +47,7 @@ export function JobSummary({ job, result, onAgain }: { job: SyntheticJob; result
             </Button>
             <Button size="sm" onClick={download}>
               <Download />
-              Download CSV
+              Download results
             </Button>
           </div>
         }
@@ -73,16 +73,16 @@ export function JobSummary({ job, result, onAgain }: { job: SyntheticJob; result
           </div>
         </div>
         <p className="mt-3 text-xs leading-4 text-text-muted">
-          Scores are for this run only, from the real detectors on the deals just generated. A false alarm is a flag on a deal that has no injected issue, such as a documented, customer-requested term extension.
+          Scores are for this run only: every active rule ran on the deals just generated and was checked against the answer key. A false alarm is a flag on a deal that has no injected issue, such as a documented, customer-requested term extension.
         </p>
       </SectionCard>
 
       <div className="grid gap-4 xl:grid-cols-2">
-        <SectionCard title="By detector" flush>
+        <SectionCard title="By rule" flush>
           <Table aria-label="Results by detector">
             <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead className="px-4">Detector</TableHead>
+                <TableHead className="px-4">Rule</TableHead>
                 <TableHead className="px-2 text-right">Injected</TableHead>
                 <TableHead className="px-2 text-right">Found</TableHead>
                 <TableHead className="px-2 text-right">Missed</TableHead>
@@ -91,8 +91,10 @@ export function JobSummary({ job, result, onAgain }: { job: SyntheticJob; result
             </TableHeader>
             <TableBody>
               {result.per_detector.map((r) => (
-                <TableRow key={r.detector}>
-                  <TableCell className="px-4">{DETECTOR_LABELS[r.detector]}</TableCell>
+                <TableRow key={r.rule_key}>
+                  <TableCell className="px-4" title={r.rule_key}>
+                    {FINDING_TYPE_LABELS[r.detector] ?? r.rule_key}
+                  </TableCell>
                   <TableCell className="px-2 text-right tabular-nums">{r.injected}</TableCell>
                   <TableCell className="px-2 text-right tabular-nums">{r.true_positives}</TableCell>
                   <TableCell className="px-2 text-right tabular-nums">{r.false_negatives}</TableCell>

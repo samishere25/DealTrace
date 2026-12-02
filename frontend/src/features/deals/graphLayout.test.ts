@@ -1,11 +1,46 @@
 import { describe, expect, it } from 'vitest'
 
 import { NODE_POSITIONS, defaultGraphPair, formatNodeValue, nodeData } from '@/features/deals/graphLayout'
-import { GRAPH_EDGES, GRAPH_NODES, explainChange } from '@/lib/graph'
-import { seed } from '@/mocks/db'
+import type { DealVersion, GraphEdge, GraphNode, GraphNodeId, GraphValues } from '@/types'
+import { fixtures as seed } from '@/test/fixtures'
 import { heroDeal, version } from '@/test/hero'
 
 const { deal } = heroDeal()
+
+// The dependency graph as GET /deals/{id}/dependency-graph returns it.
+const GRAPH_NODES: GraphNode[] = [
+  { id: 'vehicle_price', label: 'Vehicle price', kind: 'input', unit: 'money' },
+  { id: 'down_payment', label: 'Down payment', kind: 'input', unit: 'money' },
+  { id: 'products', label: 'Products', kind: 'input', unit: 'money' },
+  { id: 'apr', label: 'APR', kind: 'input', unit: 'percent' },
+  { id: 'term_months', label: 'Term', kind: 'input', unit: 'months' },
+  { id: 'amount_financed', label: 'Amount financed', kind: 'derived', unit: 'money' },
+  { id: 'monthly_payment', label: 'Monthly payment', kind: 'derived', unit: 'money' },
+  { id: 'total_of_payments', label: 'Total of payments', kind: 'derived', unit: 'money' },
+]
+const GRAPH_EDGES: GraphEdge[] = [
+  { from: 'vehicle_price', to: 'amount_financed' },
+  { from: 'down_payment', to: 'amount_financed' },
+  { from: 'products', to: 'amount_financed' },
+  { from: 'amount_financed', to: 'monthly_payment' },
+  { from: 'apr', to: 'monthly_payment' },
+  { from: 'term_months', to: 'monthly_payment' },
+  { from: 'monthly_payment', to: 'total_of_payments' },
+  { from: 'term_months', to: 'total_of_payments' },
+]
+
+function values(v: DealVersion): GraphValues {
+  return {
+    vehicle_price: v.vehicle_price,
+    down_payment: v.down_payment,
+    products: v.products.reduce((s, p) => s + p.price, 0),
+    apr: v.apr,
+    term_months: v.term_months,
+    amount_financed: v.amount_financed,
+    monthly_payment: v.monthly_payment,
+    total_of_payments: v.total_of_payments,
+  }
+}
 
 describe('graph layout', () => {
   it('places every node and flows left to right along every edge', () => {
@@ -20,9 +55,10 @@ describe('graph layout', () => {
 })
 
 describe('node data for v2 to v3 on DT-10482', () => {
-  const e = explainChange(version(deal, 2), version(deal, 3), version(deal, 1))
-  const changed = new Set([...e.changed_inputs, ...e.affected])
-  const data = (id: string) => nodeData(GRAPH_NODES.find((n) => n.id === id)!, e.before, e.after, changed)
+  const before = values(version(deal, 2))
+  const after = values(version(deal, 3))
+  const changed = new Set(GRAPH_NODES.map((n) => n.id).filter((id) => before[id] !== after[id])) as Set<GraphNodeId>
+  const data = (id: string) => nodeData(GRAPH_NODES.find((n) => n.id === id)!, before, after, changed)
 
   it('marks term, payment and total as changed with old and new values', () => {
     expect(data('term_months')).toMatchObject({ changed: true, before: '60 months', after: '72 months' })

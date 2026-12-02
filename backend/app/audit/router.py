@@ -24,8 +24,8 @@ from app.core.errors import Conflict, ErrorResponse
 from app.events.integrity import verify_events
 from app.events.models import Deal, DealEvent
 from app.review.schemas import AuditEventOut
-from app.review.views import audit_out
 from app.rules.evaluator import PT
+from app.ui.refs import audit_item, public_refs
 
 router = APIRouter()
 Auditor = Annotated[CurrentUser, Depends(require(Action.READ_AUDIT))]
@@ -89,7 +89,8 @@ async def list_audit(
     total = (await db.execute(select(func.count()).select_from(query.subquery()))).scalar_one()
     rows = (await db.execute(query.order_by(AuditLog.at.desc(), AuditLog.id.desc())
                              .offset((page - 1) * page_size).limit(page_size))).scalars().all()  # fmt: skip
-    return AuditPage(items=[audit_out(r) for r in rows], total=total, page=page, page_size=page_size)
+    refs = await public_refs(db, rows)
+    return AuditPage(items=[audit_item(r, refs) for r in rows], total=total, page=page, page_size=page_size)
 
 
 @router.post("/audit-log/verify", response_model=ChainVerification, tags=["audit"], responses=RESP)

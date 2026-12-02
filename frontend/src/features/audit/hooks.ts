@@ -11,9 +11,7 @@ export function useAuditParams() {
   const state = useMemo(() => parseAuditState(params), [params])
   const update = useCallback((patch: Partial<AuditState>) => setParams((prev) => applyAuditPatch(prev, patch)), [setParams])
   const clearFilters = useCallback(() => update({ actor: null, action: null, from: null, to: null }), [update])
-  /** Dev-only: ?tamper=1 makes the next verification alter one record in memory so it fails. */
-  const tamper = params.get('tamper') === '1'
-  return { state, update, clearFilters, tamper }
+  return { state, update, clearFilters }
 }
 
 export function useAudit(state: AuditState) {

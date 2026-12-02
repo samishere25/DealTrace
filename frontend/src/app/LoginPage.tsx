@@ -1,38 +1,54 @@
 import { KeyRound, LoaderCircle } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { Navigate, useNavigate } from 'react-router'
+import { Navigate, useLocation, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 
-import { DEMO_EMAIL, DEMO_PASSWORD, signIn, useSession } from '@/app/session'
+import { RestoringSession } from '@/app/RequireAuth'
+import { signIn, useSession } from '@/app/session'
 import { APP_VERSION } from '@/app/version'
 import { Wordmark } from '@/components/common/Wordmark'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
-type Method = 'password' | 'sso'
+const DEMO_EMAIL = 'priya.shah@harborline.example'
 
 export function LoginPage() {
   const session = useSession()
   const navigate = useNavigate()
-  const [pending, setPending] = useState<Method | null>(null)
+  const location = useLocation()
+  const from = (location.state as { from?: string } | null)?.from ?? '/'
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
-  if (session && pending === null) return <Navigate to="/" replace />
+  if (session.status === 'restoring') return <RestoringSession />
+  if (session.status === 'signed_in' && !pending) return <Navigate to={from} replace />
 
-  function start(method: Method) {
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
     if (pending) return
-    setPending(method)
-    // A short pause so the button state is visible; any sign-in works.
-    window.setTimeout(() => {
-      signIn()
-      toast.success('Signed in')
-      navigate('/', { replace: true })
-    }, 450)
+    const form = new FormData(e.currentTarget)
+    const email = String(form.get('email') ?? '')
+    const password = String(form.get('password') ?? '')
+    if (!email || !password) {
+      setError('Enter your email and password.')
+      return
+    }
+    setPending(true)
+    setError(null)
+    try {
+      const user = await signIn(email, password)
+      toast.success(`Signed in as ${user.name}`)
+      navigate(from, { replace: true })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Sign-in failed. Try again.')
+    } finally {
+      setPending(false)
+    }
   }
 
-  function onSubmit(e: FormEvent) {
-    e.preventDefault()
-    start('password')
+  function onSso() {
+    toast.info('Single sign-on is not set up for this workspace. Sign in with your email and password.')
   }
 
   return (
@@ -49,15 +65,27 @@ export function LoginPage() {
         <form onSubmit={onSubmit} className="mt-5 space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="email">Email</Label>
-            <Input id="email" type="email" name="email" autoComplete="username" defaultValue={DEMO_EMAIL} />
+            <Input id="email" type="email" name="email" autoComplete="username" defaultValue={DEMO_EMAIL} required />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="password">Password</Label>
-            <Input id="password" type="password" name="password" autoComplete="current-password" defaultValue={DEMO_PASSWORD} />
+            <Input
+              id="password"
+              type="password"
+              name="password"
+              autoComplete="current-password"
+              required
+              aria-describedby={error ? 'login-error' : undefined}
+            />
           </div>
-          <Button type="submit" className="w-full" disabled={pending !== null}>
-            {pending === 'password' && <LoaderCircle className="animate-spin" />}
-            {pending === 'password' ? 'Signing in' : 'Sign in'}
+          {error && (
+            <p id="login-error" role="alert" className="text-xs leading-4 text-destructive">
+              {error}
+            </p>
+          )}
+          <Button type="submit" className="w-full" disabled={pending}>
+            {pending && <LoaderCircle className="animate-spin" />}
+            {pending ? 'Signing in' : 'Sign in'}
           </Button>
         </form>
 
@@ -67,15 +95,15 @@ export function LoginPage() {
           <span className="h-px flex-1 bg-border" />
         </div>
 
-        <Button type="button" variant="secondary" className="w-full" disabled={pending !== null} onClick={() => start('sso')}>
-          {pending === 'sso' ? <LoaderCircle className="animate-spin" /> : <KeyRound />}
-          {pending === 'sso' ? 'Signing in' : 'Sign in with SSO'}
+        <Button type="button" variant="secondary" className="w-full" disabled={pending} onClick={onSso}>
+          <KeyRound />
+          Sign in with SSO
         </Button>
       </div>
 
       <p className="flex items-center gap-2 text-xs leading-4 text-text-muted">
         <span className="size-1.5 rounded-full bg-success" aria-hidden="true" />
-        DealTrace {APP_VERSION} · Demo data. Any sign-in opens the workspace.
+        DealTrace {APP_VERSION} · Synthetic demo data. The demo password is DEMO_PASSWORD in backend/.env.
       </p>
     </div>
   )
