@@ -65,3 +65,10 @@ describe('citations in the backend format', () => {
     expect(citationHref({ kind: 'event', id: '7' }, 'DT-10482')).toBe('/deals/DT-10482?tab=timeline#event-seq-7')
   })
 })
+
+describe('offline answers', () => {
+  it('shows the offline note without its underscores', () => {
+    const blocks = parseBlocks('_Offline answer: built from DealTrace records without the language model._\n\n**Summary:** DT-10482 has 4 open findings.')
+    expect(blocks[0]).toEqual({ kind: 'paragraph', inline: [{ kind: 'text', text: 'Offline answer: built from DealTrace records without the language model.' }] })
+  })
+})

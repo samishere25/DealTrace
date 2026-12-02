@@ -1,24 +1,45 @@
 # Backend build status
 
-Phases follow docs/BACKEND_SPEC.md section 15. From phase 2 on, the build runs with Docker off by agreement:
-each phase is committed after ruff, mypy and the unit tests pass. Integration tests (Testcontainers) and
-the "Done when" checks that need the running stack are listed here and run in one Docker pass later.
+Phases follow docs/BACKEND_SPEC.md section 15. Phases 2 to 10 were built with Docker off by agreement; the Docker
+pass ran on 2026-12-02 with phase 11 (integration tests and the running stack). The checklist used for that pass is
+kept below.
 
 | Phase | Commit message | Unit checks | Docker verification |
 |---|---|---|---|
 | 0 Skeleton and infrastructure | phase 0 | done | done (stack healthy, health ok, Jaeger trace, make check) |
 | 1 Database schema | phase 1 | done | done (31 schema tests, upgrade/downgrade cycle) |
-| 2 Auth, tenancy, audit | phase 2 | done | pending |
-| 3 Event store and finance engine | phase 3 | done (hero v1-v3 via projector, finance cross-check) | pending |
-| 4 Ingestion, simulator, seed, deal API | phase 4 | done (both batches regenerated in catalog format; 53/53 and 52/52 checks) | pending |
-| 5 RegWatch ingestion and legal status | phase 5 | done (22 official documents fetched into data/regwatch_seed; parsing and sections checked offline) | pending |
-| 6 Rule engine, diff, benefit | phase 6 (1/3)-(3/3), review fixes | done: 17 cards (9 law, 8 policy), 93 fixture tests, 10 gold quotes verified against the stored leginfo text, benchmark recorded in SYNTHETIC_DATA_SPEC 9.5 (326 unit tests) | pending |
-| 7 Findings pipeline and review API | phase 7 (1/3)-(3/3) | done: pipeline, lifecycle with accepted, scoring, every review endpoint, rule version approval, SSE (341 unit tests) | pending |
-| 8 AI drafting, validation, Regulatory inbox | phase 8 (1/3)-(3/3) | done with a stubbed model: drafter, LLM cache, validation chain, NetworkX conflicts, retirements, inbox, replay scenarios (353 unit tests) | pending (needs Docker; the live draft run needs MISTRAL_API_KEY in backend/.env) |
-| 9 ML, evaluation, feedback loop | phase 9 | done: features, Isolation Forest (22/22 planted outliers offline), XGBoost (AUC 0.78 offline), registry with hash check, detector benchmark, draft-vs-gold, threshold suggestions, endpoints (360 unit tests) | pending |
-| 10 AI assistant | phase 10 | done with a stubbed model: nine read-only tools, ReAct agent, banned-word check, cache and fallback, SSE endpoints, saved threads (366 unit tests) | pending (live answers need MISTRAL_API_KEY) |
+| 2 Auth, tenancy, audit | phase 2 | done | done (Docker pass 2026-12-02) |
+| 3 Event store and finance engine | phase 3 | done (hero v1-v3 via projector, finance cross-check) | done (Docker pass 2026-12-02) |
+| 4 Ingestion, simulator, seed, deal API | phase 4 | done (both batches regenerated in catalog format; 53/53 and 52/52 checks) | done (Docker pass 2026-12-02) |
+| 5 RegWatch ingestion and legal status | phase 5 | done (22 official documents fetched into data/regwatch_seed; parsing and sections checked offline) | done (Docker pass 2026-12-02) |
+| 6 Rule engine, diff, benefit | phase 6 (1/3)-(3/3), review fixes | done: 17 cards (9 law, 8 policy), 93 fixture tests, 10 gold quotes verified against the stored leginfo text, benchmark recorded in SYNTHETIC_DATA_SPEC 9.5 (326 unit tests) | done (Docker pass 2026-12-02) |
+| 7 Findings pipeline and review API | phase 7 (1/3)-(3/3) | done: pipeline, lifecycle with accepted, scoring, every review endpoint, rule version approval, SSE (341 unit tests) | done (Docker pass 2026-12-02) |
+| 8 AI drafting, validation, Regulatory inbox | phase 8 (1/3)-(3/3) | done with a stubbed model: drafter, LLM cache, validation chain, NetworkX conflicts, retirements, inbox, replay scenarios (353 unit tests) | done on the stack with the model unavailable (Mistral answered 402: no active plan); drafting and live answers wait for the plan |
+| 9 ML, evaluation, feedback loop | phase 9 | done: features, Isolation Forest (22/22 planted outliers offline), XGBoost (AUC 0.78 offline), registry with hash check, detector benchmark, draft-vs-gold, threshold suggestions, endpoints (360 unit tests) | done (Docker pass 2026-12-02) |
+| 10 AI assistant | phase 10 | done with a stubbed model: nine read-only tools, ReAct agent, banned-word check, cache and fallback, SSE endpoints, saved threads (366 unit tests) | done on the stack with the model unavailable (Mistral answered 402: no active plan); drafting and live answers wait for the plan |
+| 11 Frontend switch-over, hardening | phase 11 (1/3)-(3/3), fixes | done: no frontend mocks, every screen on /api/v1, Regulatory inbox screen, new UI endpoints, impact check, live-stack fixes (373 backend unit, 62 integration, 144 frontend tests) | done |
 
-## Pending Docker pass
+## Docker pass (2026-12-02)
+
+Stack: `make up` (migrations to 0017), `make seed` (2,000 deals, 50,778 events, answer key 727 rows), `legal load-seed`
+(22 documents, 397 sections, no embeddings: the model key had no active plan), gold cards (8 policy and 5 law cards
+active after review as Priya; 4 law cards wait for their <<PASTE>> quotes), 279 open findings (the hero DT-10482 has
+F-2292 to F-2295), Isolation Forest per product, XGBoost (AUC 0.916), detector benchmark on synthetic_v1 (precision
+0.835, recall 1.0, F1 0.910), replay and tamper demos. A smoke run over every endpoint the frontend uses passed (0
+failures); the assistant streams tool steps, tokens, done (source fallback) and the saved thread.
+
+Fixed on the way (see BACKEND_DECISIONS phase 11): the blocking Celery publish on the API event loop (the seed timed
+out), NaN in the answer key, the eval role and RLS (migration 0017), model registration in the CLI and worker, the
+image missing prompts/, embedding errors stopping law loading.
+
+Open:
+- Mistral: the key is accepted but the account has no active plan (402). Once it has one: `dealtrace regwatch embed`,
+  then `make replay-demo` with LLM_CACHE_MODE=readwrite once to draft the CARS Act sections and record the cache for
+  the offline demo; the assistant then answers live.
+- The four <<PASTE>> quotes (team task below), then validate and approve those cards in the Regulatory inbox.
+- `make seed` takes about 15 minutes on a 7 GB WSL (spec target 10).
+
+## Checklist used for the Docker pass
 
 Run with Docker Desktop on, inside WSL:
 

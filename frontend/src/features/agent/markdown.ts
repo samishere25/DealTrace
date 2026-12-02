@@ -46,7 +46,13 @@ export function parseBlocks(text: string): Block[] {
     list = null
     if (line.trim() === '') continue
     const heading = /^\*\*([^*]+)\*\*$/.exec(line.trim())
-    blocks.push(heading ? { kind: 'heading', text: heading[1] ?? '' } : { kind: 'paragraph', inline: parseInline(line) })
+    // A whole line in _underscores_ is a note (the backend's "Offline answer" line): shown as plain text.
+    const note = /^_(.+)_$/.exec(line.trim())
+    blocks.push(
+      heading
+        ? { kind: 'heading', text: heading[1] ?? '' }
+        : { kind: 'paragraph', inline: parseInline(note ? (note[1] ?? '') : line) },
+    )
   }
   return blocks
 }
