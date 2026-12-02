@@ -7,6 +7,7 @@ import { ErrorState } from '@/components/common/ErrorState'
 import { Money } from '@/components/common/Money'
 import { MonoId } from '@/components/common/MonoId'
 import { SectionCard } from '@/components/common/SectionCard'
+import { PolicyBadge } from '@/components/common/PolicyBadge'
 import { SeverityBadge } from '@/components/common/SeverityBadge'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { UserAvatar } from '@/components/common/UserAvatar'
@@ -138,6 +139,7 @@ export function OverviewTab({ detail }: { detail: DealDetail }) {
                 <li key={f.id}>
                   <Link to={`/findings/${f.id}`} className="flex items-center gap-3 px-4 py-2.5 outline-none hover:bg-app focus-visible:bg-app">
                     <SeverityBadge severity={f.severity} />
+                    <PolicyBadge lane={f.lane} />
                     <span className="font-mono text-xs text-brand">{f.id}</span>
                     <span className="min-w-0 flex-1 truncate text-[13px] leading-[18px] text-text" title={f.title}>
                       {f.title}

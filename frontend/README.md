@@ -29,7 +29,7 @@ DealTrace audits the whole path of a deal:
 6. **Assists** with a drafted case summary (scripted in this prototype).
 7. **Leaves the decision to a human reviewer** before the lender funds the deal.
 
-Every finding is labelled **"Potential violation – human review required"**.
+Findings checked against California's CARS Act are labelled **"Potential violation – human review required"**. Findings checked against Harborline's internal best-practice policy, which is not law, are labelled **"Policy check – review recommended"** and carry a Policy badge.
 
 ## Features
 

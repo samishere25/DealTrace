@@ -37,7 +37,7 @@ describe('followUpAnswer on the hero deal', () => {
   it('answers the exposure question with both figures and the findings behind them', () => {
     const a = followUpAnswer('what is the refund exposure', hero)
     expect(a.text).toBe(
-      'Refund exposure on DT-10482 is $3,300.00 and customer exposure is $5,418.96, across 4 open findings. Each product is counted once, even when two findings point at it. [F-2291] [F-2293]',
+      'Refund exposure on DT-10482 is $3,300.00 and customer exposure is $5,418.96, across 5 open findings. Each product is counted once, even when two findings point at it. [F-2291] [F-2293]',
     )
   })
 

@@ -9,7 +9,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { FINDING_TYPE_LABELS, FINDING_TYPE_ORDER, PRODUCT_NAMES, PRODUCT_PRICE_RANGES, PRODUCT_PROVIDER, SEVERITY_RANK, SYSTEM_ACTOR_ID, lowerFirst, productNameInSentence } from '@/lib/catalog'
+import { FINDING_LANE, FINDING_TYPE_LABELS, FINDING_TYPE_ORDER, LANE_LABEL, PRODUCT_NAMES, PRODUCT_PRICE_RANGES, PRODUCT_PROVIDER, SEVERITY_RANK, SYSTEM_ACTOR_ID, lowerFirst, productNameInSentence } from '@/lib/catalog'
 import { ADD_ON_RULE_ID, RECORD_RULE_ID, runDetectors } from '@/lib/detectors'
 import { dealRefundExposure, findingProductCodes } from '@/lib/exposure'
 import { amountFinanced, monthlyPayment, roundCents, totalOfPayments } from '@/lib/finance'
@@ -18,7 +18,6 @@ import { GENESIS_HASH, hashInput } from '@/lib/hashchain'
 import { createRng, type Rng } from '@/lib/prng'
 import { idleRiskScore, riskScore } from '@/lib/risk'
 import {
-  FINDING_LABEL,
   type Accuracy,
   type AgentSummary,
   type AppNotification,
@@ -49,6 +48,8 @@ import {
 } from '@/types'
 
 const SEED = 42
+/** California CARS Act operative date (Civ. Code 1784.28). */
+const CARS_OPERATIVE_DATE = '2026-10-01'
 const OUT_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'mocks', 'data')
 
 /* Numbers that must agree everywhere (docs/DATA.md) */
@@ -970,6 +971,31 @@ function buildWorld(tuneDelta: number): World {
     expect('RATE_AFTER_APPROVAL', s ? Boolean(s.rateBump) : false)
   }
 
+  // CARS Act lane (CA.CARS.LOWER_PAYMENT_WARNING): a masking deal's menu compared a lower payment and no written
+  // total-cost warning was recorded before signing. Only deals dated on or after 1 Oct 2026, when the Act operates.
+  for (const c of cores) {
+    if (c.deal_date.slice(0, 10) < CARS_OPERATIVE_DATE) continue
+    const list = perDeal.get(c.id) ?? []
+    const mask = list.find((f) => f.type === 'PAYMENT_MASKING')
+    if (!mask) continue
+    list.push({
+      type: 'LOWER_PAYMENT_WARNING',
+      title: 'Lower payment offered without the total-cost warning',
+      severity: 'medium',
+      version_from: mask.version_from,
+      version_to: mask.version_to,
+      evidence: [
+        { label: 'Payment comparison', value: 'The menu compared a lower monthly payment over a longer term' },
+        { label: 'Total-cost warning', value: 'None recorded before the contract was signed' },
+        { label: 'Total of payments rise', value: formatMoney(mask.customer_exposure) },
+      ],
+      uncertainty: round3(mask.uncertainty + 0.01),
+      refund_exposure: 0,
+      customer_exposure: mask.customer_exposure,
+      product_codes: [],
+    })
+  }
+
   // Scenario recordkeeping gaps, then padding up to 74 findings in total.
   const recordPlan = new Map<string, number>()
   for (const c of cores) if (c.scenario?.recordGaps) recordPlan.set(c.id, c.scenario.recordGaps)
@@ -1115,7 +1141,8 @@ function buildWorld(tuneDelta: number): World {
       refund_exposure: o.f.refund_exposure,
       customer_exposure: o.f.customer_exposure,
       assignee_id: assignee,
-      label: FINDING_LABEL,
+      lane: FINDING_LANE[o.f.type],
+      label: LANE_LABEL[FINDING_LANE[o.f.type]],
       product_codes: o.f.product_codes,
     }
   })
@@ -1355,6 +1382,7 @@ const ACTION_BY_TYPE: Record<Finding['type'], string> = {
   PRICE_OUTLIER: 'Compare the product price with the rooftop rate card and document any exception.',
   MISSING_REASON: 'Ask the F&I manager to add reasons to the unexplained changes.',
   RECORDKEEPING_GAP: 'Upload the missing document to the deal jacket.',
+  LOWER_PAYMENT_WARNING: 'Give the buyer the written total-cost warning and get a signed acknowledgment before funding.',
 }
 
 function buildSummaries(world: World): AgentSummary[] {
@@ -1720,11 +1748,12 @@ function main(): void {
     ['F-2292', 'PAYMENT_MASKING', 'high'],
     ['F-2293', 'WARRANTY_OVERLAP', 'medium'],
     ['F-2294', 'MISSING_REASON', 'low'],
+    ['F-2295', 'LOWER_PAYMENT_WARNING', 'medium'],
   ]
   if (heroFindings.map((f) => `${f.id}:${f.type}:${f.severity}`).join() !== heroExpect.map((e) => e.join(':')).join()) {
     throw new Error(`Hero findings are ${heroFindings.map((f) => `${f.id}:${f.type}:${f.severity}`).join()}`)
   }
-  if (hero.refund_exposure !== 3300 || hero.customer_exposure !== 5418.96 || hero.risk_score !== 87 || hero.status !== 'In review') {
+  if (hero.refund_exposure !== 3300 || hero.customer_exposure !== 5418.96 || hero.risk_score !== 96 || hero.status !== 'In review') {
     throw new Error(`Hero totals are refund ${hero.refund_exposure}, customer ${hero.customer_exposure}, risk ${hero.risk_score}, status ${hero.status}`)
   }
   const heroBenefit = world.benefit.filter((b) => b.deal_id === hero.id)

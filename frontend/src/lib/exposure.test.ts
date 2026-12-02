@@ -10,12 +10,12 @@ const final = hero.deal.versions[hero.deal.versions.length - 1]!.products
 
 describe('findingProductCodes', () => {
   it('reads products from the finding text', () => {
-    expect(heroFindings.map((f) => findingProductCodes(f))).toEqual([['GAP', 'VSC'], [], ['VSC'], []])
+    expect(heroFindings.map((f) => findingProductCodes(f))).toEqual([['GAP', 'VSC'], [], ['VSC'], [], []])
   })
 })
 
 describe('dealRefundExposure', () => {
-  it('matches the stored hero exposure with all four findings open', () => {
+  it('matches the stored hero exposure with all five findings open', () => {
     expect(dealRefundExposure(heroFindings, final)).toBe(3300)
   })
 

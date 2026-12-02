@@ -25,7 +25,7 @@ export function DetectorBadge({ finding }: { finding: Finding }) {
         </Link>
       </TooltipTrigger>
       <TooltipContent>
-        {finding.id} · Potential violation – human review required
+        {finding.id} · {finding.label}
       </TooltipContent>
     </Tooltip>
   )

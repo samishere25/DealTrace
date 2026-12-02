@@ -151,5 +151,14 @@ export function describeFinding(f: Finding, deal: Deal): string[] {
         ...(signed ? [`The contract was signed at ${signed}.`] : []),
       ]
     }
+    case 'LOWER_PAYMENT_WARNING': {
+      const rise = evidence(f, 'Total of payments rise')
+      if (!from || !to || !rise) return fallback
+      return [
+        `The product menu compared a lower monthly payment over a longer term (${from.term_months} to ${to.term_months} months).`,
+        'No written warning that a lower payment can raise the total amount paid was recorded before the contract was signed.',
+        `The total of payments rose by ${rise}. California's CARS Act requires that warning.`,
+      ]
+    }
   }
 }

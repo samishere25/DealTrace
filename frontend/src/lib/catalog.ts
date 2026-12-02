@@ -1,4 +1,4 @@
-import type { DetectorType, EventType, FindingType, ProductCode, Severity } from '@/types'
+import { LAW_LABEL, POLICY_LABEL, type DetectorType, type EventType, type FindingLabel, type FindingLane, type FindingType, type ProductCode, type Severity } from '@/types'
 
 export const PRODUCT_NAMES: Record<ProductCode, string> = {
   GAP: 'GAP waiver',
@@ -60,7 +60,27 @@ export const FINDING_TYPE_LABELS: Record<FindingType, string> = {
   MISSING_REASON: 'Missing change reason',
   PRICE_OUTLIER: 'Price outlier',
   RECORDKEEPING_GAP: 'Recordkeeping gap',
+  LOWER_PAYMENT_WARNING: 'Lower payment without warning',
 }
+
+/**
+ * Which lane each finding type belongs to. Only the CARS Act check is law; everything else is checked against
+ * the internal best-practice policy (docs/policies/DEALTRACE_POLICY_v1.md in the backend), which is not law.
+ */
+export const FINDING_LANE: Record<FindingType, FindingLane> = {
+  LATE_ADD_ON: 'policy',
+  PAYMENT_MASKING: 'policy',
+  RATE_AFTER_APPROVAL: 'policy',
+  WARRANTY_OVERLAP: 'policy',
+  LOW_BENEFIT_GAP: 'policy',
+  DUPLICATE_COVERAGE: 'policy',
+  MISSING_REASON: 'policy',
+  PRICE_OUTLIER: 'policy',
+  RECORDKEEPING_GAP: 'policy',
+  LOWER_PAYMENT_WARNING: 'law',
+}
+
+export const LANE_LABEL: Record<FindingLane, FindingLabel> = { law: LAW_LABEL, policy: POLICY_LABEL }
 
 export const DETECTOR_LABELS: Record<DetectorType, string> = {
   LATE_ADD_ON: 'Late add-on',
@@ -103,6 +123,7 @@ export const FINDING_TYPE_ORDER: readonly FindingType[] = [
   'DUPLICATE_COVERAGE',
   'PRICE_OUTLIER',
   'MISSING_REASON',
+  'LOWER_PAYMENT_WARNING',
   'RECORDKEEPING_GAP',
 ]
 

@@ -11,6 +11,7 @@ import { ErrorState } from '@/components/common/ErrorState'
 import { MonoId } from '@/components/common/MonoId'
 import { PageHeader, type Crumb } from '@/components/common/PageHeader'
 import { SectionCard } from '@/components/common/SectionCard'
+import { PolicyBadge } from '@/components/common/PolicyBadge'
 import { SeverityBadge } from '@/components/common/SeverityBadge'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { ReviewAssistant } from '@/features/agent/components/ReviewAssistant'
@@ -77,8 +78,9 @@ export function FindingPage() {
             <SeverityBadge severity={finding.severity} />
             <StatusBadge status={finding.status} />
             <MonoId value={finding.id} />
+            <PolicyBadge lane={finding.lane} />
             <span className="inline-flex h-5 items-center gap-1.5 rounded-md border bg-card px-2 text-xs leading-4 text-text">
-              <TriangleAlert className="size-3.5 text-sev-medium" aria-hidden="true" />
+              <TriangleAlert className={finding.lane === 'law' ? 'size-3.5 text-sev-medium' : 'size-3.5 text-text-muted'} aria-hidden="true" />
               {finding.label}
             </span>
           </>

@@ -123,9 +123,14 @@ export type FindingType =
   | 'MISSING_REASON'
   | 'PRICE_OUTLIER'
   | 'RECORDKEEPING_GAP'
+  | 'LOWER_PAYMENT_WARNING'
 
-export const FINDING_LABEL = 'Potential violation – human review required' as const
-export type FindingLabel = typeof FINDING_LABEL
+/** Law lane: a check against the California CARS Act. */
+export const LAW_LABEL = 'Potential violation – human review required' as const
+/** Policy lane: a check against Harborline's internal best-practice policy, which is not law. */
+export const POLICY_LABEL = 'Policy check – review recommended' as const
+export type FindingLabel = typeof LAW_LABEL | typeof POLICY_LABEL
+export type FindingLane = 'law' | 'policy'
 
 export interface EvidenceItem {
   label: string
@@ -150,6 +155,8 @@ export interface Finding {
   refund_exposure: number
   customer_exposure: number
   assignee_id: string
+  /** law: CARS Act check; policy: internal best-practice policy (shown with a Policy badge). */
+  lane: FindingLane
   label: FindingLabel
 }
 

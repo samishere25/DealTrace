@@ -6,6 +6,7 @@ import { ErrorState } from '@/components/common/ErrorState'
 import { LoadingTable } from '@/components/common/LoadingTable'
 import { Money } from '@/components/common/Money'
 import { SectionCard } from '@/components/common/SectionCard'
+import { PolicyBadge } from '@/components/common/PolicyBadge'
 import { SeverityBadge } from '@/components/common/SeverityBadge'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -49,7 +50,10 @@ export function NeedsAttention({ dealerId }: { dealerId: string | null }) {
             {data.items.map((f) => (
               <TableRow key={f.id} className="cursor-pointer" onClick={() => navigate(`/findings/${f.id}`)}>
                 <TableCell>
-                  <SeverityBadge severity={f.severity} />
+                  <span className="flex items-center gap-1.5">
+                    <SeverityBadge severity={f.severity} />
+                    <PolicyBadge lane={f.lane} />
+                  </span>
                 </TableCell>
                 <TableCell>
                   <Link to={`/findings/${f.id}`} onClick={(e) => e.stopPropagation()} className="font-mono text-xs text-brand hover:underline">

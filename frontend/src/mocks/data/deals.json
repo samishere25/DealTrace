@@ -300,7 +300,7 @@
     },
     "lender_id": "LND-03",
     "deal_date": "2026-10-07",
-    "status": "Ready to fund",
+    "status": "In review",
     "fi_manager_id": "U-03",
     "salesperson_id": "U-04",
     "versions": [
@@ -436,10 +436,10 @@
       }
     ],
     "current_version": 5,
-    "risk_score": 15,
+    "risk_score": 44,
     "refund_exposure": 0,
-    "customer_exposure": 0,
-    "open_findings": 0
+    "customer_exposure": 1421.25,
+    "open_findings": 1
   },
   {
     "id": "DT-10277",
@@ -956,10 +956,10 @@
       }
     ],
     "current_version": 4,
-    "risk_score": 87,
+    "risk_score": 96,
     "refund_exposure": 3300,
     "customer_exposure": 5418.96,
-    "open_findings": 4
+    "open_findings": 5
   },
   {
     "id": "DT-10544",
@@ -1117,10 +1117,10 @@
       }
     ],
     "current_version": 5,
-    "risk_score": 86,
+    "risk_score": 95,
     "refund_exposure": 2894,
     "customer_exposure": 4288,
-    "open_findings": 4
+    "open_findings": 5
   },
   {
     "id": "DT-10578",
@@ -1277,10 +1277,10 @@
       }
     ],
     "current_version": 4,
-    "risk_score": 62,
+    "risk_score": 59,
     "refund_exposure": 6108.32,
     "customer_exposure": 7309.52,
-    "open_findings": 3
+    "open_findings": 2
   },
   {
     "id": "DT-10607",
@@ -1380,10 +1380,10 @@
       }
     ],
     "current_version": 3,
-    "risk_score": 64,
+    "risk_score": 61,
     "refund_exposure": 2223.51,
     "customer_exposure": 2724.28,
-    "open_findings": 5
+    "open_findings": 4
   },
   {
     "id": "DT-10634",
@@ -1978,10 +1978,10 @@
       }
     ],
     "current_version": 3,
-    "risk_score": 58,
+    "risk_score": 55,
     "refund_exposure": 2231.5,
     "customer_exposure": 2734.07,
-    "open_findings": 3
+    "open_findings": 2
   },
   {
     "id": "DT-10776",
@@ -2377,10 +2377,10 @@
       }
     ],
     "current_version": 6,
-    "risk_score": 95,
+    "risk_score": 96,
     "refund_exposure": 2737.82,
     "customer_exposure": 3874.69,
-    "open_findings": 4
+    "open_findings": 5
   },
   {
     "id": "DT-10897",
@@ -2752,10 +2752,10 @@
       }
     ],
     "current_version": 3,
-    "risk_score": 60,
+    "risk_score": 57,
     "refund_exposure": 2377,
     "customer_exposure": 1885.8,
-    "open_findings": 4
+    "open_findings": 3
   },
   {
     "id": "DT-10990",

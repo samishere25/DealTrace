@@ -4,11 +4,12 @@ import { Link } from 'react-router'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorState } from '@/components/common/ErrorState'
 import { SectionCard } from '@/components/common/SectionCard'
+import { PolicyBadge } from '@/components/common/PolicyBadge'
 import { SeverityBadge } from '@/components/common/SeverityBadge'
 import { Skeleton } from '@/components/ui/skeleton'
-import { FINDING_TYPE_LABELS } from '@/lib/catalog'
+import { FINDING_LANE, FINDING_TYPE_LABELS, LANE_LABEL } from '@/lib/catalog'
 import { formatMoney } from '@/lib/format'
-import { FINDING_LABEL, type DetectedFinding, type DetectorType } from '@/types'
+import type { DetectedFinding, DetectorType } from '@/types'
 
 interface FindingsPanelProps {
   /** null until a version has been saved. */
@@ -26,6 +27,7 @@ function FindingCard({ f, expected }: { f: DetectedFinding; expected: boolean })
     <li data-finding={f.type} className="animate-in rounded-lg border bg-card p-3 duration-150 fade-in-0 slide-in-from-right-4">
       <div className="flex flex-wrap items-center gap-2">
         <SeverityBadge severity={f.severity} />
+        <PolicyBadge lane={FINDING_LANE[f.type]} />
         <span className="text-xs leading-4 font-medium text-text">{FINDING_TYPE_LABELS[f.type]}</span>
         {expected && <span className="rounded-md border bg-brand-subtle px-1.5 text-xs leading-5 font-medium text-brand">Expected from the preset</span>}
         {f.rule_id && (
@@ -45,7 +47,7 @@ function FindingCard({ f, expected }: { f: DetectedFinding; expected: boolean })
       </dl>
       <p className="mt-2 flex items-center gap-1.5 text-xs leading-4 text-text-muted">
         <TriangleAlert className="size-3.5 shrink-0 text-sev-medium" aria-hidden="true" />
-        {FINDING_LABEL}
+        {LANE_LABEL[FINDING_LANE[f.type]]}
         {f.customer_exposure > 0 && <span className="ml-auto tabular-nums">Customer exposure {formatMoney(f.customer_exposure)}</span>}
       </p>
     </li>

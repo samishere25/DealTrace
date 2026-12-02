@@ -32,12 +32,13 @@ interface DealEvent { id: string; deal_id: string; seq: number; type: EventType;
   old_value: string | null; new_value: string | null; actor_id: string; reason: string | null;
   timestamp: string; version_after: number; hash: string; prev_hash: string }
 type FindingType = 'LATE_ADD_ON'|'PAYMENT_MASKING'|'RATE_AFTER_APPROVAL'|'WARRANTY_OVERLAP'|'LOW_BENEFIT_GAP'
-  |'DUPLICATE_COVERAGE'|'MISSING_REASON'|'PRICE_OUTLIER'|'RECORDKEEPING_GAP';
+  |'DUPLICATE_COVERAGE'|'MISSING_REASON'|'PRICE_OUTLIER'|'RECORDKEEPING_GAP'|'LOWER_PAYMENT_WARNING';
 interface Finding { id: string; deal_id: string; type: FindingType; title: string; severity: Severity; status: FindingStatus;
   detected_at: string; version_from: number; version_to: number; rule_id?: string;
   evidence: { label: string; value: string; event_id?: string }[]; uncertainty: number; // 0 to 1
   refund_exposure: number; customer_exposure: number; assignee_id: string;
-  label: 'Potential violation – human review required' }
+  lane: 'law'|'policy';  // law: CARS Act (only LOWER_PAYMENT_WARNING); policy: internal policy, not law (Policy badge)
+  label: 'Potential violation – human review required' | 'Policy check – review recommended' }
 interface BenefitCheck { deal_id: string; product_code: ProductCode;
   verdict: 'Likely benefit'|'Partial benefit'|'Little or no benefit'; score: number; reasons: string[];
   inputs: { ltv: number; negative_equity: number; warranty_overlap_months: number; existing_coverage: string } }
@@ -75,7 +76,7 @@ Formula check: payment = P·r / (1 − (1+r)^−n), r = APR/12; total of payment
 
 Hero events: E-1040 QUOTE_CREATED (v1, 10:05) · E-1041 PRICE_AGREED (10:05) · E-1042 CREDIT_APPROVED (10:20) · E-1043 PRODUCT_ADDED GAP (v2, 10:40, no reason) · E-1044 PRODUCT_ADDED VSC (v2, 10:40, no reason) · E-1045 TERM_CHANGED 60 to 72 (v3, 10:55, no reason) · E-1046 CONTRACT_SIGNED (v4, 11:10).
 
-Hero findings: F-2291 Late add-on (high) · F-2292 Payment masking (high) · F-2293 Service contract overlaps factory warranty for 36 months (medium) · F-2294 Missing change reason (low). All use rule CA-CARS-ADDON-01 where relevant. Refund exposure $3,300.00; customer exposure $5,418.96 (39,402.96 − 33,984.00). Benefit checks: GAP "Likely benefit" (loan-to-value 92%), service contract "Partial benefit". Risk score 87. Status "In review".
+Hero findings: four policy checks (Policy badge, label "Policy check – review recommended"): F-2291 Late add-on (high) · F-2292 Payment masking (high) · F-2293 Service contract overlaps factory warranty for 36 months (medium) · F-2294 Missing change reason (low); and one CARS Act finding (label "Potential violation – human review required"): F-2295 Lower payment without warning (medium). Masking deals dated on or after Oct 1, 2026 get the CARS Act finding as well. Refund exposure $3,300.00; customer exposure $5,418.96 (39,402.96 − 33,984.00). Benefit checks: GAP "Likely benefit" (loan-to-value 92%), service contract "Partial benefit". Risk score 96 (2 high, 2 medium, 1 low; the cap). Status "In review".
 
 ## Rules for realistic data
 - No round numbers in amounts, scores or counts (use $31,300.00, 87, 0.874).

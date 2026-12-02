@@ -1,6 +1,6 @@
 [
   {
-    "id": "F-2278",
+    "id": "F-2277",
     "deal_id": "DT-9920",
     "type": "WARRANTY_OVERLAP",
     "title": "Service contract overlaps factory warranty for 12 months",
@@ -29,10 +29,11 @@
     "refund_exposure": 2617,
     "customer_exposure": 3183.8,
     "assignee_id": "U-02",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
-    "id": "F-2279",
+    "id": "F-2278",
     "deal_id": "DT-9920",
     "type": "RECORDKEEPING_GAP",
     "title": "Recordkeeping gap: add-on price acknowledgment not retained",
@@ -61,10 +62,11 @@
     "refund_exposure": 0,
     "customer_exposure": 0,
     "assignee_id": "U-01",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
-    "id": "F-2280",
+    "id": "F-2279",
     "deal_id": "DT-9945",
     "type": "LATE_ADD_ON",
     "title": "Late add-on: GAP waiver and service contract added 47 minutes after price agreed",
@@ -99,10 +101,11 @@
     "refund_exposure": 2804,
     "customer_exposure": 3725.43,
     "assignee_id": "U-02",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
-    "id": "F-2281",
+    "id": "F-2280",
     "deal_id": "DT-9945",
     "type": "RATE_AFTER_APPROVAL",
     "title": "APR raised from 11.8% to 12.55% after credit approval",
@@ -131,10 +134,11 @@
     "refund_exposure": 359.31,
     "customer_exposure": 359.31,
     "assignee_id": "U-02",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
-    "id": "F-2282",
+    "id": "F-2281",
     "deal_id": "DT-9945",
     "type": "MISSING_REASON",
     "title": "Missing change reason on 2 events",
@@ -160,10 +164,11 @@
     "refund_exposure": 0,
     "customer_exposure": 0,
     "assignee_id": "U-02",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
-    "id": "F-2283",
+    "id": "F-2282",
     "deal_id": "DT-10089",
     "type": "LATE_ADD_ON",
     "title": "Late add-on: Tire and wheel protection and theft deterrent etch added 44 minutes after price agreed",
@@ -198,10 +203,11 @@
     "refund_exposure": 1160,
     "customer_exposure": 1421.25,
     "assignee_id": "U-01",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
-    "id": "F-2284",
+    "id": "F-2283",
     "deal_id": "DT-10089",
     "type": "PAYMENT_MASKING",
     "title": "Payment masking: Tire and wheel protection and theft deterrent etch added; payment rose only 3.9%",
@@ -229,6 +235,38 @@
     "refund_exposure": 0,
     "customer_exposure": 1421.25,
     "assignee_id": "U-01",
+    "lane": "policy",
+    "label": "Policy check – review recommended"
+  },
+  {
+    "id": "F-2284",
+    "deal_id": "DT-10089",
+    "type": "LOWER_PAYMENT_WARNING",
+    "title": "Lower payment offered without the total-cost warning",
+    "severity": "medium",
+    "status": "Open",
+    "detected_at": "2026-10-07T18:11:00.000Z",
+    "version_from": 2,
+    "version_to": 3,
+    "evidence": [
+      {
+        "label": "Payment comparison",
+        "value": "The menu compared a lower monthly payment over a longer term"
+      },
+      {
+        "label": "Total-cost warning",
+        "value": "None recorded before the contract was signed"
+      },
+      {
+        "label": "Total of payments rise",
+        "value": "$1,421.25"
+      }
+    ],
+    "uncertainty": 0.128,
+    "refund_exposure": 0,
+    "customer_exposure": 1421.25,
+    "assignee_id": "U-01",
+    "lane": "law",
     "label": "Potential violation – human review required"
   },
   {
@@ -261,7 +299,8 @@
     "refund_exposure": 1534,
     "customer_exposure": 1804.49,
     "assignee_id": "U-01",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
     "id": "F-2286",
@@ -293,7 +332,8 @@
     "refund_exposure": 0,
     "customer_exposure": 0,
     "assignee_id": "U-02",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
     "id": "F-2287",
@@ -317,7 +357,8 @@
     "refund_exposure": 0,
     "customer_exposure": 0,
     "assignee_id": "U-01",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
     "id": "F-2288",
@@ -349,7 +390,8 @@
     "refund_exposure": 0,
     "customer_exposure": 0,
     "assignee_id": "U-02",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
     "id": "F-2289",
@@ -373,7 +415,8 @@
     "refund_exposure": 0,
     "customer_exposure": 0,
     "assignee_id": "U-01",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
     "id": "F-2290",
@@ -405,7 +448,8 @@
     "refund_exposure": 0,
     "customer_exposure": 0,
     "assignee_id": "U-02",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
     "id": "F-2291",
@@ -443,7 +487,8 @@
     "refund_exposure": 3300,
     "customer_exposure": 4005.25,
     "assignee_id": "U-01",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
     "id": "F-2292",
@@ -479,7 +524,8 @@
     "refund_exposure": 0,
     "customer_exposure": 5418.96,
     "assignee_id": "U-01",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
     "id": "F-2293",
@@ -511,7 +557,8 @@
     "refund_exposure": 2400,
     "customer_exposure": 3021.31,
     "assignee_id": "U-01",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
     "id": "F-2294",
@@ -545,10 +592,42 @@
     "refund_exposure": 0,
     "customer_exposure": 0,
     "assignee_id": "U-02",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
     "id": "F-2295",
+    "deal_id": "DT-10482",
+    "type": "LOWER_PAYMENT_WARNING",
+    "title": "Lower payment offered without the total-cost warning",
+    "severity": "medium",
+    "status": "Open",
+    "detected_at": "2026-10-20T18:12:00.000Z",
+    "version_from": 1,
+    "version_to": 3,
+    "evidence": [
+      {
+        "label": "Payment comparison",
+        "value": "The menu compared a lower monthly payment over a longer term"
+      },
+      {
+        "label": "Total-cost warning",
+        "value": "None recorded before the contract was signed"
+      },
+      {
+        "label": "Total of payments rise",
+        "value": "$5,418.96"
+      }
+    ],
+    "uncertainty": 0.128,
+    "refund_exposure": 0,
+    "customer_exposure": 5418.96,
+    "assignee_id": "U-01",
+    "lane": "law",
+    "label": "Potential violation – human review required"
+  },
+  {
+    "id": "F-2296",
     "deal_id": "DT-10544",
     "type": "LATE_ADD_ON",
     "title": "Late add-on: GAP waiver and service contract added 52 minutes after price agreed",
@@ -583,10 +662,11 @@
     "refund_exposure": 2894,
     "customer_exposure": 3276.8,
     "assignee_id": "U-01",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
-    "id": "F-2296",
+    "id": "F-2297",
     "deal_id": "DT-10544",
     "type": "PAYMENT_MASKING",
     "title": "Payment masking: GAP waiver and service contract added, term extended to 72 months; payment fell 7.4%",
@@ -619,15 +699,16 @@
     "refund_exposure": 0,
     "customer_exposure": 4288,
     "assignee_id": "U-01",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
-    "id": "F-2297",
+    "id": "F-2298",
     "deal_id": "DT-10544",
     "type": "WARRANTY_OVERLAP",
     "title": "Service contract overlaps factory warranty for 36 months",
     "severity": "medium",
-    "status": "Open",
+    "status": "In review",
     "detected_at": "2026-10-22T22:58:00.000Z",
     "version_from": 2,
     "version_to": 3,
@@ -650,11 +731,12 @@
     "uncertainty": 0.215,
     "refund_exposure": 2063,
     "customer_exposure": 2392.16,
-    "assignee_id": "U-01",
-    "label": "Potential violation – human review required"
+    "assignee_id": "U-02",
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
-    "id": "F-2298",
+    "id": "F-2299",
     "deal_id": "DT-10544",
     "type": "MISSING_REASON",
     "title": "Missing change reason on 3 events",
@@ -685,15 +767,47 @@
     "refund_exposure": 0,
     "customer_exposure": 0,
     "assignee_id": "U-01",
+    "lane": "policy",
+    "label": "Policy check – review recommended"
+  },
+  {
+    "id": "F-2300",
+    "deal_id": "DT-10544",
+    "type": "LOWER_PAYMENT_WARNING",
+    "title": "Lower payment offered without the total-cost warning",
+    "severity": "medium",
+    "status": "Open",
+    "detected_at": "2026-10-22T22:58:00.000Z",
+    "version_from": 2,
+    "version_to": 4,
+    "evidence": [
+      {
+        "label": "Payment comparison",
+        "value": "The menu compared a lower monthly payment over a longer term"
+      },
+      {
+        "label": "Total-cost warning",
+        "value": "None recorded before the contract was signed"
+      },
+      {
+        "label": "Total of payments rise",
+        "value": "$4,288.00"
+      }
+    ],
+    "uncertainty": 0.128,
+    "refund_exposure": 0,
+    "customer_exposure": 4288,
+    "assignee_id": "U-01",
+    "lane": "law",
     "label": "Potential violation – human review required"
   },
   {
-    "id": "F-2299",
+    "id": "F-2301",
     "deal_id": "DT-10578",
     "type": "WARRANTY_OVERLAP",
     "title": "Service contract overlaps factory warranty for 36 months",
     "severity": "medium",
-    "status": "In review",
+    "status": "Open",
     "detected_at": "2026-10-23T19:47:00.000Z",
     "version_from": 1,
     "version_to": 1,
@@ -716,16 +830,17 @@
     "uncertainty": 0.215,
     "refund_exposure": 6108.32,
     "customer_exposure": 7309.52,
-    "assignee_id": "U-02",
-    "label": "Potential violation – human review required"
+    "assignee_id": "U-01",
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
-    "id": "F-2300",
+    "id": "F-2302",
     "deal_id": "DT-10578",
     "type": "PRICE_OUTLIER",
     "title": "Service contract priced 151% above the group median",
     "severity": "medium",
-    "status": "Open",
+    "status": "In review",
     "detected_at": "2026-10-23T19:47:00.000Z",
     "version_from": 1,
     "version_to": 4,
@@ -746,43 +861,12 @@
     "uncertainty": 0.184,
     "refund_exposure": 3675.32,
     "customer_exposure": 4398.07,
-    "assignee_id": "U-01",
-    "label": "Potential violation – human review required"
-  },
-  {
-    "id": "F-2301",
-    "deal_id": "DT-10578",
-    "type": "RECORDKEEPING_GAP",
-    "title": "Recordkeeping gap: F&I session notes incomplete",
-    "severity": "low",
-    "status": "Open",
-    "detected_at": "2026-10-23T19:47:00.000Z",
-    "version_from": 4,
-    "version_to": 4,
-    "rule_id": "CA-CARS-RECORD-01",
-    "evidence": [
-      {
-        "label": "Missing document",
-        "value": "F&I session notes incomplete"
-      },
-      {
-        "label": "Retention",
-        "value": "Deal records must be kept for two years (CA-CARS-RECORD-01)"
-      },
-      {
-        "label": "Contract signed",
-        "value": "Oct 23, 2026, 12:45 PM",
-        "event_id": "E-1060"
-      }
-    ],
-    "uncertainty": 0.075,
-    "refund_exposure": 0,
-    "customer_exposure": 0,
     "assignee_id": "U-02",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
-    "id": "F-2302",
+    "id": "F-2303",
     "deal_id": "DT-10607",
     "type": "LOW_BENEFIT_GAP",
     "title": "GAP waiver sold at 74% loan-to-value",
@@ -815,15 +899,16 @@
     "refund_exposure": 2223.51,
     "customer_exposure": 2724.28,
     "assignee_id": "U-01",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
-    "id": "F-2303",
+    "id": "F-2304",
     "deal_id": "DT-10607",
     "type": "PRICE_OUTLIER",
     "title": "GAP waiver priced 137% above the group median",
     "severity": "medium",
-    "status": "In review",
+    "status": "Open",
     "detected_at": "2026-10-24T19:57:00.000Z",
     "version_from": 1,
     "version_to": 3,
@@ -845,11 +930,12 @@
     "uncertainty": 0.191,
     "refund_exposure": 1283.51,
     "customer_exposure": 1572.58,
-    "assignee_id": "U-02",
-    "label": "Potential violation – human review required"
+    "assignee_id": "U-01",
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
-    "id": "F-2304",
+    "id": "F-2305",
     "deal_id": "DT-10607",
     "type": "MISSING_REASON",
     "title": "Missing change reason on 1 event",
@@ -869,46 +955,15 @@
     "uncertainty": 0.031,
     "refund_exposure": 0,
     "customer_exposure": 0,
-    "assignee_id": "U-01",
-    "label": "Potential violation – human review required"
-  },
-  {
-    "id": "F-2305",
-    "deal_id": "DT-10607",
-    "type": "RECORDKEEPING_GAP",
-    "title": "Recordkeeping gap: signed GAP disclosure not in deal jacket",
-    "severity": "low",
-    "status": "Open",
-    "detected_at": "2026-10-24T19:57:00.000Z",
-    "version_from": 3,
-    "version_to": 3,
-    "rule_id": "CA-GAP-DISCLOSURE-01",
-    "evidence": [
-      {
-        "label": "Missing document",
-        "value": "Signed GAP disclosure not in deal jacket"
-      },
-      {
-        "label": "Retention",
-        "value": "Deal records must be kept for two years (CA-CARS-RECORD-01)"
-      },
-      {
-        "label": "Contract signed",
-        "value": "Oct 24, 2026, 12:55 PM",
-        "event_id": "E-1065"
-      }
-    ],
-    "uncertainty": 0.076,
-    "refund_exposure": 0,
-    "customer_exposure": 0,
     "assignee_id": "U-02",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
     "id": "F-2306",
     "deal_id": "DT-10607",
     "type": "RECORDKEEPING_GAP",
-    "title": "Recordkeeping gap: add-on price acknowledgment not retained",
+    "title": "Recordkeeping gap: F&I session notes incomplete",
     "severity": "low",
     "status": "Open",
     "detected_at": "2026-10-24T19:57:00.000Z",
@@ -918,7 +973,7 @@
     "evidence": [
       {
         "label": "Missing document",
-        "value": "Add-on price acknowledgment not retained"
+        "value": "F&I session notes incomplete"
       },
       {
         "label": "Retention",
@@ -930,11 +985,12 @@
         "event_id": "E-1065"
       }
     ],
-    "uncertainty": 0.072,
+    "uncertainty": 0.075,
     "refund_exposure": 0,
     "customer_exposure": 0,
     "assignee_id": "U-01",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
     "id": "F-2307",
@@ -965,7 +1021,8 @@
     "refund_exposure": 900,
     "customer_exposure": 1043.6,
     "assignee_id": "U-02",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
     "id": "F-2308",
@@ -989,23 +1046,24 @@
     "refund_exposure": 0,
     "customer_exposure": 0,
     "assignee_id": "U-01",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
     "id": "F-2309",
     "deal_id": "DT-10634",
     "type": "RECORDKEEPING_GAP",
-    "title": "Recordkeeping gap: credit application copy missing from deal jacket",
+    "title": "Recordkeeping gap: signed GAP disclosure not in deal jacket",
     "severity": "low",
     "status": "Open",
     "detected_at": "2026-10-25T22:34:00.000Z",
     "version_from": 4,
     "version_to": 4,
-    "rule_id": "CA-CARS-RECORD-01",
+    "rule_id": "CA-GAP-DISCLOSURE-01",
     "evidence": [
       {
         "label": "Missing document",
-        "value": "Credit application copy missing from deal jacket"
+        "value": "Signed GAP disclosure not in deal jacket"
       },
       {
         "label": "Retention",
@@ -1017,11 +1075,12 @@
         "event_id": "E-1071"
       }
     ],
-    "uncertainty": 0.073,
+    "uncertainty": 0.076,
     "refund_exposure": 0,
     "customer_exposure": 0,
     "assignee_id": "U-02",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
     "id": "F-2310",
@@ -1053,13 +1112,14 @@
     "refund_exposure": 1955,
     "customer_exposure": 2284.14,
     "assignee_id": "U-01",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
     "id": "F-2311",
     "deal_id": "DT-10662",
     "type": "RECORDKEEPING_GAP",
-    "title": "Recordkeeping gap: menu presentation printout not retained",
+    "title": "Recordkeeping gap: add-on price acknowledgment not retained",
     "severity": "low",
     "status": "Resolved",
     "detected_at": "2026-10-26T23:13:00.000Z",
@@ -1069,7 +1129,7 @@
     "evidence": [
       {
         "label": "Missing document",
-        "value": "Menu presentation printout not retained"
+        "value": "Add-on price acknowledgment not retained"
       },
       {
         "label": "Retention",
@@ -1081,11 +1141,12 @@
         "event_id": "E-1076"
       }
     ],
-    "uncertainty": 0.075,
+    "uncertainty": 0.072,
     "refund_exposure": 0,
     "customer_exposure": 0,
     "assignee_id": "U-01",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
     "id": "F-2312",
@@ -1109,13 +1170,14 @@
     "refund_exposure": 0,
     "customer_exposure": 0,
     "assignee_id": "U-02",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
     "id": "F-2313",
     "deal_id": "DT-10681",
     "type": "RECORDKEEPING_GAP",
-    "title": "Recordkeeping gap: odometer disclosure statement not scanned",
+    "title": "Recordkeeping gap: credit application copy missing from deal jacket",
     "severity": "low",
     "status": "Open",
     "detected_at": "2026-10-27T20:29:00.000Z",
@@ -1125,7 +1187,7 @@
     "evidence": [
       {
         "label": "Missing document",
-        "value": "Odometer disclosure statement not scanned"
+        "value": "Credit application copy missing from deal jacket"
       },
       {
         "label": "Retention",
@@ -1137,11 +1199,12 @@
         "event_id": "E-1081"
       }
     ],
-    "uncertainty": 0.072,
+    "uncertainty": 0.073,
     "refund_exposure": 0,
     "customer_exposure": 0,
     "assignee_id": "U-01",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
     "id": "F-2314",
@@ -1173,13 +1236,14 @@
     "refund_exposure": 3221,
     "customer_exposure": 3909.37,
     "assignee_id": "U-01",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
     "id": "F-2315",
     "deal_id": "DT-10715",
     "type": "RECORDKEEPING_GAP",
-    "title": "Recordkeeping gap: F&I session notes incomplete",
+    "title": "Recordkeeping gap: menu presentation printout not retained",
     "severity": "low",
     "status": "Resolved",
     "detected_at": "2026-10-28T19:44:00.000Z",
@@ -1189,7 +1253,7 @@
     "evidence": [
       {
         "label": "Missing document",
-        "value": "F&I session notes incomplete"
+        "value": "Menu presentation printout not retained"
       },
       {
         "label": "Retention",
@@ -1201,11 +1265,12 @@
         "event_id": "E-1086"
       }
     ],
-    "uncertainty": 0.073,
+    "uncertainty": 0.075,
     "refund_exposure": 0,
     "customer_exposure": 0,
     "assignee_id": "U-02",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
     "id": "F-2316",
@@ -1237,7 +1302,8 @@
     "refund_exposure": 2231.5,
     "customer_exposure": 2734.07,
     "assignee_id": "U-01",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
     "id": "F-2317",
@@ -1268,42 +1334,11 @@
     "refund_exposure": 1291.5,
     "customer_exposure": 1582.37,
     "assignee_id": "U-01",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
     "id": "F-2318",
-    "deal_id": "DT-10756",
-    "type": "RECORDKEEPING_GAP",
-    "title": "Recordkeeping gap: signed GAP disclosure not in deal jacket",
-    "severity": "low",
-    "status": "Open",
-    "detected_at": "2026-10-29T19:56:00.000Z",
-    "version_from": 3,
-    "version_to": 3,
-    "rule_id": "CA-GAP-DISCLOSURE-01",
-    "evidence": [
-      {
-        "label": "Missing document",
-        "value": "Signed GAP disclosure not in deal jacket"
-      },
-      {
-        "label": "Retention",
-        "value": "Deal records must be kept for two years (CA-CARS-RECORD-01)"
-      },
-      {
-        "label": "Contract signed",
-        "value": "Oct 29, 2026, 12:54 PM",
-        "event_id": "E-1091"
-      }
-    ],
-    "uncertainty": 0.074,
-    "refund_exposure": 0,
-    "customer_exposure": 0,
-    "assignee_id": "U-01",
-    "label": "Potential violation – human review required"
-  },
-  {
-    "id": "F-2319",
     "deal_id": "DT-10776",
     "type": "PRICE_OUTLIER",
     "title": "Service contract priced 106% above the group median",
@@ -1329,14 +1364,15 @@
     "uncertainty": 0.185,
     "refund_exposure": 2576,
     "customer_exposure": 3464.15,
-    "assignee_id": "U-02",
-    "label": "Potential violation – human review required"
+    "assignee_id": "U-01",
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
-    "id": "F-2320",
+    "id": "F-2319",
     "deal_id": "DT-10776",
     "type": "RECORDKEEPING_GAP",
-    "title": "Recordkeeping gap: add-on price acknowledgment not retained",
+    "title": "Recordkeeping gap: service contract cancellation notice not retained",
     "severity": "low",
     "status": "Open",
     "detected_at": "2026-10-30T19:49:00.000Z",
@@ -1346,7 +1382,7 @@
     "evidence": [
       {
         "label": "Missing document",
-        "value": "Add-on price acknowledgment not retained"
+        "value": "Service contract cancellation notice not retained"
       },
       {
         "label": "Retention",
@@ -1358,14 +1394,15 @@
         "event_id": "E-1096"
       }
     ],
-    "uncertainty": 0.075,
+    "uncertainty": 0.076,
     "refund_exposure": 0,
     "customer_exposure": 0,
-    "assignee_id": "U-01",
-    "label": "Potential violation – human review required"
+    "assignee_id": "U-02",
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
-    "id": "F-2321",
+    "id": "F-2320",
     "deal_id": "DT-10842",
     "type": "MISSING_REASON",
     "title": "Missing change reason on 1 event",
@@ -1385,14 +1422,15 @@
     "uncertainty": 0.031,
     "refund_exposure": 0,
     "customer_exposure": 0,
-    "assignee_id": "U-02",
-    "label": "Potential violation – human review required"
+    "assignee_id": "U-01",
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
-    "id": "F-2322",
+    "id": "F-2321",
     "deal_id": "DT-10842",
     "type": "RECORDKEEPING_GAP",
-    "title": "Recordkeeping gap: credit application copy missing from deal jacket",
+    "title": "Recordkeeping gap: odometer disclosure statement not scanned",
     "severity": "low",
     "status": "Open",
     "detected_at": "2026-11-01T23:53:00.000Z",
@@ -1402,7 +1440,7 @@
     "evidence": [
       {
         "label": "Missing document",
-        "value": "Credit application copy missing from deal jacket"
+        "value": "Odometer disclosure statement not scanned"
       },
       {
         "label": "Retention",
@@ -1414,14 +1452,15 @@
         "event_id": "E-1101"
       }
     ],
-    "uncertainty": 0.076,
+    "uncertainty": 0.072,
     "refund_exposure": 0,
     "customer_exposure": 0,
-    "assignee_id": "U-01",
-    "label": "Potential violation – human review required"
+    "assignee_id": "U-02",
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
-    "id": "F-2323",
+    "id": "F-2322",
     "deal_id": "DT-10876",
     "type": "LATE_ADD_ON",
     "title": "Late add-on: Service contract added 46 minutes after price agreed",
@@ -1451,10 +1490,11 @@
     "refund_exposure": 1673,
     "customer_exposure": 2392.69,
     "assignee_id": "U-02",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
-    "id": "F-2324",
+    "id": "F-2323",
     "deal_id": "DT-10876",
     "type": "PAYMENT_MASKING",
     "title": "Payment masking: Service contract added, term extended to 84 months; payment fell 0.6%",
@@ -1487,10 +1527,11 @@
     "refund_exposure": 0,
     "customer_exposure": 3874.69,
     "assignee_id": "U-02",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
-    "id": "F-2325",
+    "id": "F-2324",
     "deal_id": "DT-10876",
     "type": "RATE_AFTER_APPROVAL",
     "title": "APR raised from 12.6% to 13.85% after credit approval",
@@ -1519,10 +1560,11 @@
     "refund_exposure": 1064.82,
     "customer_exposure": 1064.82,
     "assignee_id": "U-02",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
-    "id": "F-2326",
+    "id": "F-2325",
     "deal_id": "DT-10876",
     "type": "MISSING_REASON",
     "title": "Missing change reason on 2 events",
@@ -1548,6 +1590,38 @@
     "refund_exposure": 0,
     "customer_exposure": 0,
     "assignee_id": "U-02",
+    "lane": "policy",
+    "label": "Policy check – review recommended"
+  },
+  {
+    "id": "F-2326",
+    "deal_id": "DT-10876",
+    "type": "LOWER_PAYMENT_WARNING",
+    "title": "Lower payment offered without the total-cost warning",
+    "severity": "medium",
+    "status": "In review",
+    "detected_at": "2026-11-03T01:05:00.000Z",
+    "version_from": 2,
+    "version_to": 4,
+    "evidence": [
+      {
+        "label": "Payment comparison",
+        "value": "The menu compared a lower monthly payment over a longer term"
+      },
+      {
+        "label": "Total-cost warning",
+        "value": "None recorded before the contract was signed"
+      },
+      {
+        "label": "Total of payments rise",
+        "value": "$3,874.69"
+      }
+    ],
+    "uncertainty": 0.128,
+    "refund_exposure": 0,
+    "customer_exposure": 3874.69,
+    "assignee_id": "U-02",
+    "lane": "law",
     "label": "Potential violation – human review required"
   },
   {
@@ -1578,14 +1652,15 @@
     "uncertainty": 0.193,
     "refund_exposure": 901,
     "customer_exposure": 1057.75,
-    "assignee_id": "U-02",
-    "label": "Potential violation – human review required"
+    "assignee_id": "U-01",
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
     "id": "F-2328",
     "deal_id": "DT-10897",
     "type": "RECORDKEEPING_GAP",
-    "title": "Recordkeeping gap: menu presentation printout not retained",
+    "title": "Recordkeeping gap: F&I session notes incomplete",
     "severity": "low",
     "status": "Open",
     "detected_at": "2026-11-03T22:29:00.000Z",
@@ -1595,7 +1670,7 @@
     "evidence": [
       {
         "label": "Missing document",
-        "value": "Menu presentation printout not retained"
+        "value": "F&I session notes incomplete"
       },
       {
         "label": "Retention",
@@ -1610,8 +1685,9 @@
     "uncertainty": 0.073,
     "refund_exposure": 0,
     "customer_exposure": 0,
-    "assignee_id": "U-01",
-    "label": "Potential violation – human review required"
+    "assignee_id": "U-02",
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
     "id": "F-2329",
@@ -1641,8 +1717,9 @@
     "uncertainty": 0.184,
     "refund_exposure": 892,
     "customer_exposure": 1104.23,
-    "assignee_id": "U-02",
-    "label": "Potential violation – human review required"
+    "assignee_id": "U-01",
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
     "id": "F-2330",
@@ -1665,24 +1742,25 @@
     "uncertainty": 0.031,
     "refund_exposure": 0,
     "customer_exposure": 0,
-    "assignee_id": "U-01",
-    "label": "Potential violation – human review required"
+    "assignee_id": "U-02",
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
     "id": "F-2331",
     "deal_id": "DT-10927",
     "type": "RECORDKEEPING_GAP",
-    "title": "Recordkeeping gap: odometer disclosure statement not scanned",
+    "title": "Recordkeeping gap: signed GAP disclosure not in deal jacket",
     "severity": "low",
     "status": "Open",
     "detected_at": "2026-11-04T19:08:00.000Z",
     "version_from": 3,
     "version_to": 3,
-    "rule_id": "CA-CARS-RECORD-01",
+    "rule_id": "CA-GAP-DISCLOSURE-01",
     "evidence": [
       {
         "label": "Missing document",
-        "value": "Odometer disclosure statement not scanned"
+        "value": "Signed GAP disclosure not in deal jacket"
       },
       {
         "label": "Retention",
@@ -1694,11 +1772,12 @@
         "event_id": "E-1119"
       }
     ],
-    "uncertainty": 0.075,
+    "uncertainty": 0.074,
     "refund_exposure": 0,
     "customer_exposure": 0,
-    "assignee_id": "U-02",
-    "label": "Potential violation – human review required"
+    "assignee_id": "U-01",
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
     "id": "F-2332",
@@ -1730,7 +1809,8 @@
     "refund_exposure": 1498,
     "customer_exposure": 1885.8,
     "assignee_id": "U-01",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
     "id": "F-2333",
@@ -1766,7 +1846,8 @@
     "refund_exposure": 879,
     "customer_exposure": 1106.56,
     "assignee_id": "U-01",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
     "id": "F-2334",
@@ -1789,43 +1870,12 @@
     "uncertainty": 0.031,
     "refund_exposure": 0,
     "customer_exposure": 0,
-    "assignee_id": "U-01",
-    "label": "Potential violation – human review required"
+    "assignee_id": "U-02",
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
     "id": "F-2335",
-    "deal_id": "DT-10961",
-    "type": "RECORDKEEPING_GAP",
-    "title": "Recordkeeping gap: F&I session notes incomplete",
-    "severity": "low",
-    "status": "Open",
-    "detected_at": "2026-11-05T23:05:00.000Z",
-    "version_from": 3,
-    "version_to": 3,
-    "rule_id": "CA-CARS-RECORD-01",
-    "evidence": [
-      {
-        "label": "Missing document",
-        "value": "F&I session notes incomplete"
-      },
-      {
-        "label": "Retention",
-        "value": "Deal records must be kept for two years (CA-CARS-RECORD-01)"
-      },
-      {
-        "label": "Contract signed",
-        "value": "Nov 5, 2026, 3:03 PM",
-        "event_id": "E-1124"
-      }
-    ],
-    "uncertainty": 0.076,
-    "refund_exposure": 0,
-    "customer_exposure": 0,
-    "assignee_id": "U-02",
-    "label": "Potential violation – human review required"
-  },
-  {
-    "id": "F-2336",
     "deal_id": "DT-10990",
     "type": "WARRANTY_OVERLAP",
     "title": "Service contract overlaps factory warranty for 36 months",
@@ -1854,10 +1904,11 @@
     "refund_exposure": 6118.32,
     "customer_exposure": 7097.06,
     "assignee_id": "U-01",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
-    "id": "F-2337",
+    "id": "F-2336",
     "deal_id": "DT-10990",
     "type": "PRICE_OUTLIER",
     "title": "Service contract priced 151% above the group median",
@@ -1884,10 +1935,11 @@
     "refund_exposure": 3685.32,
     "customer_exposure": 4274.85,
     "assignee_id": "U-01",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
-    "id": "F-2338",
+    "id": "F-2337",
     "deal_id": "DT-10990",
     "type": "MISSING_REASON",
     "title": "Missing change reason on 1 event",
@@ -1908,10 +1960,11 @@
     "refund_exposure": 0,
     "customer_exposure": 0,
     "assignee_id": "U-01",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
-    "id": "F-2339",
+    "id": "F-2338",
     "deal_id": "DT-11026",
     "type": "MISSING_REASON",
     "title": "Missing change reason on 1 event",
@@ -1932,10 +1985,11 @@
     "refund_exposure": 0,
     "customer_exposure": 0,
     "assignee_id": "U-02",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
-    "id": "F-2340",
+    "id": "F-2339",
     "deal_id": "DT-11026",
     "type": "RECORDKEEPING_GAP",
     "title": "Recordkeeping gap: add-on price acknowledgment not retained",
@@ -1960,14 +2014,15 @@
         "event_id": "E-1134"
       }
     ],
-    "uncertainty": 0.073,
+    "uncertainty": 0.075,
     "refund_exposure": 0,
     "customer_exposure": 0,
     "assignee_id": "U-01",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
-    "id": "F-2341",
+    "id": "F-2340",
     "deal_id": "DT-11044",
     "type": "WARRANTY_OVERLAP",
     "title": "Service contract overlaps factory warranty for 11 months",
@@ -1996,10 +2051,11 @@
     "refund_exposure": 3204,
     "customer_exposure": 4133.49,
     "assignee_id": "U-02",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
-    "id": "F-2342",
+    "id": "F-2341",
     "deal_id": "DT-11044",
     "type": "RECORDKEEPING_GAP",
     "title": "Recordkeeping gap: credit application copy missing from deal jacket",
@@ -2024,14 +2080,15 @@
         "event_id": "E-1139"
       }
     ],
-    "uncertainty": 0.074,
+    "uncertainty": 0.076,
     "refund_exposure": 0,
     "customer_exposure": 0,
     "assignee_id": "U-01",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
-    "id": "F-2343",
+    "id": "F-2342",
     "deal_id": "DT-11078",
     "type": "WARRANTY_OVERLAP",
     "title": "Service contract overlaps factory warranty for 48 months",
@@ -2060,10 +2117,11 @@
     "refund_exposure": 2175,
     "customer_exposure": 2595.31,
     "assignee_id": "U-02",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
-    "id": "F-2344",
+    "id": "F-2343",
     "deal_id": "DT-11078",
     "type": "PRICE_OUTLIER",
     "title": "Tire and wheel protection priced 133% above the group median",
@@ -2090,10 +2148,11 @@
     "refund_exposure": 1077.3,
     "customer_exposure": 1285.49,
     "assignee_id": "U-01",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
-    "id": "F-2345",
+    "id": "F-2344",
     "deal_id": "DT-11113",
     "type": "WARRANTY_OVERLAP",
     "title": "Service contract overlaps factory warranty for 36 months",
@@ -2122,10 +2181,11 @@
     "refund_exposure": 6102.32,
     "customer_exposure": 6959.93,
     "assignee_id": "U-01",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
-    "id": "F-2346",
+    "id": "F-2345",
     "deal_id": "DT-11113",
     "type": "PRICE_OUTLIER",
     "title": "Service contract priced 151% above the group median",
@@ -2152,10 +2212,11 @@
     "refund_exposure": 3669.32,
     "customer_exposure": 4185,
     "assignee_id": "U-01",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
-    "id": "F-2347",
+    "id": "F-2346",
     "deal_id": "DT-11113",
     "type": "MISSING_REASON",
     "title": "Missing change reason on 1 event",
@@ -2176,10 +2237,11 @@
     "refund_exposure": 0,
     "customer_exposure": 0,
     "assignee_id": "U-02",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
-    "id": "F-2348",
+    "id": "F-2347",
     "deal_id": "DT-11135",
     "type": "MISSING_REASON",
     "title": "Missing change reason on 1 event",
@@ -2200,10 +2262,11 @@
     "refund_exposure": 0,
     "customer_exposure": 0,
     "assignee_id": "U-01",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
-    "id": "F-2349",
+    "id": "F-2348",
     "deal_id": "DT-11135",
     "type": "RECORDKEEPING_GAP",
     "title": "Recordkeeping gap: buyer's Guide copy not retained",
@@ -2228,14 +2291,15 @@
         "event_id": "E-1155"
       }
     ],
-    "uncertainty": 0.075,
+    "uncertainty": 0.072,
     "refund_exposure": 0,
     "customer_exposure": 0,
     "assignee_id": "U-02",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
-    "id": "F-2350",
+    "id": "F-2349",
     "deal_id": "DT-11163",
     "type": "DUPLICATE_COVERAGE",
     "title": "GAP waiver duplicates loan payoff coverage on the buyer’s auto policy",
@@ -2264,10 +2328,11 @@
     "refund_exposure": 839,
     "customer_exposure": 1180.99,
     "assignee_id": "U-01",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   },
   {
-    "id": "F-2351",
+    "id": "F-2350",
     "deal_id": "DT-11163",
     "type": "MISSING_REASON",
     "title": "Missing change reason on 1 event",
@@ -2288,6 +2353,7 @@
     "refund_exposure": 0,
     "customer_exposure": 0,
     "assignee_id": "U-01",
-    "label": "Potential violation – human review required"
+    "lane": "policy",
+    "label": "Policy check – review recommended"
   }
 ]

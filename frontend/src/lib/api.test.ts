@@ -92,7 +92,7 @@ describe('exposure after decisions', () => {
     await api.saveDecision({ finding_id: 'F-2291', action: 'fix_before_funding', note: 'Needs reasons from the F&I manager' })
     const open = await api.listFindings({ status: 'open' })
     expect(open.counts.open).toBe(61)
-    expect(open.counts.in_review).toBe(11)
+    expect(open.counts.in_review).toBe(12)
     expect((await api.dashboardSummary('all', '30d')).kpis.refund_exposure).toBe(48920.4)
   })
 })
@@ -105,7 +105,7 @@ describe('dashboard extras', () => {
     expect(inRange).toBeGreaterThan(40)
     expect(inRange).toBeLessThanOrEqual(74)
     const oct20 = s.findings_by_day.find((d) => d.date === '2026-10-20')
-    expect(oct20).toMatchObject({ high: 2, medium: 1, low: 1 })
+    expect(oct20).toMatchObject({ high: 2, medium: 2, low: 1 })
   })
 
   it('filters findings per day by rooftop', async () => {
@@ -191,7 +191,7 @@ describe('deals', () => {
   it('lists a deal\'s audit events (deal and finding events), newest first', async () => {
     const before = await api.getDealActivity('DT-10482')
     expect(before.map((a) => a.action)).toEqual(expect.arrayContaining(['Deal scanned', 'Finding created']))
-    expect(before.filter((a) => a.action === 'Finding created')).toHaveLength(4)
+    expect(before.filter((a) => a.action === 'Finding created')).toHaveLength(5)
     await api.saveDecision({ finding_id: 'F-2293', action: 'dismiss', note: 'Contract starts after the warranty ends' })
     const after = await api.getDealActivity('DT-10482')
     expect(after[0]).toMatchObject({ action: 'Decision recorded: dismiss', entity_id: 'F-2293', actor_name: 'Priya Shah' })

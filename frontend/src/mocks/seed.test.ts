@@ -48,8 +48,11 @@ describe('seed counts (docs/DATA.md "Numbers that must agree everywhere")', () =
     expect(seed.benefit_checks).toHaveLength(products.length)
   })
 
-  it('every finding carries the human review label and never the word fraud', () => {
-    for (const f of seed.findings) expect(f.label).toBe('Potential violation – human review required')
+  it('every finding carries its lane label (law only for CARS Act findings) and never the word fraud', () => {
+    for (const f of seed.findings) {
+      expect(f.lane, f.id).toBe(f.type === 'LOWER_PAYMENT_WARNING' ? 'law' : 'policy')
+      expect(f.label, f.id).toBe(f.lane === 'law' ? 'Potential violation – human review required' : 'Policy check – review recommended')
+    }
     expect(JSON.stringify(seed).toLowerCase()).not.toContain('fraud')
   })
 })
@@ -99,10 +102,10 @@ describe('hero deal DT-10482 matches docs/DATA.md', () => {
       status: 'In review',
       fi_manager_id: 'U-03',
       salesperson_id: 'U-04',
-      risk_score: 87,
+      risk_score: 96,
       refund_exposure: 3300,
       customer_exposure: 5418.96,
-      open_findings: 4,
+      open_findings: 5,
       current_version: 4,
     })
     expect(deal.vehicle).toMatchObject({ year: 2026, make: 'Toyota', model: 'RAV4', trim: 'XLE', condition: 'new', factory_warranty_months: 36 })
@@ -137,13 +140,14 @@ describe('hero deal DT-10482 matches docs/DATA.md', () => {
     ])
   })
 
-  it('has findings F-2291 to F-2294', () => {
+  it('has four policy findings F-2291 to F-2294 and the CARS Act finding F-2295', () => {
     const findings = seed.findings.filter((f) => f.deal_id === deal.id)
-    expect(findings.map((f) => [f.id, f.type, f.severity])).toEqual([
-      ['F-2291', 'LATE_ADD_ON', 'high'],
-      ['F-2292', 'PAYMENT_MASKING', 'high'],
-      ['F-2293', 'WARRANTY_OVERLAP', 'medium'],
-      ['F-2294', 'MISSING_REASON', 'low'],
+    expect(findings.map((f) => [f.id, f.type, f.severity, f.lane])).toEqual([
+      ['F-2291', 'LATE_ADD_ON', 'high', 'policy'],
+      ['F-2292', 'PAYMENT_MASKING', 'high', 'policy'],
+      ['F-2293', 'WARRANTY_OVERLAP', 'medium', 'policy'],
+      ['F-2294', 'MISSING_REASON', 'low', 'policy'],
+      ['F-2295', 'LOWER_PAYMENT_WARNING', 'medium', 'law'],
     ])
     expect(findings.find((f) => f.id === 'F-2293')?.title).toBe('Service contract overlaps factory warranty for 36 months')
   })

@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorState } from '@/components/common/ErrorState'
 import { SectionCard } from '@/components/common/SectionCard'
+import { PolicyBadge } from '@/components/common/PolicyBadge'
 import { SeverityBadge } from '@/components/common/SeverityBadge'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -34,6 +35,7 @@ export function RelatedFindings({ dealId, currentId }: { dealId: string; current
             <li key={f.id}>
               <Link to={`/findings/${f.id}`} className="flex items-center gap-3 px-4 py-2.5 outline-none hover:bg-app focus-visible:bg-app">
                 <SeverityBadge severity={f.severity} />
+                <PolicyBadge lane={f.lane} />
                 <span className="font-mono text-xs text-brand">{f.id}</span>
                 <span className="min-w-0 flex-1 truncate text-[13px] leading-[18px] text-text" title={f.title}>
                   {f.title}

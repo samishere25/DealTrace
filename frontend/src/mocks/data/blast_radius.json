@@ -6,8 +6,8 @@
     "affected_dealers": 4,
     "estimated_refund_exposure": 21486.1,
     "sample_deal_ids": [
-      "DT-10876",
       "DT-10482",
+      "DT-10876",
       "DT-10544",
       "DT-9945"
     ]
@@ -19,8 +19,8 @@
     "affected_dealers": 5,
     "estimated_refund_exposure": 0,
     "sample_deal_ids": [
-      "DT-10876",
       "DT-10482",
+      "DT-10876",
       "DT-10544",
       "DT-9945"
     ]
@@ -64,8 +64,8 @@
     "affected_dealers": 3,
     "estimated_refund_exposure": 0,
     "sample_deal_ids": [
-      "DT-10607",
-      "DT-10756"
+      "DT-10927",
+      "DT-10634"
     ]
   },
   {

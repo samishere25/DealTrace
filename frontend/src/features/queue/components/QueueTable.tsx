@@ -3,6 +3,7 @@ import { useMemo } from 'react'
 import { Link, useNavigate } from 'react-router'
 
 import { Money } from '@/components/common/Money'
+import { PolicyBadge } from '@/components/common/PolicyBadge'
 import { SeverityBadge } from '@/components/common/SeverityBadge'
 import { SortButton } from '@/components/common/SortButton'
 import { StatusBadge } from '@/components/common/StatusBadge'
@@ -82,8 +83,11 @@ export function QueueTable({ rows, users, sort, dir, onSort, rowSelection, onRow
         id: 'title',
         header: 'Title',
         cell: ({ row }) => (
-          <span className="block max-w-[270px] truncate" title={row.original.title}>
-            {row.original.title}
+          <span className="flex max-w-[300px] items-center gap-1.5">
+            <PolicyBadge lane={row.original.lane} />
+            <span className="truncate" title={row.original.title}>
+              {row.original.title}
+            </span>
           </span>
         ),
       },
