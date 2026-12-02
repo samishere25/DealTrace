@@ -69,6 +69,7 @@ def create_app() -> FastAPI:
     app = FastAPI(title="DealTrace API", version=APP_VERSION, lifespan=lifespan)
     install_error_handlers(app)
 
+    from app.analysis.router import router as analysis_router
     from app.auth.router import router as auth_router
     from app.dms_sim.router import router as synthetic_router
     from app.events.router import router as events_router
@@ -80,6 +81,7 @@ def create_app() -> FastAPI:
     api.include_router(auth_router)
     api.include_router(tenancy_router)
     api.include_router(events_router)
+    api.include_router(analysis_router)
     api.include_router(synthetic_router)
     api.include_router(regwatch_router)
     app.include_router(api)

@@ -1,0 +1,1353 @@
+{
+  "$defs": {
+    "All": {
+      "additionalProperties": false,
+      "properties": {
+        "of": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "all": "#/$defs/All",
+                "any": "#/$defs/AnyOf",
+                "benefit_simulation": "#/$defs/BenefitSimulation",
+                "changed_after": "#/$defs/ChangedAfter",
+                "compare_fields": "#/$defs/CompareFields",
+                "coverage_overlap": "#/$defs/CoverageOverlap",
+                "document_present": "#/$defs/DocumentPresent",
+                "duplicate_product": "#/$defs/DuplicateProduct",
+                "event_absent": "#/$defs/EventAbsent",
+                "event_present": "#/$defs/EventPresent",
+                "field_missing": "#/$defs/FieldMissing",
+                "needs_new_check": "#/$defs/NeedsNewCheck",
+                "not": "#/$defs/Not",
+                "outlier_score": "#/$defs/OutlierScore",
+                "product_present": "#/$defs/ProductPresent",
+                "ratio": "#/$defs/Ratio",
+                "temporal_order": "#/$defs/TemporalOrder",
+                "threshold": "#/$defs/Threshold"
+              },
+              "propertyName": "op"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/Threshold"
+              },
+              {
+                "$ref": "#/$defs/CompareFields"
+              },
+              {
+                "$ref": "#/$defs/Ratio"
+              },
+              {
+                "$ref": "#/$defs/TemporalOrder"
+              },
+              {
+                "$ref": "#/$defs/ChangedAfter"
+              },
+              {
+                "$ref": "#/$defs/EventPresent"
+              },
+              {
+                "$ref": "#/$defs/EventAbsent"
+              },
+              {
+                "$ref": "#/$defs/FieldMissing"
+              },
+              {
+                "$ref": "#/$defs/ProductPresent"
+              },
+              {
+                "$ref": "#/$defs/DuplicateProduct"
+              },
+              {
+                "$ref": "#/$defs/CoverageOverlap"
+              },
+              {
+                "$ref": "#/$defs/DocumentPresent"
+              },
+              {
+                "$ref": "#/$defs/BenefitSimulation"
+              },
+              {
+                "$ref": "#/$defs/OutlierScore"
+              },
+              {
+                "$ref": "#/$defs/NeedsNewCheck"
+              },
+              {
+                "$ref": "#/$defs/All"
+              },
+              {
+                "$ref": "#/$defs/AnyOf"
+              },
+              {
+                "$ref": "#/$defs/Not"
+              }
+            ]
+          },
+          "minItems": 1,
+          "title": "Of",
+          "type": "array"
+        },
+        "op": {
+          "const": "all",
+          "title": "Op",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "of"
+      ],
+      "title": "All",
+      "type": "object"
+    },
+    "AnyOf": {
+      "additionalProperties": false,
+      "properties": {
+        "of": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "all": "#/$defs/All",
+                "any": "#/$defs/AnyOf",
+                "benefit_simulation": "#/$defs/BenefitSimulation",
+                "changed_after": "#/$defs/ChangedAfter",
+                "compare_fields": "#/$defs/CompareFields",
+                "coverage_overlap": "#/$defs/CoverageOverlap",
+                "document_present": "#/$defs/DocumentPresent",
+                "duplicate_product": "#/$defs/DuplicateProduct",
+                "event_absent": "#/$defs/EventAbsent",
+                "event_present": "#/$defs/EventPresent",
+                "field_missing": "#/$defs/FieldMissing",
+                "needs_new_check": "#/$defs/NeedsNewCheck",
+                "not": "#/$defs/Not",
+                "outlier_score": "#/$defs/OutlierScore",
+                "product_present": "#/$defs/ProductPresent",
+                "ratio": "#/$defs/Ratio",
+                "temporal_order": "#/$defs/TemporalOrder",
+                "threshold": "#/$defs/Threshold"
+              },
+              "propertyName": "op"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/Threshold"
+              },
+              {
+                "$ref": "#/$defs/CompareFields"
+              },
+              {
+                "$ref": "#/$defs/Ratio"
+              },
+              {
+                "$ref": "#/$defs/TemporalOrder"
+              },
+              {
+                "$ref": "#/$defs/ChangedAfter"
+              },
+              {
+                "$ref": "#/$defs/EventPresent"
+              },
+              {
+                "$ref": "#/$defs/EventAbsent"
+              },
+              {
+                "$ref": "#/$defs/FieldMissing"
+              },
+              {
+                "$ref": "#/$defs/ProductPresent"
+              },
+              {
+                "$ref": "#/$defs/DuplicateProduct"
+              },
+              {
+                "$ref": "#/$defs/CoverageOverlap"
+              },
+              {
+                "$ref": "#/$defs/DocumentPresent"
+              },
+              {
+                "$ref": "#/$defs/BenefitSimulation"
+              },
+              {
+                "$ref": "#/$defs/OutlierScore"
+              },
+              {
+                "$ref": "#/$defs/NeedsNewCheck"
+              },
+              {
+                "$ref": "#/$defs/All"
+              },
+              {
+                "$ref": "#/$defs/AnyOf"
+              },
+              {
+                "$ref": "#/$defs/Not"
+              }
+            ]
+          },
+          "minItems": 1,
+          "title": "Of",
+          "type": "array"
+        },
+        "op": {
+          "const": "any",
+          "title": "Op",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "of"
+      ],
+      "title": "AnyOf",
+      "type": "object"
+    },
+    "AppliesTo": {
+      "additionalProperties": false,
+      "properties": {
+        "date_basis": {
+          "enum": [
+            "contract_signed_at",
+            "price_accepted_at",
+            "deal_created_at"
+          ],
+          "title": "Date Basis",
+          "type": "string"
+        },
+        "dealer_state": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Dealer State",
+          "type": "array"
+        },
+        "transaction": {
+          "items": {
+            "enum": [
+              "retail_installment",
+              "lease",
+              "cash"
+            ],
+            "type": "string"
+          },
+          "title": "Transaction",
+          "type": "array"
+        },
+        "vehicle": {
+          "$ref": "#/$defs/VehicleScope",
+          "default": {
+            "condition": [
+              "new",
+              "used"
+            ],
+            "gvwr_lbs_max": null
+          }
+        }
+      },
+      "required": [
+        "dealer_state",
+        "transaction",
+        "date_basis"
+      ],
+      "title": "AppliesTo",
+      "type": "object"
+    },
+    "BenefitSimulation": {
+      "additionalProperties": false,
+      "properties": {
+        "cmp": {
+          "enum": [
+            "<",
+            "<=",
+            ">",
+            ">=",
+            "==",
+            "!="
+          ],
+          "title": "Cmp",
+          "type": "string"
+        },
+        "metric": {
+          "title": "Metric",
+          "type": "string"
+        },
+        "op": {
+          "const": "benefit_simulation",
+          "title": "Op",
+          "type": "string"
+        },
+        "product": {
+          "enum": [
+            "gap",
+            "vsc"
+          ],
+          "title": "Product",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ParamRef"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "op",
+        "product",
+        "metric",
+        "cmp",
+        "value"
+      ],
+      "title": "BenefitSimulation",
+      "type": "object"
+    },
+    "ChangedAfter": {
+      "additionalProperties": false,
+      "properties": {
+        "after": {
+          "$ref": "#/$defs/Selector"
+        },
+        "change": {
+          "default": "any",
+          "enum": [
+            "any",
+            "increase",
+            "decrease"
+          ],
+          "title": "Change",
+          "type": "string"
+        },
+        "op": {
+          "const": "changed_after",
+          "title": "Op",
+          "type": "string"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "path",
+        "after"
+      ],
+      "title": "ChangedAfter",
+      "type": "object"
+    },
+    "Citation": {
+      "additionalProperties": false,
+      "properties": {
+        "document_external_id": {
+          "title": "Document External Id",
+          "type": "string"
+        },
+        "quote": {
+          "title": "Quote",
+          "type": "string"
+        },
+        "section_ref": {
+          "title": "Section Ref",
+          "type": "string"
+        }
+      },
+      "required": [
+        "document_external_id",
+        "section_ref",
+        "quote"
+      ],
+      "title": "Citation",
+      "type": "object"
+    },
+    "CompareFields": {
+      "additionalProperties": false,
+      "properties": {
+        "cmp": {
+          "enum": [
+            "<",
+            "<=",
+            ">",
+            ">=",
+            "==",
+            "!="
+          ],
+          "title": "Cmp",
+          "type": "string"
+        },
+        "left": {
+          "title": "Left",
+          "type": "string"
+        },
+        "op": {
+          "const": "compare_fields",
+          "title": "Op",
+          "type": "string"
+        },
+        "right": {
+          "title": "Right",
+          "type": "string"
+        },
+        "tolerance": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tolerance"
+        }
+      },
+      "required": [
+        "op",
+        "left",
+        "cmp",
+        "right"
+      ],
+      "title": "CompareFields",
+      "type": "object"
+    },
+    "CoverageOverlap": {
+      "additionalProperties": false,
+      "properties": {
+        "against": {
+          "const": "manufacturer_warranty",
+          "default": "manufacturer_warranty",
+          "title": "Against",
+          "type": "string"
+        },
+        "min_overlap_months": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/ParamRef"
+            }
+          ],
+          "title": "Min Overlap Months"
+        },
+        "op": {
+          "const": "coverage_overlap",
+          "title": "Op",
+          "type": "string"
+        },
+        "product_type": {
+          "title": "Product Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "product_type",
+        "min_overlap_months"
+      ],
+      "title": "CoverageOverlap",
+      "type": "object"
+    },
+    "DocumentPresent": {
+      "additionalProperties": false,
+      "properties": {
+        "before": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Selector"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "doc_type": {
+          "title": "Doc Type",
+          "type": "string"
+        },
+        "op": {
+          "const": "document_present",
+          "title": "Op",
+          "type": "string"
+        },
+        "signed": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Signed"
+        }
+      },
+      "required": [
+        "op",
+        "doc_type"
+      ],
+      "title": "DocumentPresent",
+      "type": "object"
+    },
+    "DuplicateProduct": {
+      "additionalProperties": false,
+      "properties": {
+        "coverage_kind": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Coverage Kind"
+        },
+        "op": {
+          "const": "duplicate_product",
+          "title": "Op",
+          "type": "string"
+        },
+        "product_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Product Type"
+        }
+      },
+      "required": [
+        "op"
+      ],
+      "title": "DuplicateProduct",
+      "type": "object"
+    },
+    "EventAbsent": {
+      "additionalProperties": false,
+      "properties": {
+        "before": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Selector"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "event": {
+          "$ref": "#/$defs/Selector"
+        },
+        "op": {
+          "const": "event_absent",
+          "title": "Op",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "event"
+      ],
+      "title": "EventAbsent",
+      "type": "object"
+    },
+    "EventPresent": {
+      "additionalProperties": false,
+      "properties": {
+        "before": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Selector"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "event": {
+          "$ref": "#/$defs/Selector"
+        },
+        "op": {
+          "const": "event_present",
+          "title": "Op",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "event"
+      ],
+      "title": "EventPresent",
+      "type": "object"
+    },
+    "Exposure": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "title": "Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "title": "Exposure",
+      "type": "object"
+    },
+    "FieldMissing": {
+      "additionalProperties": false,
+      "properties": {
+        "event": {
+          "$ref": "#/$defs/Selector"
+        },
+        "field": {
+          "title": "Field",
+          "type": "string"
+        },
+        "op": {
+          "const": "field_missing",
+          "title": "Op",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "event",
+        "field"
+      ],
+      "title": "FieldMissing",
+      "type": "object"
+    },
+    "FindingSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "explanation_template": {
+          "title": "Explanation Template",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "title_template": {
+          "title": "Title Template",
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "title_template",
+        "explanation_template"
+      ],
+      "title": "FindingSpec",
+      "type": "object"
+    },
+    "NeedsNewCheck": {
+      "additionalProperties": false,
+      "description": "What the drafter returns when the library cannot express an obligation; the card is auto-rejected.",
+      "properties": {
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "op": {
+          "const": "needs_new_check",
+          "title": "Op",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "description"
+      ],
+      "title": "NeedsNewCheck",
+      "type": "object"
+    },
+    "Not": {
+      "additionalProperties": false,
+      "properties": {
+        "item": {
+          "discriminator": {
+            "mapping": {
+              "all": "#/$defs/All",
+              "any": "#/$defs/AnyOf",
+              "benefit_simulation": "#/$defs/BenefitSimulation",
+              "changed_after": "#/$defs/ChangedAfter",
+              "compare_fields": "#/$defs/CompareFields",
+              "coverage_overlap": "#/$defs/CoverageOverlap",
+              "document_present": "#/$defs/DocumentPresent",
+              "duplicate_product": "#/$defs/DuplicateProduct",
+              "event_absent": "#/$defs/EventAbsent",
+              "event_present": "#/$defs/EventPresent",
+              "field_missing": "#/$defs/FieldMissing",
+              "needs_new_check": "#/$defs/NeedsNewCheck",
+              "not": "#/$defs/Not",
+              "outlier_score": "#/$defs/OutlierScore",
+              "product_present": "#/$defs/ProductPresent",
+              "ratio": "#/$defs/Ratio",
+              "temporal_order": "#/$defs/TemporalOrder",
+              "threshold": "#/$defs/Threshold"
+            },
+            "propertyName": "op"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Threshold"
+            },
+            {
+              "$ref": "#/$defs/CompareFields"
+            },
+            {
+              "$ref": "#/$defs/Ratio"
+            },
+            {
+              "$ref": "#/$defs/TemporalOrder"
+            },
+            {
+              "$ref": "#/$defs/ChangedAfter"
+            },
+            {
+              "$ref": "#/$defs/EventPresent"
+            },
+            {
+              "$ref": "#/$defs/EventAbsent"
+            },
+            {
+              "$ref": "#/$defs/FieldMissing"
+            },
+            {
+              "$ref": "#/$defs/ProductPresent"
+            },
+            {
+              "$ref": "#/$defs/DuplicateProduct"
+            },
+            {
+              "$ref": "#/$defs/CoverageOverlap"
+            },
+            {
+              "$ref": "#/$defs/DocumentPresent"
+            },
+            {
+              "$ref": "#/$defs/BenefitSimulation"
+            },
+            {
+              "$ref": "#/$defs/OutlierScore"
+            },
+            {
+              "$ref": "#/$defs/NeedsNewCheck"
+            },
+            {
+              "$ref": "#/$defs/All"
+            },
+            {
+              "$ref": "#/$defs/AnyOf"
+            },
+            {
+              "$ref": "#/$defs/Not"
+            }
+          ],
+          "title": "Item"
+        },
+        "op": {
+          "const": "not",
+          "title": "Op",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "item"
+      ],
+      "title": "Not",
+      "type": "object"
+    },
+    "OutlierScore": {
+      "additionalProperties": false,
+      "properties": {
+        "cmp": {
+          "enum": [
+            "<",
+            "<=",
+            ">",
+            ">=",
+            "==",
+            "!="
+          ],
+          "title": "Cmp",
+          "type": "string"
+        },
+        "op": {
+          "const": "outlier_score",
+          "title": "Op",
+          "type": "string"
+        },
+        "product_type": {
+          "title": "Product Type",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ParamRef"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "op",
+        "product_type",
+        "cmp",
+        "value"
+      ],
+      "title": "OutlierScore",
+      "type": "object"
+    },
+    "ParamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "param": {
+          "title": "Param",
+          "type": "string"
+        }
+      },
+      "required": [
+        "param"
+      ],
+      "title": "ParamRef",
+      "type": "object"
+    },
+    "Parameter": {
+      "additionalProperties": false,
+      "properties": {
+        "max": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max"
+        },
+        "min": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Min"
+        },
+        "tunable": {
+          "default": false,
+          "title": "Tunable",
+          "type": "boolean"
+        },
+        "type": {
+          "enum": [
+            "money",
+            "rate",
+            "ratio",
+            "int",
+            "days",
+            "bool",
+            "pct"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "value",
+        "type"
+      ],
+      "title": "Parameter",
+      "type": "object"
+    },
+    "ProductPresent": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "const": "product_present",
+          "title": "Op",
+          "type": "string"
+        },
+        "product_type": {
+          "title": "Product Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "product_type"
+      ],
+      "title": "ProductPresent",
+      "type": "object"
+    },
+    "Ratio": {
+      "additionalProperties": false,
+      "properties": {
+        "cmp": {
+          "enum": [
+            "<",
+            "<=",
+            ">",
+            ">=",
+            "==",
+            "!="
+          ],
+          "title": "Cmp",
+          "type": "string"
+        },
+        "denominator": {
+          "title": "Denominator",
+          "type": "string"
+        },
+        "numerator": {
+          "title": "Numerator",
+          "type": "string"
+        },
+        "op": {
+          "const": "ratio",
+          "title": "Op",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ParamRef"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "op",
+        "numerator",
+        "denominator",
+        "cmp",
+        "value"
+      ],
+      "title": "Ratio",
+      "type": "object"
+    },
+    "Selector": {
+      "additionalProperties": false,
+      "description": "An event selector: {\"type\": \"PRODUCT_ADDED\", \"where\": {\"product_type\": \"GAP\"}, \"nth\": \"first\"}.",
+      "properties": {
+        "nth": {
+          "anyOf": [
+            {
+              "enum": [
+                "first",
+                "last"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Nth"
+        },
+        "type": {
+          "title": "Type",
+          "type": "string"
+        },
+        "where": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "default": {},
+          "title": "Where",
+          "type": "object"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "Selector",
+      "type": "object"
+    },
+    "TemporalOrder": {
+      "additionalProperties": false,
+      "properties": {
+        "first": {
+          "$ref": "#/$defs/Selector"
+        },
+        "op": {
+          "const": "temporal_order",
+          "title": "Op",
+          "type": "string"
+        },
+        "then": {
+          "$ref": "#/$defs/Selector"
+        }
+      },
+      "required": [
+        "op",
+        "first",
+        "then"
+      ],
+      "title": "TemporalOrder",
+      "type": "object"
+    },
+    "Threshold": {
+      "additionalProperties": false,
+      "properties": {
+        "cmp": {
+          "enum": [
+            "<",
+            "<=",
+            ">",
+            ">=",
+            "==",
+            "!="
+          ],
+          "title": "Cmp",
+          "type": "string"
+        },
+        "op": {
+          "const": "threshold",
+          "title": "Op",
+          "type": "string"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ParamRef"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "op",
+        "path",
+        "cmp",
+        "value"
+      ],
+      "title": "Threshold",
+      "type": "object"
+    },
+    "VehicleScope": {
+      "additionalProperties": false,
+      "properties": {
+        "condition": {
+          "default": [
+            "new",
+            "used"
+          ],
+          "items": {
+            "enum": [
+              "new",
+              "used"
+            ],
+            "type": "string"
+          },
+          "title": "Condition",
+          "type": "array"
+        },
+        "gvwr_lbs_max": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Gvwr Lbs Max"
+        }
+      },
+      "title": "VehicleScope",
+      "type": "object"
+    }
+  },
+  "$id": "rulecard-v1",
+  "additionalProperties": false,
+  "properties": {
+    "applies_to": {
+      "$ref": "#/$defs/AppliesTo"
+    },
+    "category": {
+      "enum": [
+        "pricing",
+        "add_on",
+        "financing",
+        "disclosure",
+        "records",
+        "cancellation"
+      ],
+      "title": "Category",
+      "type": "string"
+    },
+    "check": {
+      "discriminator": {
+        "mapping": {
+          "all": "#/$defs/All",
+          "any": "#/$defs/AnyOf",
+          "benefit_simulation": "#/$defs/BenefitSimulation",
+          "changed_after": "#/$defs/ChangedAfter",
+          "compare_fields": "#/$defs/CompareFields",
+          "coverage_overlap": "#/$defs/CoverageOverlap",
+          "document_present": "#/$defs/DocumentPresent",
+          "duplicate_product": "#/$defs/DuplicateProduct",
+          "event_absent": "#/$defs/EventAbsent",
+          "event_present": "#/$defs/EventPresent",
+          "field_missing": "#/$defs/FieldMissing",
+          "needs_new_check": "#/$defs/NeedsNewCheck",
+          "not": "#/$defs/Not",
+          "outlier_score": "#/$defs/OutlierScore",
+          "product_present": "#/$defs/ProductPresent",
+          "ratio": "#/$defs/Ratio",
+          "temporal_order": "#/$defs/TemporalOrder",
+          "threshold": "#/$defs/Threshold"
+        },
+        "propertyName": "op"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/Threshold"
+        },
+        {
+          "$ref": "#/$defs/CompareFields"
+        },
+        {
+          "$ref": "#/$defs/Ratio"
+        },
+        {
+          "$ref": "#/$defs/TemporalOrder"
+        },
+        {
+          "$ref": "#/$defs/ChangedAfter"
+        },
+        {
+          "$ref": "#/$defs/EventPresent"
+        },
+        {
+          "$ref": "#/$defs/EventAbsent"
+        },
+        {
+          "$ref": "#/$defs/FieldMissing"
+        },
+        {
+          "$ref": "#/$defs/ProductPresent"
+        },
+        {
+          "$ref": "#/$defs/DuplicateProduct"
+        },
+        {
+          "$ref": "#/$defs/CoverageOverlap"
+        },
+        {
+          "$ref": "#/$defs/DocumentPresent"
+        },
+        {
+          "$ref": "#/$defs/BenefitSimulation"
+        },
+        {
+          "$ref": "#/$defs/OutlierScore"
+        },
+        {
+          "$ref": "#/$defs/NeedsNewCheck"
+        },
+        {
+          "$ref": "#/$defs/All"
+        },
+        {
+          "$ref": "#/$defs/AnyOf"
+        },
+        {
+          "$ref": "#/$defs/Not"
+        }
+      ],
+      "title": "Check"
+    },
+    "citations": {
+      "items": {
+        "$ref": "#/$defs/Citation"
+      },
+      "minItems": 1,
+      "title": "Citations",
+      "type": "array"
+    },
+    "exposure": {
+      "$ref": "#/$defs/Exposure"
+    },
+    "finding": {
+      "$ref": "#/$defs/FindingSpec"
+    },
+    "inputs": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Inputs",
+      "type": "array"
+    },
+    "jurisdiction": {
+      "enum": [
+        "US-CA",
+        "US-FED",
+        "POLICY"
+      ],
+      "title": "Jurisdiction",
+      "type": "string"
+    },
+    "not_checkable": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Not Checkable",
+      "type": "array"
+    },
+    "parameters": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Parameter"
+      },
+      "default": {},
+      "title": "Parameters",
+      "type": "object"
+    },
+    "rule_key": {
+      "pattern": "^[A-Z]{2,3}\\.[A-Z0-9_]+\\.[A-Z0-9_]+$",
+      "title": "Rule Key",
+      "type": "string"
+    },
+    "severity": {
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ],
+      "title": "Severity",
+      "type": "string"
+    },
+    "summary": {
+      "maxLength": 300,
+      "title": "Summary",
+      "type": "string"
+    },
+    "title": {
+      "maxLength": 90,
+      "title": "Title",
+      "type": "string"
+    }
+  },
+  "required": [
+    "rule_key",
+    "title",
+    "summary",
+    "jurisdiction",
+    "category",
+    "applies_to",
+    "inputs",
+    "check",
+    "severity",
+    "exposure",
+    "finding",
+    "citations"
+  ],
+  "title": "RuleCard",
+  "type": "object"
+}

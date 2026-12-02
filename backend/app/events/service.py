@@ -133,7 +133,9 @@ async def list_deals(
     )
 
 
-async def _visible(session: AsyncSession, user: CurrentUser, deal_number: str) -> tuple[DealCurrent, Deal]:
+async def visible_deal(
+    session: AsyncSession, user: CurrentUser, deal_number: str
+) -> tuple[DealCurrent, Deal]:
     found = await repo.deal_by_number(session, deal_number)
     scope = user.dealer_scope(Action.READ)
     if found is None or (scope is not None and found[1].dealer_id not in scope):
@@ -142,12 +144,12 @@ async def _visible(session: AsyncSession, user: CurrentUser, deal_number: str) -
 
 
 async def get_deal(session: AsyncSession, user: CurrentUser, deal_number: str) -> DealOut:
-    pair = await _visible(session, user, deal_number)
+    pair = await visible_deal(session, user, deal_number)
     return (await _deals_out(session, [pair]))[0]
 
 
 async def deal_events(session: AsyncSession, user: CurrentUser, deal_number: str) -> list[DealEventOut]:
-    _, deal = await _visible(session, user, deal_number)
+    _, deal = await visible_deal(session, user, deal_number)
     deal_id: UUID = deal.id
     events = (await repo.events_for(session, [deal_id]))[deal_id]
     version_at = {r.seq: r.version_no for r in (await repo.versions_for(session, [deal_id]))[deal_id]}
@@ -155,7 +157,7 @@ async def deal_events(session: AsyncSession, user: CurrentUser, deal_number: str
 
 
 async def deal_integrity(session: AsyncSession, user: CurrentUser, deal_number: str) -> IntegrityOut:
-    _, deal = await _visible(session, user, deal_number)
+    _, deal = await visible_deal(session, user, deal_number)
     rows = (
         (await session.execute(select(DealEvent).where(DealEvent.deal_id == deal.id).order_by(DealEvent.seq)))
         .scalars()

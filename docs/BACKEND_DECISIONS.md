@@ -93,3 +93,23 @@ this file together.
 | History notes | — | Kept in the section text ("(Amended by Stats. ...)"), excluded from subdivision spans | They date the text, and quotes never run into them. |
 | Embeddings | mistral-embed in batches of 32 | Skipped with a warning when MISTRAL_API_KEY is missing; `dealtrace regwatch embed` fills them later; watchlist relevance falls back to a keyword score | Spec 15 phase 5 step 2. |
 | Routers | Routers call services; only repositories touch the database | RegWatch's read endpoints query in the router module | Kept small for now; moving them to `regwatch/repository.py` is listed for phase 11 hardening. |
+
+## Phase 6
+
+| Topic | Spec | Built | Why |
+|---|---|---|---|
+| Gold-card data | Catalog 5.3 | VEHICLE_SELECTED gains fuel_type, has_catalytic_converter and history; Coverage gains the product flags the gold cards read; PRODUCT_MENU_PRESENTED gains compares_lower_payment; the projector mirrors apr, term_months, down_payment, products_total, fees_total and total_price at the top of the state | The gold cards read these paths (state.products_total and others). Listed in BACKEND_SPEC 5.3 "Catalog additions". |
+| Hero deal | 22 events | 25 events: three clean disclosures (total price, add-ons not required, total of payments); no lower-payment warning, because its menu compares a lower payment | The hero is the payment-masking case; the law card CA.CARS.LOWER_PAYMENT_WARNING and the policy check both fire (user decision "Both"). |
+| Absent and missing | true / false / unknown | A product that is not on the deal makes a condition about it false (pass); a product that is there but lacks the field gives unknown (insufficient_data) | A rule about GAP must pass on a deal without GAP, and must not guess when the GAP's data is missing. |
+| changed_after | Changed after an event | Compared with the value at the anchor event, or with the first value set after it if it was not set yet; changes at or after CONTRACT_SIGNED are ignored | Finance terms arrive after PRICE_ACCEPTED; setting a value for the first time is not a change. |
+| Annual mileage | From calibration | 12,000 miles a year | The common lease and warranty estimate; gives the hero's 36-month overlap (DATA.md). |
+| Warranty left | Not given | A new vehicle has the full warranty (it starts at delivery); a used one loses the months since in-service and the miles on the odometer | The catalog has months, miles and in-service date. |
+| Depreciation | By condition and age from calibration | By make, model and trim from vehicle_catalog.csv (the generator's own rates); default 23% then 12.5% a year | The same rates that made the synthetic deals, so the simulation and the answer key agree. |
+| Transaction type | retail_installment, lease, cash | Cash when no APR was agreed or the signed contract has no finance terms; the catalog has no lease events | Derived from the events. |
+| Benefit verdicts | Simulators | Frontend bands kept (GAP by loan-to-value 0.9 and 0.8, VSC by warranty overlap 0 and 0.6); a simulated GAP payout of $0 always gives "Little or no benefit" | The UI reads the same as the prototype, and the simulator still decides the no-payout case. |
+| Semantic diff | DeepDiff | Plain comparison of the fields that move money (price, fees by code, products by id, APR, term, down payment) | Same result with less path parsing; each change gets its event and its monthly and total effect. |
+| Diff and graph endpoints | ?from&to, ?version | `diff?from&to` (default 1 and latest) also returns `semantic_changes`; `dependency-graph?from&version` | The frontend compares any two versions. |
+| Scheduling a new version | Older version gets effective_to on activation | It gets effective_to = the new effective_from when the new version is scheduled, and becomes superseded on activation | The database forbids overlapping in-force ranges, and scheduled already counts. |
+| Auto-rejection | AI draft failing schema or quotes | Only `ai_draft` versions are rejected automatically; gold and human drafts with a failing quote stay in draft | User instruction: a gold card with a <<PASTE>> quote stays in draft. |
+| Activation gate for policy rules | operative or effective | The internal policy's `adopted` status also counts as in force | Policy-lane rules cite DEALTRACE_POLICY_v1 (commit 3/3). |
+

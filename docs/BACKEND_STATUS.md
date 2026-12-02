@@ -12,6 +12,7 @@ the "Done when" checks that need the running stack are listed here and run in on
 | 3 Event store and finance engine | phase 3 | done (hero v1-v3 via projector, finance cross-check) | pending |
 | 4 Ingestion, simulator, seed, deal API | phase 4 | done (both batches regenerated in catalog format; 53/53 and 52/52 checks) | pending |
 | 5 RegWatch ingestion and legal status | phase 5 | done (22 official documents fetched into data/regwatch_seed; parsing and sections checked offline) | pending |
+| 6 Rule engine, diff, benefit | phase 6 (1/3), (2/3) | in progress: data additions, check library, evaluator, quote verifier, state machine, diff, benefit, what-if and graph endpoints done (225 unit tests); gold-card loading and the policy lane are next | pending |
 
 ## Pending Docker pass
 
@@ -54,3 +55,9 @@ Phase 5 items to confirm:
 
 Team tasks (spec 16): check each text in `backend/data/regwatch_seed/` against leginfo and the Federal Registe
 and confirm the retrieval dates in `manifest.yaml`; confirm which version of §2982, §2985.8 and §11709.2 is which.
+
+Phase 6 items to confirm:
+- `GET /api/v1/deals/DT-10482/diff?from=1&to=3`, `/benefit-checks`, `POST /what-if` and
+  `/dependency-graph?from=2&version=3` against the seeded database; the numbers are unit-tested on the projector.
+- Rule version transitions against Postgres: the overlap exclusion when a new version is scheduled while an older
+  one is active, the definition-frozen trigger, audit rows and the `rule.version_activated` outbox row.
