@@ -2,7 +2,7 @@
   "card": {
     "rule_key": "DT.POLICY.PAYMENT_MASKING",
     "title": "Term extended to hide a higher total cost",
-    "summary": "Flags a term extension without a recorded reason, after acceptance, that keeps the payment within 4% of the first agreed payment while products raise the total of payments by more than $3,000.",
+    "summary": "Flags a term extension after acceptance, with products added, that keeps the payment within 4% of the first agreed payment while the total of payments rises by more than $3,000, whatever reason is recorded.",
     "jurisdiction": "POLICY",
     "category": "financing",
     "applies_to": {
@@ -40,15 +40,6 @@
             "type": "PRICE_ACCEPTED"
           },
           "change": "increase"
-        },
-        {
-          "op": "event_present",
-          "event": {
-            "type": "TERM_CHANGED",
-            "where": {
-              "reason_code": null
-            }
-          }
         },
         {
           "op": "temporal_order",
@@ -97,7 +88,7 @@
     "finding": {
       "label": "Policy check – review recommended",
       "title_template": "Term extended to hide a higher total cost",
-      "explanation_template": "The term was extended to {state.term_months} months after acceptance; the payment stayed near {computed.v1_monthly_payment} while the total of payments rose {computed.total_of_payments_change_since_v1}.",
+      "explanation_template": "The term was extended to {state.term_months} months after acceptance while products were added; the payment stayed near {computed.v1_monthly_payment} while the total of payments rose {computed.total_of_payments_change_since_v1}. Any reason code recorded on the term change is shown in the evidence.",
       "evidence": [
         "events.TERM_CHANGED",
         "events.PRODUCT_ADDED",
@@ -115,7 +106,7 @@
       {
         "document_external_id": "DT-POLICY-v1",
         "section_ref": "§7",
-        "quote": "A longer term that the customer asked for is allowed when the change records that reason."
+        "quote": "This applies whatever reason code the change records; a recorded reason is shown to the reviewer."
       }
     ],
     "not_checkable": [
@@ -136,12 +127,12 @@
     {
       "name": "term_extended_without_products",
       "expected": "no_fire",
-      "given": "Term 60 to 72 months at the customer's request; no products."
+      "given": "Term 60 to 72 months at the customer's request; no products added. Not masking."
     },
     {
       "name": "customer_asked_for_longer_term",
-      "expected": "no_fire",
-      "given": "VSC $2,400 and GAP $900 added; term 60 to 72 months with reason customer_request."
+      "expected": "fire",
+      "given": "VSC $2,400 and GAP $900 added; term 60 to 72 months with reason customer_request. Still masking: the reason lowers the priority score's confidence and is shown in the evidence."
     },
     {
       "name": "products_without_term_change",
@@ -165,6 +156,7 @@
     "verified_by": [],
     "verified_on": null,
     "legal_basis": "Internal best-practice policy, not law: docs/policies/DEALTRACE_POLICY_v1.md",
-    "interpretive": false
+    "interpretive": false,
+    "design_note": "User decision 2026-12-02: a reason code never switches the check off (a dealer could type one to avoid it). A present reason lowers the confidence factor in the priority score."
   }
 }

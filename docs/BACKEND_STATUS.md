@@ -12,7 +12,7 @@ the "Done when" checks that need the running stack are listed here and run in on
 | 3 Event store and finance engine | phase 3 | done (hero v1-v3 via projector, finance cross-check) | pending |
 | 4 Ingestion, simulator, seed, deal API | phase 4 | done (both batches regenerated in catalog format; 53/53 and 52/52 checks) | pending |
 | 5 RegWatch ingestion and legal status | phase 5 | done (22 official documents fetched into data/regwatch_seed; parsing and sections checked offline) | pending |
-| 6 Rule engine, diff, benefit | phase 6 (1/3), (2/3), (3/3) | done: 17 cards (10 law, 7 policy), 92 fixture tests, 12 gold quotes verified against the stored leginfo text, benchmark on both batches with no missed issue (325 unit tests) | pending |
+| 6 Rule engine, diff, benefit | phase 6 (1/3)-(3/3), review fixes | done: 17 cards (9 law, 8 policy), 93 fixture tests, 10 gold quotes verified against the stored leginfo text, benchmark recorded in SYNTHETIC_DATA_SPEC 9.5 (326 unit tests) | pending |
 
 ## Pending Docker pass
 
@@ -61,7 +61,7 @@ Phase 6 items to confirm:
   `/dependency-graph?from=2&version=3` against the seeded database; the numbers are unit-tested on the projector.
 - Rule version transitions against Postgres: the overlap exclusion when a new version is scheduled while an older
   one is active, the definition-frozen trigger, audit rows and the `rule.version_activated` outbox row.
-- `tests/integration/test_load_gold.py`: migration 0014 on Postgres, then `rules load-gold`: 13 cards reach in_review,
+- `tests/integration/test_load_gold.py`: migration 0014 on Postgres, then `rules load-gold`: 13 cards reach in_review (5 law, 8 policy),
   the four <<PASTE>> cards stay in draft with 5 quote mismatches, the policy document is adopted, nothing is approved,
   and a second load changes nothing.
 - `make up && make seed`, then inside the api container: `dealtrace rules load-gold --by priya.shah@harborline.example`
@@ -69,6 +69,6 @@ Phase 6 items to confirm:
 
 Team tasks (phase 6): paste the official text into the five <<PASTE>> quotes (§1784.41(b), (c)(1), (d), §1784.43(a)(1)(A),
 (b)); two people verify each gold card and each policy card (README checklist); answer the review questions on
-GAP_NO_POSSIBLE_PAYOUT, PAINT_PROTECTION_VOIDS_WARRANTY and THREE_DAY_CANCEL_NOTICE; read the policy document
+(answered 2026-12-02: GAP moved to the policy lane, paint needs warranty left, 3-day uses vehicle price); read the policy document
 docs/policies/DEALTRACE_POLICY_v1.md.
 

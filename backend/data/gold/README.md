@@ -1,6 +1,6 @@
 # Gold rule cards v1 (DealTrace)
 
-These 10 cards are the gold set for the California CARS Act (Civ. Code Title 1.5B). They are used in two ways:
+These 9 cards are the gold set (the GAP card moved to the policy lane on 2026-12-02) for the California CARS Act (Civ. Code Title 1.5B). They are used in two ways:
 
 1. As the first real rule versions (loaded with `dealtrace rules load-gold`, origin `gold`).
 2. As the answer key that AI-drafted rule cards are scored against (`eval/draft_vs_gold.py`).
@@ -38,7 +38,7 @@ The quote verifier rejects any card that still contains a `<<PASTE …>>` placeh
 | CA.CARS.NITROGEN_LOW_PURITY | §1784.42(a)(1) | Filled, check against leginfo | No | | |
 | CA.CARS.PAINT_PROTECTION_VOIDS_WARRANTY | §1784.42(a)(7) | Filled, check against leginfo | No | | |
 | CA.CARS.VSC_VOID_PREEXISTING | §1784.42(a)(4) | Filled, check against leginfo | Yes (uses a proxy) | | |
-| CA.CARS.GAP_NO_POSSIBLE_PAYOUT | §1784.42(a), (c) | Filled, check against leginfo | Yes (needs a decision) | | |
+| ~~CA.CARS.GAP_NO_POSSIBLE_PAYOUT~~ | moved | Now DT.POLICY.GAP_NO_POSSIBLE_PAYOUT in data/policy_cards (team decision 2026-12-02; §1784.42(a), (c) are context only) | | | |
 | CA.CARS.ADDON_NOT_REQUIRED_DISCLOSURE | §1784.41(b) | **Paste needed** | No | | |
 | CA.CARS.TOTAL_OF_PAYMENTS_DISCLOSURE | §1784.41(c)(1) | **Paste needed** | No | | |
 | CA.CARS.LOWER_PAYMENT_WARNING | §1784.41(d) | **Paste needed** | No | | |

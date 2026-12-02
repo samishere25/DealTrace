@@ -17,12 +17,15 @@ from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
+from zoneinfo import ZoneInfo
 
+from app.benefit.warranty import warranty_left
 from app.core.clock import isoformat_z
 from app.core.money import money_str, rate_str
 from app.finance.calc import FinanceInputs, compute
 
 State = dict[str, Any]
+PT = ZoneInfo("America/Los_Angeles")
 
 # Which material "kind" each event belongs to; agreement covers acceptance and the first finance terms.
 MATERIAL_KIND: dict[str, str] = {
@@ -153,6 +156,10 @@ def apply(state: State, event: ProjectorEvent) -> Projection:
         s.update(customer_initials=p["customer_initials"], state_code=p["state_code"])
     elif t == "VEHICLE_SELECTED":
         s["vehicle"] = dict(p)
+        # Rule cards read state.vehicle.warranty_basic_remaining_months (the basic warranty left on the day selected).
+        s["vehicle"]["warranty_basic_remaining_months"] = warranty_left(
+            p, event.occurred_at.astimezone(PT).date()
+        ).months
         if p.get("condition") == "new" and p.get("history") is None:
             # A new vehicle has no prior crash, flood or mechanical history: record that as false, not unknown.
             s["vehicle"]["history"] = {

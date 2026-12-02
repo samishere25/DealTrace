@@ -135,6 +135,7 @@
     "review_question": "Which amount does the $50,000 limit use (vehicle price, total price or cash price)? Set state.vehicle_price accordingly.",
     "data_needed": [
       "DOCUMENT_ATTACHED.doc_type = three_day_cancel_notice"
-    ]
+    ],
+    "review_answer": "Team decision 2026-12-02: keep state.vehicle_price for the $50,000 limit. The Act's \"total price\" excludes taxes and fees, and the dataset has no dealer-installed items, so the vehicle price is that amount here. Revisit if dealer-installed items are added."
   }
 }

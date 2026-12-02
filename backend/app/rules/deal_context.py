@@ -4,7 +4,6 @@ values, and the benefit simulators fed from the deal itself."""
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from typing import Any
@@ -12,38 +11,11 @@ from typing import Any
 from app.benefit import gap as gap_sim
 from app.benefit import vsc as vsc_sim
 from app.benefit.depreciation import rates_for
+from app.benefit.warranty import WarrantyLeft, warranty_left
 from app.core.money import money_str
 from app.events.projector import Projection, ProjectorEvent, replay
 from app.rules.check_library.context import DealContext, Event
 from app.rules.evaluator import PT, DealFacts, facts_from_state
-
-
-@dataclass(frozen=True)
-class WarrantyLeft:
-    months: int | None
-    miles: int | None
-
-
-def _months_between(start: date, end: date) -> int:
-    return max(0, (end.year - start.year) * 12 + end.month - start.month - (1 if end.day < start.day else 0))
-
-
-def warranty_left(vehicle: dict[str, Any], on: date) -> WarrantyLeft:
-    """Remaining manufacturer warranty on the deal date.
-
-    With an in_service_date, months and miles are the warranty's full terms: a new vehicle has all of them (the
-    warranty starts at delivery), a used one loses the months since in-service and the miles on the odometer.
-    Without one, the DMS recorded what is left (the synthetic generator does this), and the values are used as given.
-    """
-    w = vehicle.get("manufacturer_warranty") or {}
-    if not w:
-        return WarrantyLeft(None, None)
-    months, miles = int(w["months"]), int(w["miles"])
-    start = w.get("in_service_date")
-    if start is None or vehicle.get("condition") == "new":
-        return WarrantyLeft(months, miles)
-    elapsed = _months_between(date.fromisoformat(str(start)), on)
-    return WarrantyLeft(max(0, months - elapsed), max(0, miles - int(vehicle.get("odometer") or 0)))
 
 
 def _product(state: dict[str, Any], product_type: str) -> dict[str, Any] | None:
@@ -140,3 +112,6 @@ def build(
         outlier=outlier or (lambda _t: None),
     )
     return ctx, facts
+
+
+__all__ = ["WarrantyLeft", "benefit_provider", "build", "since_first_agreed", "warranty_left"]

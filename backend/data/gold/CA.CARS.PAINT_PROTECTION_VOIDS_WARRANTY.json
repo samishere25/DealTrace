@@ -26,10 +26,21 @@
       "products[APPEARANCE].coverage.voids_paint_warranty"
     ],
     "check": {
-      "op": "threshold",
-      "path": "products[APPEARANCE].coverage.voids_paint_warranty",
-      "cmp": "==",
-      "value": true
+      "op": "all",
+      "of": [
+        {
+          "op": "threshold",
+          "path": "products[APPEARANCE].coverage.voids_paint_warranty",
+          "cmp": "==",
+          "value": true
+        },
+        {
+          "op": "threshold",
+          "path": "state.vehicle.warranty_basic_remaining_months",
+          "cmp": ">",
+          "value": 0
+        }
+      ]
     },
     "severity": "high",
     "exposure": {
@@ -78,6 +89,11 @@
       "given": "APPEARANCE product with voids_paint_warranty = false."
     },
     {
+      "name": "protection_voids_expired_warranty",
+      "expected": "no_fire",
+      "given": "Used vehicle whose manufacturer warranty has expired; APPEARANCE product with voids_paint_warranty = true."
+    },
+    {
       "name": "no_appearance_product",
       "expected": "no_fire",
       "given": "No APPEARANCE product on the deal."
@@ -98,6 +114,7 @@
     "data_needed": [
       "PRODUCT_ADDED.coverage.voids_paint_warranty (APPEARANCE)"
     ],
-    "review_question": "Should the card also require that a manufacturer paint warranty is still in force?"
+    "review_question": "Should the card also require that a manufacturer paint warranty is still in force?",
+    "review_answer": "Team decision 2026-12-02: yes. The card also requires state.vehicle.warranty_basic_remaining_months > 0; with no warranty left there is nothing to void."
   }
 }

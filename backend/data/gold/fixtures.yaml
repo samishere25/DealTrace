@@ -52,28 +52,6 @@ CA.CARS.EV_OIL_CHANGE:
     vehicle: {fuel_type: ev, has_catalytic_converter: false, gvwr_lbs: 10500}
     products: [{type: MAINTENANCE, price: "949.00", term_months: 36, coverage: {oil_changes: true}}]
 
-CA.CARS.GAP_NO_POSSIBLE_PAYOUT:
-  gap_ltv_0_70:
-    ltv: "0.70"
-    term_months: 60
-    products: [{type: GAP, price: "900.00", term_months: 60, coverage: {max_benefit: "50000.00"}}]
-  gap_ltv_0_80:
-    ltv: "0.80"
-    term_months: 60
-    products: [{type: GAP, price: "900.00", term_months: 60, coverage: {max_benefit: "50000.00"}}]
-  gap_ltv_1_20:
-    vehicle_price: "36000.00"
-    ltv: "1.20"
-    term_months: 72
-    products: [{type: GAP, price: "900.00", term_months: 72, coverage: {max_benefit: "50000.00"}}]
-  no_gap:
-    ltv: "0.70"
-    menu: null
-  missing_book_value:
-    vehicle: {book_value: null}
-    vehicle_price: "30000.00"
-    products: [{type: GAP, price: "900.00", term_months: 60, coverage: {max_benefit: "50000.00"}}]
-
 CA.CARS.LOWER_PAYMENT_WARNING:
   longer_term_option_no_warning:
     term_months: 72
@@ -112,6 +90,9 @@ CA.CARS.PAINT_PROTECTION_VOIDS_WARRANTY:
       year: 2025
       odometer: 14000
       manufacturer_warranty: {months: 36, miles: 36000, in_service_date: "2025-06-01"}
+    products: [{type: APPEARANCE, price: "799.00", coverage: {voids_paint_warranty: true}}]
+  protection_voids_expired_warranty:
+    vehicle: {condition: used}
     products: [{type: APPEARANCE, price: "799.00", coverage: {voids_paint_warranty: true}}]
   protection_safe_for_warranty:
     products: [{type: APPEARANCE, price: "799.00", coverage: {voids_paint_warranty: false}}]

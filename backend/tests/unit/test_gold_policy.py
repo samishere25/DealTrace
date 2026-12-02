@@ -31,7 +31,7 @@ REPO = Path(__file__).resolve().parents[3]
 def test_seventeen_cards_in_two_lanes() -> None:
     keys = {f.card.rule_key for f in CARDS}
     assert len(keys) == 17
-    assert sum(f.card.is_policy for f in CARDS) == 7
+    assert sum(f.card.is_policy for f in CARDS) == 8
     for f in CARDS:
         assert f.card.finding.label == (cs.POLICY_LABEL if f.card.is_policy else cs.LAW_LABEL)
         assert f.problems == [], f.card.rule_key
@@ -85,7 +85,7 @@ def test_gold_quotes_match_the_stored_official_text() -> None:
             r = verify(c.quote, found.get(c.section_ref))
             assert r.verification == "verified", (f.card.rule_key, c.section_ref, r.reason)
             verified += 1
-    assert verified == 12
+    assert verified == 10
 
 
 # --- the policy document -------------------------------------------------------------------------
@@ -107,7 +107,7 @@ def test_policy_document_copies_are_identical_and_labelled() -> None:
 
 def test_policy_sections_and_every_policy_quote_verifies() -> None:
     sections = policy_sections()
-    assert sorted(sections) == [f"§{n}" for n in range(1, 8)]
+    assert sorted(sections) == [f"§{n}" for n in range(1, 9)]
     for f in CARDS:
         if not f.card.is_policy:
             continue

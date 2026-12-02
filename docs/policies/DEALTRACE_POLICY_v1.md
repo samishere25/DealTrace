@@ -42,6 +42,14 @@ Why: during the overlap the manufacturer already pays for covered repairs, so th
 
 ## §7. Payment masking
 
-After the price is accepted, the loan term must not be extended to keep the monthly payment within 4% of the first agreed payment while the total of payments rises by more than $3,000. A longer term that the customer asked for is allowed when the change records that reason.
+After the price is accepted, the loan term must not be extended to keep the monthly payment within 4% of the first agreed payment while the total of payments rises by more than $3,000. This applies whatever reason code the change records; a recorded reason is shown to the reviewer.
 
 Why: presenting a steady monthly payment hides how much more the customer will pay in total.
+
+## §8. GAP that cannot pay out
+
+A GAP waiver must not be sold when, under the depreciation assumptions DealTrace uses for the vehicle, it cannot pay out in any month of the loan. The simulation compares the loan balance with the vehicle's value for every month of the term.
+
+Context, not the basis of this check: Civil Code §1784.42(a) bars charging for an add-on product that gives the buyer no benefit, and §1784.42(c) addresses GAP. Whether a GAP that cannot pay out under these assumptions falls under that section is not settled, so DealTrace treats it as a policy check.
+
+Why: a GAP waiver that cannot pay out costs the customer money for protection they will not receive.

@@ -1,4 +1,4 @@
-"""Phase 6 "Done when" against real Postgres: `rules load-gold` stores 17 cards (10 law, 7 policy) as origin=gold
+"""Phase 6 "Done when" against real Postgres: `rules load-gold` stores 17 cards (9 law, 8 policy) as origin=gold
 versions; cards whose quotes verify and whose tests pass reach in_review, the four <<PASTE>> cards stay in draft,
 nothing is approved, the policy document is adopted, and a second load changes nothing."""
 

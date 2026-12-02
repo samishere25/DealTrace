@@ -20,7 +20,7 @@ RULE = {
     "missing_reason": "DT.POLICY.RATE_CHANGE_NO_REASON",
     "duplicate_coverage": "DT.POLICY.DUPLICATE_COVERAGE",
     "warranty_overlap": "DT.POLICY.VSC_WARRANTY_OVERLAP",
-    "gap_no_benefit": "CA.CARS.GAP_NO_POSSIBLE_PAYOUT",
+    "gap_no_benefit": "DT.POLICY.GAP_NO_POSSIBLE_PAYOUT",  # policy lane (team decision 2026-12-02)
     "missing_disclosure": "CA.CARS.ADDON_NOT_REQUIRED_DISCLOSURE",  # by variant, see DISCLOSURE_RULE
     "price_outlier": None,
     "ev_oil_change": "CA.CARS.EV_OIL_CHANGE",
@@ -47,7 +47,7 @@ GROUP_A = {"late_add_on", "payment_masking", "duplicate_coverage", "gap_no_benef
 GROUP_B = {"fee_after_acceptance", "rate_after_approval", "missing_reason", "missing_disclosure"}
 # Issues judged by the CARS Act (operative 2026-10-01): earlier deals are labelled not_in_effect. Policy checks
 # apply to every deal (the internal policy was adopted 2026-01-01).
-CARS_TYPES = {"payment_masking", "gap_no_benefit", "missing_disclosure", "ev_oil_change", "cat_marking_no_converter",
+CARS_TYPES = {"payment_masking", "missing_disclosure", "ev_oil_change", "cat_marking_no_converter",
               "nitrogen_low_purity", "paint_voids_warranty", "vsc_void_preexisting", "cancel_notice_missing"}
 VARIANTS = {
     "late_add_on": [("after_terms", 0.6), ("no_consent", 0.4)],
