@@ -585,7 +585,7 @@ export type IngestResult = {
 }
 
 export type IntegrationsOut = {
-  mistral: boolean
+  gemini: boolean
   model: string
   openstates: boolean
   regwatch_mode: string

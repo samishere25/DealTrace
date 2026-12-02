@@ -8,21 +8,21 @@ def _settings(**env: str) -> Settings:
 
 
 def test_defaults_are_safe_without_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    for name in ("MISTRAL_MODEL", "MISTRAL_CHAT_MODEL", "REGWATCH_MODE"):
+    for name in ("GEMINI_API_KEY", "GEMINI_CHAT_MODEL", "GEMINI_EMBED_MODEL", "REGWATCH_MODE"):
         monkeypatch.delenv(name, raising=False)
     s = _settings()
     assert s.regwatch_mode == "replay"
     assert s.llm_cache_mode == "off"
-    assert s.mistral_chat_model == "mistral-small-latest"
-    assert s.mistral_api_key is None
+    assert (s.gemini_chat_model, s.gemini_embed_model) == ("gemini-2.5-flash", "gemini-embedding-001")
+    assert s.gemini_api_key is None
 
 
-def test_prototype_mistral_model_is_a_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("MISTRAL_CHAT_MODEL", raising=False)
-    monkeypatch.setenv("MISTRAL_MODEL", "mistral-medium-latest")
-    assert _settings().mistral_chat_model == "mistral-medium-latest"
-    monkeypatch.setenv("MISTRAL_CHAT_MODEL", "mistral-small-latest")
-    assert _settings().mistral_chat_model == "mistral-small-latest"
+def test_gemini_settings_come_from_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GEMINI_CHAT_MODEL", "gemini-2.5-pro")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key-not-real")
+    s = _settings()
+    assert s.gemini_chat_model == "gemini-2.5-pro"
+    assert s.gemini_api_key is not None and "test-key-not-real" not in repr(s)
 
 
 def test_secrets_do_not_print(monkeypatch: pytest.MonkeyPatch) -> None:

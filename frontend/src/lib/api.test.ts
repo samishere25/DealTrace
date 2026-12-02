@@ -325,7 +325,7 @@ describe('assistant stream', () => {
       'event: tool\ndata: {"name":"get_findings","label":"Reading findings"}\n\n',
       'event: token\ndata: {"text":"Two open "}\n\nevent: tok',
       'en\ndata: {"text":"findings."}\n\n',
-      'event: done\ndata: {"model":"mistral-medium-latest","latency_ms":1400,"tools_used":["get_findings"],"source":"live"}\n\n',
+      'event: done\ndata: {"model":"gemini-2.5-flash","latency_ms":1400,"tools_used":["get_findings"],"source":"live"}\n\n',
       'event: saved\ndata: {"thread_id":"t-1"}\n\n',
     ]
     install({
@@ -347,9 +347,23 @@ describe('assistant stream', () => {
       { type: 'tool', name: 'get_findings', label: 'Reading findings' },
       { type: 'token', text: 'Two open ' },
       { type: 'token', text: 'findings.' },
-      { type: 'done', model: 'mistral-medium-latest', latency_ms: 1400, tools_used: ['get_findings'], source: 'live' },
+      { type: 'done', model: 'gemini-2.5-flash', latency_ms: 1400, tools_used: ['get_findings'], source: 'live' },
       { type: 'saved', thread_id: 't-1' },
     ])
+  })
+
+  it('rejects with the server message when Gemini cannot answer', async () => {
+    install({
+      'POST /api/v1/deals/DT-10482/agent-summary': () =>
+        new Response('event: error\ndata: {"message":"Gemini could not answer: 429 RESOURCE_EXHAUSTED"}\n\n', {
+          headers: { 'Content-Type': 'text/event-stream' },
+        }),
+    })
+    const seen: unknown[] = []
+    await expect(api.streamAssistant('DT-10482', null, null, (e) => seen.push(e))).rejects.toMatchObject({
+      message: 'Gemini could not answer: 429 RESOURCE_EXHAUSTED',
+    })
+    expect(seen).toEqual([])
   })
 
   it('asks for the case summary when there is no question', async () => {

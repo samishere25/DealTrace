@@ -32,7 +32,7 @@ function AssistantBody({ deal, findings, onClose, onSource }: BodyProps) {
   const summaryText = summary?.role === 'assistant' && summary.status === 'done' ? summary.text : ''
   const targets = useMemo(() => suggestedActionTargets(suggestedSteps(summaryText), findings), [summaryText, findings])
 
-  // The header badge follows the latest finished answer: live model, cached answer or the record-based fallback.
+  // The header badge follows the latest finished answer: live Gemini answer or a cached one.
   const last = [...messages].reverse().find((m) => m.role === 'assistant' && m.status === 'done')
   const lastSource = last?.role === 'assistant' ? last.source : undefined
   const lastModel = last?.role === 'assistant' ? last.model : undefined
@@ -112,8 +112,8 @@ interface ReviewAssistantProps {
 }
 
 /**
- * The review assistant. A 480px right sheet: the backend drafts a case summary with read-only tools and answers
- * follow-ups, streamed as they are written. It cites the record and cannot change deals; a person decides.
+ * The review assistant. A 480px right sheet: Gemini on the backend drafts a case summary with read-only tools and
+ * answers follow-ups, streamed as they are written. It cites the record and cannot change deals; a person decides.
  */
 export function ReviewAssistant({ dealId, open, onOpenChange }: ReviewAssistantProps) {
   const detail = useDealDetail(dealId)

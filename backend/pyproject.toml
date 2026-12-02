@@ -35,7 +35,6 @@ dependencies = [
     "pdfplumber>=0.11",
     "feedparser>=6.0",
     # AI
-    "langchain-mistralai>=0.2",
     "langgraph>=0.2",
     # ML and data (xgboost-cpu is the official CPU-only XGBoost wheel, same `xgboost` import)
     "scikit-learn>=1.5",
@@ -59,6 +58,7 @@ dependencies = [
     "structlog>=24.4",
     "pyarrow>=26.0.1",
     "pyyaml>=6.0.4",
+    "langchain-google-genai>=3",
 ]
 
 [project.scripts]

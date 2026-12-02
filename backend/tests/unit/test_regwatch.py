@@ -221,7 +221,7 @@ def test_relevance_falls_back_to_keywords_when_the_embedding_service_fails() -> 
     from app.regwatch.embed import relevance
 
     class Refusing:
-        model = "mistral-embed"
+        model = "gemini-embedding-001"
 
         def embed(self, texts: list[str]) -> list[list[float]]:
             raise RuntimeError("402 Payment Required")

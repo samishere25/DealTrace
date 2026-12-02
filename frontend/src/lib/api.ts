@@ -315,7 +315,7 @@ export function lenders(): Promise<Lender[]> {
   return lendersCached()
 }
 
-/** What the server is connected to (the model, Open States) and its modes. Never includes a key. */
+/** What the server is connected to (Gemini, Open States) and its modes. Never includes a key. */
 export function integrations(): Promise<G.IntegrationsOut> {
   return get<G.IntegrationsOut>('/integrations/status')
 }
@@ -519,12 +519,13 @@ export function deleteBranch(id: string): Promise<void> {
 export type AssistantEvent =
   | { type: 'tool'; name: string; label: string }
   | { type: 'token'; text: string }
-  | { type: 'done'; model: string | null; latency_ms: number; tools_used: string[]; source: 'live' | 'cached' | 'fallback' }
+  | { type: 'done'; model: string | null; latency_ms: number; tools_used: string[]; source: 'live' | 'cached' }
   | { type: 'saved'; thread_id: string }
 
 /**
- * Streams the case summary (no question) or an answer to a follow-up question about a deal. The model runs on the
- * backend with read-only tools; each exchange is saved to the deal's assistant thread.
+ * Streams the case summary (no question) or an answer to a follow-up question about a deal. Gemini runs on the
+ * backend with read-only tools; each exchange is saved to the deal's assistant thread. When the model cannot answer
+ * the stream ends with an `error` event, which rejects with its message (there is no substitute answer).
  */
 export async function streamAssistant(
   dealId: string,
@@ -538,6 +539,7 @@ export async function streamAssistant(
       ? `/deals/${encodeURIComponent(dealId)}/agent-summary`
       : `/deals/${encodeURIComponent(dealId)}/assistant/messages`
   const body = question === null ? {} : { message: question, thread_id: threadId }
+  let failure: string | null = null
   await postStream(
     path,
     body,
@@ -551,12 +553,14 @@ export async function streamAssistant(
           model: typeof d.model === 'string' ? d.model : null,
           latency_ms: Number(d.latency_ms ?? 0),
           tools_used: Array.isArray(d.tools_used) ? d.tools_used.map(String) : [],
-          source: d.source === 'live' || d.source === 'cached' ? d.source : 'fallback',
+          source: d.source === 'cached' ? 'cached' : 'live',
         })
       } else if (event === 'saved') onEvent({ type: 'saved', thread_id: String(d.thread_id ?? '') })
+      else if (event === 'error') failure = String(d.message ?? 'The assistant could not answer.')
     },
     signal,
   )
+  if (failure !== null) throw new ApiError({ code: 'SERVER', message: failure })
 }
 
 /* ------------------------------------------------------------------ */

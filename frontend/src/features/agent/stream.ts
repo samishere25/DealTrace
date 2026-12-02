@@ -1,7 +1,7 @@
 /**
  * Helpers for the review assistant's answers. The answers themselves stream from the backend (src/lib/api.ts,
  * streamAssistant): tool steps first, then the text, then a done event naming the model and whether the answer was
- * live, cached or the record-based fallback.
+ * live or cached. When Gemini cannot answer the stream ends in an error instead.
  */
 
 export type { AssistantEvent } from '@/lib/api'
@@ -24,17 +24,15 @@ export function suggestedSteps(markdown: string): string[] {
   return out
 }
 
-export type AnswerSource = 'live' | 'cached' | 'fallback'
+export type AnswerSource = 'live' | 'cached'
 
 /** How an answer was produced, for the badge in the panel header. */
 export function sourceLabel(source: AnswerSource | undefined, model: string | null | undefined): string {
   switch (source) {
     case 'live':
-      return model ? `Live model · ${model}` : 'Live model'
+      return model ? `Gemini · ${model}` : 'Gemini'
     case 'cached':
       return 'Cached answer'
-    case 'fallback':
-      return 'Model unavailable · built from the deal record'
     default:
       return 'Connecting'
   }

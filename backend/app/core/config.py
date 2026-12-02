@@ -5,7 +5,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import AliasChoices, Field, SecretStr
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 APP_VERSION = "0.1.0"
@@ -43,13 +43,10 @@ class Settings(BaseSettings):
     login_lockout_failures: int = 10
     login_lockout_minutes: int = 15
 
-    mistral_api_key: SecretStr | None = None
-    # MISTRAL_MODEL is the prototype's name and is still read as a fallback.
-    mistral_chat_model: str = Field(
-        default="mistral-small-latest",
-        validation_alias=AliasChoices("MISTRAL_CHAT_MODEL", "MISTRAL_MODEL"),
-    )
-    mistral_embed_model: str = "mistral-embed"
+    # Google Gemini: chat (drafting, threshold rationales, the review assistant) and embeddings.
+    gemini_api_key: SecretStr | None = None
+    gemini_chat_model: str = "gemini-2.5-flash"
+    gemini_embed_model: str = "gemini-embedding-001"
     openstates_api_key: SecretStr | None = None
 
     ingest_api_key: SecretStr = SecretStr("")

@@ -146,13 +146,13 @@ function IntegrationsCard() {
       ) : (
         <ul className="divide-y">
           <IntegrationRow
-            label="Review assistant"
-            ok={status.data.mistral}
-            state={status.data.mistral ? `Live model · ${status.data.model}` : 'No model key'}
+            label="Gemini"
+            ok={status.data.gemini}
+            state={status.data.gemini ? status.data.model : 'No key'}
             detail={
-              status.data.mistral
-                ? `Answers stream from ${status.data.model} with read-only tools. Answer cache: ${status.data.llm_cache_mode}.`
-                : 'MISTRAL_API_KEY is not set: the assistant answers from the deal record only (shown as a fallback answer).'
+              status.data.gemini
+                ? `The review assistant, rule drafting and law-text embeddings use ${status.data.model}. Answer cache: ${status.data.llm_cache_mode}.`
+                : 'GEMINI_API_KEY is not set in backend/.env: the review assistant and rule drafting are off.'
             }
           />
           <IntegrationRow

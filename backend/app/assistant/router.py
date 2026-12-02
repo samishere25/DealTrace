@@ -47,7 +47,7 @@ class MessageOut(BaseModel):
 
 
 class IntegrationsOut(BaseModel):
-    mistral: bool
+    gemini: bool
     model: str
     openstates: bool
     regwatch_mode: str
@@ -72,6 +72,8 @@ async def _stream(
         async for event in graph.answer(question, Ctx(ro, user, deal_number), graph.backend_from_settings(),
                                         mode=settings.llm_cache_mode, exchange=ex):  # fmt: skip
             yield event.sse()
+    if ex.error:  # nothing was answered, so nothing is saved
+        return
     async with tenant_session(group) as s:
         thread = await s.get(AssistantThread, thread_id) if thread_id else None
         if thread is None:
@@ -125,6 +127,6 @@ async def history(deal_id: str, user: User, db: TenantDb) -> list[MessageOut]:
 async def integrations(user: Reader) -> IntegrationsOut:
     """Which outside services are configured. Never returns a key."""
     s = get_settings()
-    return IntegrationsOut(mistral=bool(s.mistral_api_key and s.mistral_api_key.get_secret_value()), model=s.mistral_chat_model,
+    return IntegrationsOut(gemini=bool(s.gemini_api_key and s.gemini_api_key.get_secret_value()), model=s.gemini_chat_model,
                            openstates=bool(s.openstates_api_key and s.openstates_api_key.get_secret_value()),
                            regwatch_mode=s.regwatch_mode, llm_cache_mode=s.llm_cache_mode)  # fmt: skip

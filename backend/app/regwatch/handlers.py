@@ -55,7 +55,7 @@ def on_sections_ready(session: Session, payload: dict[str, Any], dealer_group_id
                 section.id,
                 chat=chat,
                 mode=settings.llm_cache_mode,
-                model=settings.mistral_chat_model,
+                model=settings.gemini_chat_model,
             )
         except (llm.MissingApiKey, llm.CacheMiss) as exc:
             log.warning("drafting_stopped", reason=exc.message, section=section.section_ref)

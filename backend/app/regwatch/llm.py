@@ -1,5 +1,5 @@
-"""Chat model access for drafting (spec 11.3, 14.4): Mistral through langchain-mistralai at temperature 0 with JSON
-output, behind a small interface so tests use a stub, and an answer cache keyed by input_sha256.
+"""Chat model access for drafting (spec 11.3, 14.4): Google Gemini through langchain-google-genai at temperature 0
+with JSON output, behind a small interface so tests use a stub, and an answer cache keyed by input_sha256.
 
 LLM_CACHE_MODE: off (always call), read (answers only from the cache; a miss is an error, no network), readwrite (use
 the cache, call on a miss and store the answer). The cache is files in data/llm_cache/<input_sha256>.json, so a
@@ -23,7 +23,7 @@ CacheMode = Literal["off", "read", "readwrite"]
 
 
 class MissingApiKey(ValidationFailed):
-    """Raised when a live call is needed and MISTRAL_API_KEY is empty. The user adds it to backend/.env themselves."""
+    """Raised when a live call is needed and GEMINI_API_KEY is empty. The user adds it to backend/.env themselves."""
 
 
 class CacheMiss(AppError):
@@ -46,22 +46,27 @@ class ChatModel(Protocol):
     def complete(self, system: str, user: str) -> Reply: ...
 
 
-class MistralChat:
-    """ChatMistralAI(model, temperature=0) asked for a JSON object."""
+class GeminiChat:
+    """ChatGoogleGenerativeAI(model, temperature=0) asked for a JSON object."""
 
-    def __init__(self, model: str, api_key: str) -> None:
-        from langchain_mistralai import ChatMistralAI
+    def __init__(self, model: str, api_key: str, timeout_s: int = 60) -> None:
+        from langchain_google_genai import ChatGoogleGenerativeAI
 
         self.model = model
-        self._llm = ChatMistralAI(model_name=model, temperature=0, api_key=api_key).bind(
-            response_format={"type": "json_object"}
+        self._llm = ChatGoogleGenerativeAI(
+            model=model,
+            api_key=api_key,
+            temperature=0,
+            response_mime_type="application/json",
+            request_timeout=timeout_s,
+            max_retries=2,
         )
 
     def complete(self, system: str, user: str) -> Reply:
         t0 = time.monotonic()
         msg = self._llm.invoke([("system", system), ("human", user)])
         usage: dict[str, Any] = getattr(msg, "usage_metadata", None) or {}
-        text = msg.content if isinstance(msg.content, str) else json.dumps(msg.content)
+        text = msg.text if hasattr(msg, "text") and isinstance(msg.text, str) else str(msg.content)
         return Reply(
             text,
             self.model,
@@ -75,8 +80,8 @@ def chat_from_settings() -> ChatModel | None:
     from app.core.config import get_settings
 
     s = get_settings()
-    key = s.mistral_api_key.get_secret_value() if s.mistral_api_key else ""
-    return MistralChat(s.mistral_chat_model, key) if key else None
+    key = s.gemini_api_key.get_secret_value() if s.gemini_api_key else ""
+    return GeminiChat(s.gemini_chat_model, key) if key else None
 
 
 def prompt(name: str) -> tuple[str, str]:
@@ -106,7 +111,7 @@ def complete(chat: ChatModel | None, *, model: str, prompt_version: str, system:
         )
     if chat is None:
         raise MissingApiKey(
-            "MISTRAL_API_KEY is not set. Add it to backend/.env yourself (never paste it in chat), then run again."
+            "GEMINI_API_KEY is not set. Add it to backend/.env yourself (never paste it in chat), then run again."
         )
     reply = chat.complete(system, user)
     if mode == "readwrite":

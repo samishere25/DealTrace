@@ -1,6 +1,6 @@
 """`make secrets`: create backend/.env from .env.example and fill missing generated values.
 
-Only empty values are filled; existing values are kept. MISTRAL_API_KEY and OPENSTATES_API_KEY are never
+Only empty values are filled; existing values are kept. GEMINI_API_KEY and OPENSTATES_API_KEY are never
 touched. Values are never printed, only the names of the variables that were filled. Standard library only.
 """
 
@@ -16,7 +16,7 @@ BACKEND = Path(__file__).resolve().parent.parent
 EXAMPLE = BACKEND / ".env.example"
 ENV = BACKEND / ".env"
 
-NEVER_TOUCH = {"MISTRAL_API_KEY", "OPENSTATES_API_KEY"}
+NEVER_TOUCH = {"GEMINI_API_KEY", "OPENSTATES_API_KEY"}
 ROLES = {
     "OWNER": "dealtrace_owner",
     "APP": "dealtrace_app",

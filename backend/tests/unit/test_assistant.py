@@ -1,5 +1,5 @@
 """Phase 10: the assistant with a stubbed model and stubbed tools: tool sequence, SSE event format, banned-word rephrase,
-the fallback without a key, and the 50-row / 4,000-character limits."""
+an error (never a substitute answer) when the model cannot answer, and the 50-row / 4,000-character limits."""
 
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ def stub_tools(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
 
 
 class StubBackend:
-    model = "stub-mistral"
+    model = "stub-gemini"
 
     def __init__(self, texts: list[str]) -> None:
         self.texts = texts
@@ -91,33 +91,39 @@ def test_live_answer_streams_tools_then_tokens_then_done() -> None:
         "[F-2291] is a policy check"
     )
     done = events[-1].data
-    assert (
-        done["source"] == "live" and done["model"] == "stub-mistral" and done["tools_used"] == ex.tools_used
-    )
+    assert done["source"] == "live" and done["model"] == "stub-gemini" and done["tools_used"] == ex.tools_used
     sse = events[0].sse()
     assert sse.startswith("event: tool\ndata: {") and sse.endswith("\n\n")
 
 
-def test_banned_words_are_rephrased_once_then_fall_back() -> None:
+def test_banned_words_are_rephrased_once_then_the_turn_fails() -> None:
     once = StubBackend(["This looks like fraud.", "This needs review."])
     events, _ = run("Why was F-2291 flagged?", once)
     assert once.rephrased == 1 and events[-1].data["source"] == "live"
     assert "fraud" not in "".join(e.data["text"] for e in events if e.kind == "token")
     twice = StubBackend(["Clearly illegal.", "Still illegal."])
     events, ex = run("Why was F-2291 flagged?", twice)
-    assert events[-1].data["source"] == "fallback" and not graph.has_banned(ex.text)
+    assert events[-1].kind == "error" and "banned words" in events[-1].data["message"]
+    assert not any(e.kind in ("token", "done") for e in events) and ex.text == ""
 
 
-def test_fallback_without_a_key_uses_only_tool_data() -> None:
+class FailingBackend(StubBackend):
+    async def run(self, system: str, question: str, call_tool: graph.CallTool) -> graph.AgentResult:
+        await call_tool("get_findings", {})
+        raise graph.Unavailable("ClientError: 429 RESOURCE_EXHAUSTED")
+
+
+def test_no_substitute_answer_when_the_model_cannot_answer() -> None:
     events, ex = run("Why was F-2291 flagged?", None)
-    assert events[-1].data["source"] == "fallback"
+    assert [e.kind for e in events] == ["error"] and "GEMINI_API_KEY" in events[0].data["message"]
+    events, ex = run("Why was F-2291 flagged?", FailingBackend([]))
     assert (
-        "Policy check " + EN + " review recommended" in ex.text
-        and "DT.POLICY.ADDON_AFTER_TERMS_ACCEPTED" in ex.text
+        [e.kind for e in events] == ["tool", "error"]
+        and "429" in events[-1].data["message"]
+        and ex.text == ""
     )
-    assert "An add-on product must not be added" in ex.text and "Offline answer" in ex.text
-    _, summary = run(graph.SUMMARY_QUESTION, None)
-    assert "**Key points:**" in summary.text and "[F-2291]" in summary.text
+    events, _ = run("A question nobody cached", StubBackend([]), mode="read")
+    assert events[-1].kind == "error" and "LLM_CACHE_MODE is read" in events[-1].data["message"]
 
 
 def test_cache_read_and_write(tmp_path: Any) -> None:

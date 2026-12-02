@@ -171,7 +171,7 @@ def legal_load_seed() -> None:
 
 @regwatch_app.command("embed")
 def regwatch_embed() -> None:
-    """Embed every stored section that has no embedding yet (needs MISTRAL_API_KEY in backend/.env)."""
+    """Embed every stored section that has no embedding yet (needs GEMINI_API_KEY in backend/.env)."""
     from app.core.config import get_settings
     from app.core.db import sync_tenant_session
     from app.regwatch.embed import embed_missing, embedder_from
@@ -179,7 +179,7 @@ def regwatch_embed() -> None:
     embedder = embedder_from(get_settings())
     if embedder is None:
         typer.echo(
-            "MISTRAL_API_KEY is not set. Add it to backend/.env yourself, then run this again.", err=True
+            "GEMINI_API_KEY is not set. Add it to backend/.env yourself, then run this again.", err=True
         )
         raise typer.Exit(1)
     with sync_tenant_session(None) as session:

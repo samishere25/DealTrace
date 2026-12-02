@@ -32,9 +32,8 @@ describe('suggestedSteps', () => {
 
 describe('sourceLabel', () => {
   it('says how the answer was produced', () => {
-    expect(sourceLabel('live', 'mistral-medium-latest')).toBe('Live model · mistral-medium-latest')
+    expect(sourceLabel('live', 'gemini-2.5-flash')).toBe('Gemini · gemini-2.5-flash')
     expect(sourceLabel('cached', null)).toBe('Cached answer')
-    expect(sourceLabel('fallback', null)).toBe('Model unavailable · built from the deal record')
     expect(sourceLabel(undefined, undefined)).toBe('Connecting')
   })
 })
