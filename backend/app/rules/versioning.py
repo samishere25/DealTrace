@@ -114,7 +114,7 @@ def activation_blockers(effective_from: date, cited: Sequence[CitedDocument]) ->
     out = []
     for d in cited:
         if d.legal_status in ENDED:
-            out.append(f"{d.label} is {d.legal_status}")
+            out.append(f"cited document is {d.legal_status} ({d.label})")
         elif d.legal_status not in IN_FORCE:
             out.append(f"{d.label} is {d.legal_status}, not in force")
         elif d.operative_on is not None and d.operative_on > effective_from:
@@ -159,7 +159,7 @@ def check(v: VersionFacts, r: Request) -> None:
             raise InvalidTransition(f"This version takes effect on {v.effective_from.isoformat()}.")
         blockers = activation_blockers(v.effective_from, r.cited)
         if blockers:
-            raise InvalidTransition("Activation blocked by the law's status: " + "; ".join(blockers) + ".")
+            raise InvalidTransition("Cannot activate: " + "; ".join(blockers) + ".")
 
 
 # --- database side -------------------------------------------------------------------------------

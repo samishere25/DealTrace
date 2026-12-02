@@ -154,3 +154,20 @@ this file together.
 | Admin reset | Reseed through the owner role | Local or demo only; truncates deals and everything derived (append-only truncate guards lifted inside the transaction), restarts finding ids, reseeds synthetic_v1 with the hero; the audit log is kept and records the reset | Erasing the audit history is never part of a reset. |
 | SSE | /stream/queue | Worker publishes finding.opened to Redis channel dealtrace:queue:<group>; the API relays it with a 15 s heartbeat | |
 
+## Phase 8
+
+| Topic | Spec | Built | Why |
+|---|---|---|---|
+| LLM cache | Keyed by input_sha256, honours LLM_CACHE_MODE | Files in backend/data/llm_cache/<input_sha256>.json; read never calls the network (a miss is an error), readwrite fills the cache | A rehearsal with readwrite lets demo day run offline with read, and the cache survives a database reset. |
+| Structured output | ChatMistralAI with structured output into RuleCardDraft | ChatMistralAI(temperature=0) asked for a JSON object, parsed into the rulecard-v1 model (RuleCardDraft is RuleCard); up to 2 retries with the validation error | One parser for AI, gold and human cards; the same error text goes back to the model. |
+| Missing key | Stop and ask | The call fails with "MISTRAL_API_KEY is not set. Add it to backend/.env yourself"; the ai_draft_runs row records it; drafting stops, nothing is retried | The key is never asked for in chat. |
+| What gets drafted | Changed sections | Level-1 subdivisions with at least 12 words (e.g. §1784.42(a)); their numbered items travel as retrieved context | One card per obligation; drafting every item separately would multiply calls without better cards. |
+| Retrieval without embeddings | pgvector cosine | The six nearest sections by position in the same document version | Embeddings need the key (`dealtrace regwatch embed`). |
+| Schema failure | Draft -> rejected | No version is created; the ai_draft_runs rows keep every attempt and its error | A card that never parsed has no rule key to file under. |
+| Rejected drafts in the inbox | v_regulatory_inbox shows in_review items | GET /regwatch/inbox adds AI drafts rejected automatically in the last 30 days, with their reason | Spec: a needs_new_check draft is rejected and shown in the inbox. |
+| Benchmark step | Through the dealtrace_eval role | Reads injected_issues as the eval role, scores the impact replay results, writes eval_runs (rule_draft_vs_gold); it never gates the hand-off | An independent signal, as 11.5 says. |
+| Activation message | "Cannot activate: cited document is withdrawn" | Exactly that, with the document named; the approve endpoint keeps the approval and returns it as activation_error | The version stays approved; a human retires or edits it. |
+| Replay ca_cars_act | Sections arrive as new versions | The stored CARS Act versions' level-1 subdivisions are queued as regwatch.sections_ready (the seed already holds the texts) | Re-fetching identical text would create no version. |
+| Replay ftc_cars_withdrawal | A seeded draft cites the withdrawn rule | FTC.CARS.EXPRESS_CONSENT: the late add-on policy check as a US-FED card quoting the stored FR 2023-27997 text, with the policy card's tests; validated to in_review | The FTC rule is already withdrawn after load-seed; the demo shows activation being refused. |
+| Edits | PATCH a draft or changes_requested | Editing changes_requested moves it back to draft, records the editor in edited_by (so they cannot approve it) and re-verifies the quotes | Four-eyes (8.2). |
+

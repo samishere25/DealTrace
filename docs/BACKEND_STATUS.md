@@ -14,6 +14,7 @@ the "Done when" checks that need the running stack are listed here and run in on
 | 5 RegWatch ingestion and legal status | phase 5 | done (22 official documents fetched into data/regwatch_seed; parsing and sections checked offline) | pending |
 | 6 Rule engine, diff, benefit | phase 6 (1/3)-(3/3), review fixes | done: 17 cards (9 law, 8 policy), 93 fixture tests, 10 gold quotes verified against the stored leginfo text, benchmark recorded in SYNTHETIC_DATA_SPEC 9.5 (326 unit tests) | pending |
 | 7 Findings pipeline and review API | phase 7 (1/3)-(3/3) | done: pipeline, lifecycle with accepted, scoring, every review endpoint, rule version approval, SSE (341 unit tests) | pending |
+| 8 AI drafting, validation, Regulatory inbox | phase 8 (1/3)-(3/3) | done with a stubbed model: drafter, LLM cache, validation chain, NetworkX conflicts, retirements, inbox, replay scenarios (353 unit tests) | pending (needs Docker; the live draft run needs MISTRAL_API_KEY in backend/.env) |
 
 ## Pending Docker pass
 
@@ -82,4 +83,12 @@ Phase 7 items to confirm:
 - GET /api/v1/stream/queue receives finding.opened after a new finding (Redis).
 - The app role can update rule_versions through the approve endpoint (grants), and POST /admin/reset completes in a demo
   stack.
+
+Phase 8 items to confirm:
+- `tests/integration/test_drafting_pipeline.py` (stubbed model): good draft -> in_review, wrong quote ->
+  auto:quote_mismatch, needs_new_check -> rejected, the seeded FTC draft cannot be activated.
+- With MISTRAL_API_KEY in backend/.env and LLM_CACHE_MODE=readwrite: POST /api/v1/regwatch/replay {"scenario": "ca_cars_act"}
+  drafts the CARS Act subdivisions; the drafts reach the inbox with verified quotes, tests and impact numbers; the cache
+  files in backend/data/llm_cache are committed for the offline demo (LLM_CACHE_MODE=read).
+- The inbox stream receives rule_version and retirement_proposal events.
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 import structlog
 from sqlalchemy import select
 
+import app.regwatch.handlers
 import app.review.handlers
 import app.review.stream  # noqa: F401  (finding.opened -> the queue stream)
 from app.core.db import sync_tenant_session
@@ -181,3 +182,43 @@ def admin_reset(job_id: str, actor_id: str) -> dict[str, object]:
     except Exception as exc:
         update(status="failed", finished_at=clock.now(), error=f"{type(exc).__name__}: {exc}"[:2000])
         raise
+
+
+@celery_app.task(name="regwatch.validate")
+def regwatch_validate(version_id: str) -> dict[str, object]:
+    """The validation chain (spec 11.5) for one rule version."""
+    from uuid import UUID
+
+    from app.regwatch.handlers import eval_session
+    from app.regwatch.validation import run_chain
+
+    with sync_tenant_session(None, role="owner") as session:
+        report = run_chain(session, UUID(version_id), eval_session=eval_session)
+    return {"status": report.status, "steps": report.steps}
+
+
+@celery_app.task(name="regwatch.replay")
+def regwatch_replay(job_id: str, scenario: str) -> dict[str, object]:
+    """Demo replay scenario (spec 14.4)."""
+    from uuid import UUID
+
+    from app.audit.models import JobRun
+    from app.core import clock
+    from app.regwatch import scenarios
+    from app.regwatch.handlers import eval_session
+
+    status, error = "succeeded", None
+    result: dict[str, object] = {}
+    try:
+        with sync_tenant_session(None, role="owner") as session:
+            rep = scenarios.run(session, scenario, eval_session=eval_session)  # type: ignore[arg-type]
+            result = {"queued_sections": rep.queued_sections, "version_id": str(rep.version_id) if rep.version_id else None,
+                      "status": rep.status, "notes": rep.notes}  # fmt: skip
+    except Exception as exc:
+        status, error = "failed", f"{type(exc).__name__}: {exc}"[:2000]
+    with sync_tenant_session(None) as s:
+        job = s.get(JobRun, UUID(job_id))
+        if job is not None:
+            job.status, job.error, job.finished_at = status, error, clock.now()
+            job.stats = {**(job.stats or {}), "result": result}
+    return result
