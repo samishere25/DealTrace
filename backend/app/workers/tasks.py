@@ -144,3 +144,39 @@ def rules_activate_scheduled() -> int:
 
     with sync_tenant_session(None, role="owner") as session:
         return activate_scheduled(session)
+
+
+@celery_app.task(name="admin.reset")
+def admin_reset(job_id: str, actor_id: str) -> dict[str, object]:
+    """Demo reset: wipe deals as the owner role, then reseed batch synthetic_v1 with the hero deal."""
+    from uuid import UUID
+
+    from app.audit.models import JobRun
+    from app.core import clock
+    from app.core.config import get_settings
+    from app.dms_sim.seed import ensure_tenant, generate_and_post
+    from app.ops.reset import wipe_deals
+
+    def update(**changes: object) -> None:
+        with sync_tenant_session(None) as s:
+            job = s.get(JobRun, UUID(job_id))
+            if job is not None:
+                for k, v in changes.items():
+                    setattr(job, k, v)
+
+    try:
+        with sync_tenant_session(None, role="owner") as session:
+            removed = wipe_deals(session, UUID(actor_id))
+        update(stats={"stage": "reseeding", "removed": removed})
+        settings = get_settings()
+        result = generate_and_post(settings, ensure_tenant(settings), batch_label="synthetic_v1", seed=42, deals=2000,
+                                   with_hero=True)  # fmt: skip
+        update(
+            status="succeeded",
+            finished_at=clock.now(),
+            stats={"stage": "done", "removed": removed, "result": result},
+        )
+        return {"removed": removed}
+    except Exception as exc:
+        update(status="failed", finished_at=clock.now(), error=f"{type(exc).__name__}: {exc}"[:2000])
+        raise

@@ -176,6 +176,7 @@ def effective_from(session: Session, card: cs.RuleCard, today: date) -> date:
 @dataclass
 class DealInput:
     deal_id: UUID
+    deal_number: str
     dealer_group_id: UUID
     dealer_state: str
     tax_rate: Decimal
@@ -196,6 +197,7 @@ def deals_for_replay(session: Session) -> list[DealInput]:
         out.append(
             DealInput(
                 deal.id,
+                deal.deal_number,
                 deal.dealer_group_id,
                 dealer.state_code,
                 rates.get(dealer.name, Decimal("0")),
@@ -219,7 +221,8 @@ def impact_replay(session: Session, items: list[tuple[RuleVersion, cs.RuleCard, 
                 v.effective_to is None or r.basis_date < v.effective_to)  # fmt: skip
             session.add(RuleImpactResult(run_id=run.id, deal_id=d.deal_id, dealer_group_id=d.dealer_group_id,
                                          as_of_seq=d.events[-1].seq, result=r.result, in_effect_on_deal_date=in_effect,
-                                         evidence={"title": r.title} if r.result == "fire" else None))  # fmt: skip
+                                         evidence={"title": r.title, "exposure": format(r.exposure_usd or Decimal("0"), "f"), "deal_number": d.deal_number}
+                                         if r.result == "fire" else None))  # fmt: skip
             s = summary[v.id]
             s["deals"] += 1
             if r.result == "fire" and in_effect:
