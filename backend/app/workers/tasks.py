@@ -21,7 +21,7 @@ def ping() -> str:
     return "pong"
 
 
-@celery_app.task(name="outbox.process")
+@celery_app.task(name="outbox.process", ignore_result=True)
 def outbox_process(outbox_id: int) -> bool:
     with sync_tenant_session(None) as session:
         return process_one(session, outbox_id)
@@ -150,6 +150,12 @@ def enqueue_outbox(outbox_id: int | None) -> None:
         outbox_process.apply_async(args=(outbox_id,))
     except Exception as exc:
         log.warning("outbox_enqueue_failed", outbox_id=outbox_id, error=type(exc).__name__)
+
+
+def enqueue_outbox_many(outbox_ids: list[int | None]) -> None:
+    """A whole ingest batch at once. Blocking (the broker client is synchronous): async callers run it in a thread."""
+    for outbox_id in outbox_ids:
+        enqueue_outbox(outbox_id)
 
 
 @celery_app.task(name="rules.activate_scheduled")

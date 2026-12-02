@@ -63,3 +63,15 @@ def test_job_result_limits_to_the_chosen_detectors() -> None:
     assert [r["rule_key"] for r in one["per_detector"]] == ["A"]
     assert one["precision"] == 0.75 and one["recall"] == 0.75
     assert one["per_detector"][0]["detected"] == 4
+
+
+def test_answer_key_cells_never_carry_nan() -> None:
+    import math
+
+    import pandas as pd
+
+    from app.dms_sim.seed import _value
+
+    row = next(pd.DataFrame([{"a": "high", "b": None}, {"a": None, "b": 3}]).itertuples())
+    assert _value(row.a) == "high" and _value(row.b) is None and math.isnan(row.b)
+    assert _value(float("nan")) is None and _value(pd.NaT) is None and _value(0) == 0 and _value("") == ""

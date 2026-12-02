@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 from celery import Celery
@@ -29,6 +30,16 @@ celery_app.conf.update(
     enable_utc=True,
     beat_schedule=BEAT_SCHEDULE,
     broker_connection_retry_on_startup=True,
+    # Publishing never waits long: the outbox sweeper picks up anything that was not enqueued.
+    task_publish_retry_policy={
+        "max_retries": 2,
+        "interval_start": 0,
+        "interval_step": 0.2,
+        "interval_max": 0.5,
+    },
+    broker_transport_options={"socket_timeout": 5, "socket_connect_timeout": 5},
+    redis_socket_timeout=5,
+    redis_socket_connect_timeout=5,
     task_acks_late=True,
     worker_prefetch_multiplier=1,
 )
@@ -44,3 +55,6 @@ def _init_worker_telemetry(**_: Any) -> None:
 
 
 app = celery_app
+
+# Every mapped table, so a task touching one model resolves its foreign keys to the others.
+importlib.import_module("app.models")

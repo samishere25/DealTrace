@@ -327,10 +327,14 @@ def test_app_role_cannot_read_the_answer_key(engines: Engines, world: dict[str, 
 def test_eval_role_reads_answer_key_and_writes_only_eval_runs(
     engines: Engines, world: dict[str, Any]
 ) -> None:
+    # Evaluation jobs read the answer key of every dealer group, with or without a group set (migration 0017).
+    with engines("eval").begin() as c:
+        mine = "SELECT count(*) FROM {} WHERE dealer_group_id = :g"
+        assert c.execute(text(mine.format("injected_issues")), {"g": world["group_a"]}).scalar() == 1
+        assert c.execute(text(mine.format("findings")), {"g": world["group_a"]}).scalar() == 1
     with engines("eval").begin() as c:
         _as_group(c, world["group_a"])
-        assert c.execute(text("SELECT count(*) FROM injected_issues")).scalar() == 1
-        assert c.execute(text("SELECT count(*) FROM findings")).scalar() == 1
+        assert c.execute(text("SELECT count(*) FROM injected_issues")).scalar() >= 1
         c.execute(
             text(
                 "INSERT INTO eval_runs (id, kind, dataset_label) VALUES (:id, 'detector_benchmark', 'synthetic_v1')"

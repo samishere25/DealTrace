@@ -211,6 +211,19 @@ def _calibration_sha() -> str:
     return hashlib.sha256((BACKEND / "data" / "calibration.yaml").read_bytes()).hexdigest()
 
 
+def _value(v: Any) -> Any:
+    """A label table cell as JSON can hold it: pandas turns a missing value into NaN (or NaT), which JSON has no
+    spelling for, so those become None."""
+    if v is None:
+        return None
+    try:
+        if v != v:  # NaN and NaT are the only values not equal to themselves
+            return None
+    except (TypeError, ValueError):
+        return v
+    return v
+
+
 def write_answer_key(tenant: Tenant, *, batch_label: str, seed: int, params: dict[str, Any], labels_df: Any,
                      deal_ids: dict[str, str]) -> int:  # fmt: skip
     """synthetic_batches + injected_issues through dealtrace_sim (INSERT only). Returns rows written."""
@@ -227,18 +240,22 @@ def write_answer_key(tenant: Tenant, *, batch_label: str, seed: int, params: dic
             deal_id = deal_ids.get(r.deal_number)
             if deal_id is None:
                 continue
+            planted_seq = _value(r.planted_seq)
+            exposure = _value(r.exposure_usd)
             details = {
-                "label_id": r.label_id, "kind": r.kind, "variant": r.variant, "expected_result": r.expected_result,
-                "planted_seq": None if r.planted_seq != r.planted_seq else int(r.planted_seq),
-                "planted_event_type": r.planted_event_type, "expected_severity": r.expected_severity,
-                "exposure_usd": None if r.exposure_usd is None else str(Decimal(str(r.exposure_usd)).quantize(Decimal("0.01"))),
-                "fi_manager_ref": r.fi_manager_ref, "batch_label": batch_label, **json.loads(r.details or "{}"),
+                "label_id": _value(r.label_id), "kind": _value(r.kind), "variant": _value(r.variant),
+                "expected_result": _value(r.expected_result),
+                "planted_seq": None if planted_seq is None else int(planted_seq),
+                "planted_event_type": _value(r.planted_event_type), "expected_severity": _value(r.expected_severity),
+                "exposure_usd": None if exposure is None else str(Decimal(str(exposure)).quantize(Decimal("0.01"))),
+                "fi_manager_ref": _value(r.fi_manager_ref), "batch_label": batch_label,
+                **json.loads(_value(r.details) or "{}"),
             }  # fmt: skip
             s.execute(
                 text("""INSERT INTO injected_issues (id, batch_id, dealer_group_id, deal_id, issue_type, expected_rule_key, details)
                         VALUES (:id, :b, :g, :d, :t, :k, CAST(:details AS jsonb))"""),
-                {"id": new_id(), "b": batch_id, "g": tenant.group_id, "d": deal_id, "t": r.issue_type,
-                 "k": r.expected_rule_key or None, "details": json.dumps(details, default=str)},
+                {"id": new_id(), "b": batch_id, "g": tenant.group_id, "d": deal_id, "t": _value(r.issue_type),
+                 "k": _value(r.expected_rule_key) or None, "details": json.dumps(details, default=str, allow_nan=False)},
             )  # fmt: skip
             written += 1
     return written

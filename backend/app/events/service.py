@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Sequence
 from decimal import Decimal
 from uuid import UUID
@@ -46,11 +47,13 @@ async def _tax_lookup(dealer_group_id: UUID) -> dict[str, Decimal]:
 
 
 async def ingest(client: ApiClientPrincipal, events: list[IngestEvent]) -> IngestResponse:
-    """Each event is its own transaction, so one bad event never rolls back the others."""
-    from app.workers.tasks import enqueue_outbox
+    """Each event is its own transaction, so one bad event never rolls back the others. The outbox rows are
+    enqueued once the batch is stored, in a worker thread: the broker client blocks, and the event loop must not."""
+    from app.workers.tasks import enqueue_outbox_many
 
     taxes = await _tax_lookup(client.dealer_group_id)
     results: list[IngestResult] = []
+    outbox_ids: list[int | None] = []
     for i, e in enumerate(events):
         ev = NewEvent(
             deal_number=e.deal_number, event_type=e.event_type, payload=e.payload, actor_type=e.actor_type,
@@ -64,7 +67,7 @@ async def ingest(client: ApiClientPrincipal, events: list[IngestEvent]) -> Inges
                 res = await append(
                     s, client.dealer_group_id, ev, tax_rate_for_dealer=lambda d: taxes.get(d, Decimal("0"))
                 )
-            enqueue_outbox(res.outbox_id)
+            outbox_ids.append(res.outbox_id)
             results.append(
                 IngestResult(
                     index=i, idempotency_key=e.idempotency_key, status="created" if res.created else "duplicate",
@@ -79,6 +82,8 @@ async def ingest(client: ApiClientPrincipal, events: list[IngestEvent]) -> Inges
             results.append(
                 IngestResult(index=i, idempotency_key=e.idempotency_key, status="error", error=str(exc)[:500])
             )
+    if any(x is not None for x in outbox_ids):
+        await asyncio.to_thread(enqueue_outbox_many, outbox_ids)
     created = sum(r.status == "created" for r in results)
     dupes = sum(r.status == "duplicate" for r in results)
     errors = sum(r.status == "error" for r in results)

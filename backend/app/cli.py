@@ -346,6 +346,11 @@ def verify(deal: Annotated[str, typer.Option("--deal", help="Deal number, e.g. D
 @app.callback()
 def main() -> None:
     """DealTrace backend commands."""
+    # Register every mapped table, so a command touching one model can resolve its foreign keys to the others
+    # (legal_status_history.recorded_by -> users, for example).
+    import importlib
+
+    importlib.import_module("app.models")
 
 
 if __name__ == "__main__":
