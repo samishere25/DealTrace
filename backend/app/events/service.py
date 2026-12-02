@@ -89,7 +89,7 @@ async def ingest(client: ApiClientPrincipal, events: list[IngestEvent]) -> Inges
 # --- deal reads ------------------------------------------------------------------------------------
 
 
-async def _deals_out(session: AsyncSession, typed: Sequence[tuple[DealCurrent, Deal]]) -> list[DealOut]:
+async def deals_out(session: AsyncSession, typed: Sequence[tuple[DealCurrent, Deal]]) -> list[DealOut]:
     ids = [d.id for _, d in typed]
     events = await repo.events_for(session, ids)
     versions = await repo.versions_for(session, ids)
@@ -126,7 +126,7 @@ async def list_deals(
         session, dealer_id=dealer_id, statuses=statuses, q=q, scope=scope, sort=sort,
         descending=direction != "asc", page=page, page_size=page_size,
     )  # fmt: skip
-    items = await _deals_out(session, pairs)
+    items = await deals_out(session, pairs)
     scanned = await repo.count_deals(session, scope, dealer_id)
     return DealList(
         items=items, total=total, page=page, page_size=page_size, total_scanned=scanned, flagged_total=scanned
@@ -145,7 +145,7 @@ async def visible_deal(
 
 async def get_deal(session: AsyncSession, user: CurrentUser, deal_number: str) -> DealOut:
     pair = await visible_deal(session, user, deal_number)
-    return (await _deals_out(session, [pair]))[0]
+    return (await deals_out(session, [pair]))[0]
 
 
 async def deal_events(session: AsyncSession, user: CurrentUser, deal_number: str) -> list[DealEventOut]:
