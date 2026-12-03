@@ -73,14 +73,24 @@ class Unavailable(Exception):
 
 
 class LangGraphBackend:
-    def __init__(self, model: str, api_key: str, timeout_s: int = 60) -> None:
+    def __init__(self, model: str, api_key: str | list[str], timeout_s: int = 60) -> None:
         from langchain_groq import ChatGroq
         from pydantic import SecretStr
 
+        keys = [api_key] if isinstance(api_key, str) else api_key
         self.model = model
-        self._llm = ChatGroq(
-            model_name=model, api_key=SecretStr(api_key), temperature=0.2, timeout=timeout_s, max_retries=5
-        )
+        self._ring = llm.key_ring(keys)
+        retries = 5 if len(keys) == 1 else 1  # several keys: fail fast on a limit and move to the next key
+        self._llms = [
+            ChatGroq(
+                model_name=model,
+                api_key=SecretStr(k),
+                temperature=0.2,
+                timeout=timeout_s,
+                max_retries=retries,
+            )
+            for k in keys
+        ]
 
     def _tools(self, call_tool: CallTool) -> list[Any]:
         from langchain_core.tools import StructuredTool
@@ -98,28 +108,37 @@ class LangGraphBackend:
     async def run(self, system: str, question: str, call_tool: CallTool) -> AgentResult:
         from langgraph.prebuilt import create_react_agent
 
-        agent = create_react_agent(self._llm, self._tools(call_tool), prompt=system)
-        for attempt in range(2):
-            try:
-                out = await agent.ainvoke(
-                    {"messages": [("user", question)]}, config={"recursion_limit": RECURSION_LIMIT}
-                )
-                break
-            except Exception as exc:
-                # Groq answers 400 tool_use_failed when the model writes a malformed tool call: try the turn once more.
-                if attempt == 0 and "tool_use_failed" in str(exc):
-                    log.warning("assistant_tool_call_retry", error=str(exc)[:200])
-                    continue
-                raise Unavailable(f"{type(exc).__name__}: {exc}"[:300]) from exc
+        async def turn(i: int) -> Any:
+            agent = create_react_agent(self._llms[i], self._tools(call_tool), prompt=system)
+            for attempt in range(2):
+                try:
+                    return await agent.ainvoke(
+                        {"messages": [("user", question)]}, config={"recursion_limit": RECURSION_LIMIT}
+                    )
+                except Exception as exc:
+                    # Groq answers 400 tool_use_failed when the model writes a malformed tool call: try once more.
+                    if attempt == 0 and "tool_use_failed" in str(exc):
+                        log.warning("assistant_tool_call_retry", error=str(exc)[:200])
+                        continue
+                    raise
+            raise AssertionError("unreachable")
+
+        try:
+            out = await llm.with_failover_async(
+                self._ring, turn
+            )  # a rate-limited key hands the turn to the next
+        except Exception as exc:
+            raise Unavailable(f"{type(exc).__name__}: {exc}"[:300]) from exc
         msgs = out["messages"]
         usage = [getattr(m, "usage_metadata", None) or {} for m in msgs]
         return AgentResult(_text(msgs[-1]), self.model, sum(u.get("input_tokens", 0) for u in usage),
                            sum(u.get("output_tokens", 0) for u in usage))  # fmt: skip
 
     async def rephrase(self, system: str, text: str) -> AgentResult:
+        ask = [("system", system), ("user", "Rephrase this answer without the words fraud or illegal, keeping every fact "
+                                            f"and citation:\n\n{text}")]  # fmt: skip
         try:
-            msg = await self._llm.ainvoke([("system", system), ("user", "Rephrase this answer without the words fraud or "
-                                                                      f"illegal, keeping every fact and citation:\n\n{text}")])  # fmt: skip
+            msg = await llm.with_failover_async(self._ring, lambda i: self._llms[i].ainvoke(ask))
         except Exception as exc:
             raise Unavailable(str(exc)[:300]) from exc
         return AgentResult(_text(msg), self.model)
@@ -141,8 +160,8 @@ def backend_from_settings() -> Backend | None:
     from app.core.config import get_settings
 
     s = get_settings()
-    key = s.groq_api_key.get_secret_value() if s.groq_api_key else ""
-    return LangGraphBackend(s.groq_chat_model, key) if key else None
+    keys = llm.groq_keys(s)
+    return LangGraphBackend(s.groq_chat_model, keys) if keys else None
 
 
 def _text(msg: Any) -> str:

@@ -271,5 +271,37 @@ def test_answer_budget_keeps_each_request_under_the_cap() -> None:
 
     long_prompt = "x" * 22000  # the drafting prompt: about 5,900 tokens
     assert (len(long_prompt) // 3 + 50) + answer_budget("", long_prompt) <= REQUEST_TOKEN_CAP
-    assert answer_budget("", "y" * 6000) == 4096  # test generation gets room for whole event lists
+    assert 4096 <= answer_budget("", "y" * 6000) <= 6000  # test generation gets room for whole event lists
     assert answer_budget("", "z" * 40000) == 512  # never below a usable answer
+
+
+def test_parse_tests_fixes_a_test_deal_number_the_catalog_refuses() -> None:
+    import json as _json
+
+    from app.regwatch.drafter import parse_tests
+
+    deal = {
+        "event_type": "DEAL_CREATED",
+        "occurred_at": "2026-10-01T10:00:00Z",
+        "payload": {
+            "dealer_id": "HM-SJ",
+            "deal_number": "001",
+            "channel": "showroom",
+            "salesperson_ref": "SP-01",
+        },
+    }
+    kept, dropped = parse_tests(
+        _json.dumps({"tests": [{"name": "t", "expected": "fire", "given": "g", "events": [deal]}]})
+    )
+    assert dropped == [] and kept[0].events[0]["payload"]["deal_number"].startswith("DT-9")
+
+
+def test_event_catalog_detail_states_the_limits_test_deals_must_meet() -> None:
+    from app.regwatch.drafter import event_catalog_detail
+
+    text = event_catalog_detail()
+    line = next(x for x in text.splitlines() if x.startswith("- CUSTOMER_ATTACHED:"))
+    assert "customer_initials" in line and "at most 3 chars" in line
+    deal = next(x for x in text.splitlines() if x.startswith("- DEAL_CREATED:"))
+    assert "deal_number" in deal and "pattern" in deal
+    assert len(text) < 20000

@@ -14,6 +14,7 @@ auto:quote_mismatch; both stay visible in the Regulatory inbox. A good draft goe
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
@@ -63,6 +64,58 @@ def event_catalog_text() -> str:
     for name, model in catalog.PAYLOADS.items():
         props = model.model_json_schema().get("properties", {})
         lines.append(f"- {name}: {', '.join(props) or '(no fields)'}")
+    return "\n".join(lines)
+
+
+def _field_spec(schema: dict[str, Any], defs: dict[str, Any], depth: int = 0) -> str:
+    """One payload field in a few words: type, allowed values, pattern, length, nested fields."""
+    options = schema.get("anyOf") or schema.get("oneOf")
+    if options:
+        real = [o for o in options if o.get("type") != "null"]
+        optional = len(real) < len(options)
+        inner = " | ".join(_field_spec(o, defs, depth) for o in real) or "null"
+        return f"{inner} or null" if optional else inner
+    if "$ref" in schema:
+        target = defs.get(schema["$ref"].rsplit("/", 1)[-1], {})
+        if depth >= 1 or "properties" not in target:
+            return (
+                _field_spec({k: v for k, v in target.items() if k != "title"}, defs, depth + 1)
+                if target
+                else "object"
+            )
+        fields = ", ".join(f"{k}: {_field_spec(v, defs, depth + 1)}" for k, v in target["properties"].items())
+        return "{" + fields + "}"
+    if "enum" in schema:
+        return "|".join(json.dumps(v) for v in schema["enum"])
+    if "const" in schema:
+        return json.dumps(schema["const"])
+    kind = schema.get("type", "any")
+    if kind == "array":
+        return f"list of {_field_spec(schema.get('items', {}), defs, depth + 1)}"
+    notes = []
+    if "pattern" in schema:
+        notes.append(f"pattern {schema['pattern']}")
+    if "maxLength" in schema:
+        notes.append(f"at most {schema['maxLength']} chars")
+    if "minimum" in schema or "exclusiveMinimum" in schema:
+        notes.append(f"min {schema.get('minimum', schema.get('exclusiveMinimum'))}")
+    if schema.get("format"):
+        notes.append(schema["format"])
+    return f"{kind}" + (f" ({'; '.join(notes)})" if notes else "")
+
+
+def event_catalog_detail() -> str:
+    """The event catalog with every payload field's type and limits, for test deals that must pass validation."""
+    lines = []
+    for name, model in catalog.PAYLOADS.items():
+        schema = model.model_json_schema()
+        defs = schema.get("$defs", {})
+        required = set(schema.get("required", []))
+        fields = [
+            f"{k}{'' if k in required else '?'}: {_field_spec(v, defs)}"
+            for k, v in schema.get("properties", {}).items()
+        ]
+        lines.append(f"- {name}: " + ("; ".join(fields) or "(no fields)"))
     return "\n".join(lines)
 
 
@@ -160,7 +213,8 @@ class DraftTest:
 def parse_tests(text: str) -> tuple[list[DraftTest], list[str]]:
     """Tests whose every event passes the catalog; the others are dropped with the reason."""
     data = json.loads(text)
-    kept, dropped = [], []
+    kept: list[DraftTest] = []
+    dropped: list[str] = []
     for t in data.get("tests", []) if isinstance(data, dict) else []:
         name = str(t.get("name", "unnamed"))
         expected = t.get("expected")
@@ -170,6 +224,13 @@ def parse_tests(text: str) -> tuple[list[DraftTest], list[str]]:
         try:
             events = []
             for e in t.get("events", []):
+                # The number does not matter to the rule; models often write "001" where the catalog wants DT-nnnn.
+                if (
+                    e.get("event_type") == "DEAL_CREATED"
+                    and isinstance(e.get("payload"), dict)
+                    and not re.fullmatch(r"DT-\d{4,}", str(e["payload"].get("deal_number", "")))
+                ):
+                    e["payload"]["deal_number"] = f"DT-9{len(kept) + len(dropped):04d}"
                 datetime.fromisoformat(str(e["occurred_at"]).replace("Z", "+00:00"))
                 events.append({"event_type": e["event_type"], "occurred_at": e["occurred_at"],
                                "payload": catalog.normalise(e["event_type"], e.get("payload") or {})})  # fmt: skip
@@ -329,11 +390,22 @@ def _add_tests(session: Session, out: DraftOutcome, v: RuleVersion, raw: dict[st
                mode: llm.CacheMode, model: str, version: DocumentVersion, target: DocumentSection) -> None:  # fmt: skip
     """Test deals for a draft card, written by the model and kept only when every event passes the catalog."""
     test_template, _ = llm.prompt(TEST_PROMPT)
-    test_user = test_template.replace("{{event_catalog}}", event_catalog_text()).replace(
+    test_user = test_template.replace("{{event_catalog}}", event_catalog_detail()).replace(
         "{{card}}", json.dumps(raw, separators=(",", ":"))
     )
-    run, reply = _call(session, chat, purpose="test_generation", prompt_name=TEST_PROMPT, user=test_user, mode=mode,
-                       model=model, version=version, section_ids=[target.id])  # fmt: skip
+    try:
+        run, reply = _call(session, chat, purpose="test_generation", prompt_name=TEST_PROMPT, user=test_user, mode=mode,
+                           model=model, version=version, section_ids=[target.id])  # fmt: skip
+    except (llm.MissingApiKey, llm.CacheMiss):
+        raise
+    except (
+        Exception
+    ) as exc:  # the provider refused (bad JSON, limits): the draft stays, without tests, for a re-run
+        out.tests_saved, out.tests_dropped = (
+            0,
+            [f"test generation failed: {type(exc).__name__}: {str(exc)[:200]}"],
+        )
+        return
     out.run_ids.append(run.id)
     try:
         tests, dropped = parse_tests(reply.text)

@@ -586,6 +586,8 @@ export type IngestResult = {
 
 export type IntegrationsOut = {
   groq: boolean
+  groq_keys: number
+  groq_active_key: number | null
   model: string
   openstates: boolean
   regwatch_mode: string

@@ -148,7 +148,11 @@ function IntegrationsCard() {
           <IntegrationRow
             label="Groq"
             ok={status.data.groq}
-            state={status.data.groq ? status.data.model : 'No key'}
+            state={
+              status.data.groq
+                ? `${status.data.model} · ${status.data.groq_keys} ${status.data.groq_keys === 1 ? 'key' : 'keys'}${status.data.groq_keys > 1 && status.data.groq_active_key ? `, key ${status.data.groq_active_key} in use` : ''}`
+                : 'No key'
+            }
             detail={
               status.data.groq
                 ? `The review assistant and rule drafting use ${status.data.model}. Law search uses keyword matching (Groq has no embeddings). Answer cache: ${status.data.llm_cache_mode}.`

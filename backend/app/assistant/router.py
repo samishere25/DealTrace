@@ -48,6 +48,8 @@ class MessageOut(BaseModel):
 
 class IntegrationsOut(BaseModel):
     groq: bool
+    groq_keys: int
+    groq_active_key: int | None
     model: str
     openstates: bool
     regwatch_mode: str
@@ -127,6 +129,10 @@ async def history(deal_id: str, user: User, db: TenantDb) -> list[MessageOut]:
 async def integrations(user: Reader) -> IntegrationsOut:
     """Which outside services are configured. Never returns a key."""
     s = get_settings()
-    return IntegrationsOut(groq=bool(s.groq_api_key and s.groq_api_key.get_secret_value()), model=s.groq_chat_model,
+    from app.regwatch import llm
+
+    keys = llm.groq_keys(s)
+    active = llm.key_ring(keys).active + 1 if keys else None
+    return IntegrationsOut(groq=bool(keys), groq_keys=len(keys), groq_active_key=active, model=s.groq_chat_model,
                            openstates=bool(s.openstates_api_key and s.openstates_api_key.get_secret_value()),
                            regwatch_mode=s.regwatch_mode, llm_cache_mode=s.llm_cache_mode)  # fmt: skip

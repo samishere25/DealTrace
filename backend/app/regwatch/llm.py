@@ -10,12 +10,23 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
+import threading
 import time
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Literal, Protocol
+from typing import TYPE_CHECKING, Any, Literal, Protocol, TypeVar
+
+import structlog
 
 from app.core.errors import AppError, ValidationFailed
+
+if TYPE_CHECKING:
+    from app.core.config import Settings
+
+log = structlog.get_logger(__name__)
+T = TypeVar("T")
 
 CACHE_DIR = Path(__file__).resolve().parents[2] / "data" / "llm_cache"
 PROMPTS = Path(__file__).resolve().parents[2] / "prompts"
@@ -46,34 +57,149 @@ class ChatModel(Protocol):
     def complete(self, system: str, user: str) -> Reply: ...
 
 
+# --- Groq keys: failover on rate limits -------------------------------------------------------------------
+
+_WAIT = re.compile(r"try again in (?:(\d+)h)?(?:(\d+)m)?(?:([\d.]+)s)?", re.IGNORECASE)
+
+
+def groq_keys(settings: Settings) -> list[str]:
+    """The configured Groq keys in order (GROQ_API_KEY, then _2 and _3), without blanks or repeats."""
+    out: list[str] = []
+    for secret in (settings.groq_api_key, settings.groq_api_key_2, settings.groq_api_key_3):
+        key = secret.get_secret_value().strip() if secret else ""
+        if key and key not in out:
+            out.append(key)
+    return out
+
+
+def retry_after_seconds(message: str, default: float = 60.0) -> float:
+    """How long Groq says to wait ("Please try again in 7m12.4s"), else a minute."""
+    m = _WAIT.search(message)
+    if not m or not any(m.groups()):
+        return default
+    h, mins, secs = (float(g) if g else 0.0 for g in m.groups())
+    return h * 3600 + mins * 60 + secs
+
+
+def is_rate_limited(exc: BaseException) -> bool:
+    """A 429 from Groq (tokens or requests per minute or day). A 413 (request too large) is not: every key has it."""
+    return getattr(exc, "status_code", None) == 429 or "Error code: 429" in str(exc)
+
+
+class KeyRing:
+    """Groq keys in order of preference. A key that hits its rate limit rests until Groq's retry-after has passed;
+    the others are tried first meanwhile. The state lives in each process (API, worker, CLI)."""
+
+    def __init__(self, size: int) -> None:
+        self.size = size
+        self.active = 0
+        self._until = [0.0] * size
+        self._lock = threading.Lock()
+
+    def order(self) -> list[int]:
+        now = time.monotonic()
+        with self._lock:
+            ready = [i for i in range(self.size) if self._until[i] <= now]
+            resting = sorted(
+                (i for i in range(self.size) if self._until[i] > now), key=lambda i: self._until[i]
+            )
+        return ready + resting
+
+    def rest(self, i: int, seconds: float) -> None:
+        with self._lock:
+            self._until[i] = time.monotonic() + seconds
+
+    def used(self, i: int) -> None:
+        self.active = i
+
+
+_RINGS: dict[tuple[str, ...], KeyRing] = {}
+
+
+def key_ring(keys: list[str]) -> KeyRing:
+    """One ring per set of keys, shared by every client in the process."""
+    return _RINGS.setdefault(tuple(keys), KeyRing(len(keys)))
+
+
+def _limited(ring: KeyRing, i: int, exc: BaseException) -> None:
+    wait = retry_after_seconds(str(exc))
+    ring.rest(i, wait)
+    log.warning("groq_key_rate_limited", key_number=i + 1, keys=ring.size, rests_s=round(wait))
+
+
+def with_failover(ring: KeyRing, call: Callable[[int], T]) -> T:
+    """call(i) with key i, moving to the next key when one is rate limited. Other errors are raised at once."""
+    last: BaseException | None = None
+    for i in ring.order():
+        try:
+            out = call(i)
+        except Exception as exc:
+            if not is_rate_limited(exc) or ring.size == 1:
+                raise
+            _limited(ring, i, exc)
+            last = exc
+            continue
+        ring.used(i)
+        return out
+    assert last is not None
+    raise last
+
+
+async def with_failover_async(ring: KeyRing, call: Callable[[int], Awaitable[T]]) -> T:
+    last: BaseException | None = None
+    for i in ring.order():
+        try:
+            out = await call(i)
+        except Exception as exc:
+            if not is_rate_limited(exc) or ring.size == 1:
+                raise
+            _limited(ring, i, exc)
+            last = exc
+            continue
+        ring.used(i)
+        return out
+    assert last is not None
+    raise last
+
+
 # Groq's free tier refuses a request whose prompt plus answer budget passes 8,000 tokens.
 REQUEST_TOKEN_CAP = 8000
 
 
 def answer_budget(system: str, user: str, cap: int = REQUEST_TOKEN_CAP) -> int:
     """Tokens left for the answer: the cap minus a generous estimate of the prompt (3 characters a token; JSON and law
-    text run near 3.7), between 512 and 4,096. A rule card needs about 1,000; test deals need up to about 4,000."""
+    text run near 3.7), between 512 and 6,000. A rule card needs about 1,000; four test deals need up to about 5,000."""
     prompt_tokens = (len(system) + len(user)) // 3 + 50
-    return max(512, min(4096, cap - 200 - prompt_tokens))
+    return max(512, min(6000, cap - 200 - prompt_tokens))
 
 
 class GroqChat:
     """ChatGroq(model, temperature=0) asked for a JSON object, with an answer budget that keeps each request under
-    the per-request token cap."""
+    the per-request token cap. With several keys, a rate-limited key hands the request to the next one."""
 
-    def __init__(self, model: str, api_key: str, timeout_s: int = 60) -> None:
+    def __init__(self, model: str, api_key: str | list[str], timeout_s: int = 60) -> None:
         from langchain_groq import ChatGroq
         from pydantic import SecretStr
 
+        keys = [api_key] if isinstance(api_key, str) else api_key
         self.model = model
-        self._llm = ChatGroq(
-            model_name=model, api_key=SecretStr(api_key), temperature=0, timeout=timeout_s, max_retries=5
-        ).bind(response_format={"type": "json_object"})
+        self._ring = key_ring(keys)
+        # One key: Groq's client waits out short limits itself. Several: fail fast and move to the next key.
+        retries = 5 if len(keys) == 1 else 1
+        self._llms = [
+            ChatGroq(
+                model_name=model, api_key=SecretStr(k), temperature=0, timeout=timeout_s, max_retries=retries
+            ).bind(response_format={"type": "json_object"})
+            for k in keys
+        ]
 
     def complete(self, system: str, user: str) -> Reply:
         t0 = time.monotonic()
-        llm = self._llm.bind(max_tokens=answer_budget(system, user))
-        msg = llm.invoke([("system", system), ("human", user)])
+        budget = answer_budget(system, user)
+        msg = with_failover(
+            self._ring,
+            lambda i: self._llms[i].bind(max_tokens=budget).invoke([("system", system), ("human", user)]),
+        )
         usage: dict[str, Any] = getattr(msg, "usage_metadata", None) or {}
         text = msg.text if hasattr(msg, "text") and isinstance(msg.text, str) else str(msg.content)
         return Reply(
@@ -89,8 +215,8 @@ def chat_from_settings() -> ChatModel | None:
     from app.core.config import get_settings
 
     s = get_settings()
-    key = s.groq_api_key.get_secret_value() if s.groq_api_key else ""
-    return GroqChat(s.groq_chat_model, key) if key else None
+    keys = groq_keys(s)
+    return GroqChat(s.groq_chat_model, keys) if keys else None
 
 
 def prompt(name: str) -> tuple[str, str]:

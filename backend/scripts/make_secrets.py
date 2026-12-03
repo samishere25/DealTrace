@@ -16,7 +16,7 @@ BACKEND = Path(__file__).resolve().parent.parent
 EXAMPLE = BACKEND / ".env.example"
 ENV = BACKEND / ".env"
 
-NEVER_TOUCH = {"GROQ_API_KEY", "OPENSTATES_API_KEY"}
+NEVER_TOUCH = {"GROQ_API_KEY", "GROQ_API_KEY_2", "GROQ_API_KEY_3", "OPENSTATES_API_KEY"}
 ROLES = {
     "OWNER": "dealtrace_owner",
     "APP": "dealtrace_app",

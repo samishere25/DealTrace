@@ -46,6 +46,9 @@ class Settings(BaseSettings):
     # Groq: chat for rule drafting, threshold rationales and the review assistant. Groq has no embeddings API, so
     # law sections are not embedded; law search and watchlist relevance use keyword matching.
     groq_api_key: SecretStr | None = None
+    # More Groq keys (other accounts): when one key hits its rate limit, requests move to the next one.
+    groq_api_key_2: SecretStr | None = None
+    groq_api_key_3: SecretStr | None = None
     groq_chat_model: str = "openai/gpt-oss-120b"
     openstates_api_key: SecretStr | None = None
 

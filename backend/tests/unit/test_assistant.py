@@ -161,7 +161,7 @@ def test_prompt_and_routes() -> None:
 
 
 def test_tools_expose_their_parameters_to_the_model() -> None:
-    backend = graph.LangGraphBackend("openai/gpt-oss-120b", "test-key-not-real")
+    backend = graph.LangGraphBackend("openai/gpt-oss-120b", ["test-key-not-real"])
 
     async def call_tool(name: str, args: dict[str, Any]) -> str:
         return "[]"

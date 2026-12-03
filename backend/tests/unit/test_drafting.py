@@ -53,7 +53,7 @@ def test_prompts_exist_and_say_the_rules() -> None:
     assert len(sha) == 64 and "needs_new_check" in text and "Potential violation" in text and "fraud" in text
     assert "{{json_schema}}" in text and "{{sections}}" in text
     tests, _ = llm.prompt("test_gen_v1")
-    assert "at least 2 tests" in tests
+    assert '2 expected to "fire" and 2 expected to "no_fire"' in tests
 
 
 def test_parse_card_recomputes_inputs_and_accepts_needs_new_check() -> None:
