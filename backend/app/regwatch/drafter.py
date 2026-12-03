@@ -265,6 +265,32 @@ def draft_section(session: Session, section_id: UUID, *, chat: llm.ChatModel | N
         )
         session.add(rule)
         session.flush()
+    same = (
+        session.execute(
+            select(RuleVersion)
+            .where(RuleVersion.rule_id == rule.id, RuleVersion.definition_sha256 == canonical_hash(raw))
+            .order_by(RuleVersion.version_no)
+        )
+        .scalars()
+        .first()
+    )
+    if same is not None:
+        # The model wrote a card that is already stored (a re-run of the same law text): keep the one version.
+        out.version_id, out.status, out.reason = same.id, same.status, f"duplicate of v{same.version_no}"
+        missing_tests = (
+            same.status == "draft"
+            and not session.execute(
+                select(func.count()).select_from(RuleTest).where(RuleTest.rule_version_id == same.id)
+            ).scalar_one()
+        )
+        if (
+            missing_tests
+        ):  # an earlier run stored the card but no tests (the answer was cut off): write them now
+            out.reason = None
+            _add_tests(
+                session, out, same, raw, chat=chat, mode=mode, model=model, version=version, target=target
+            )
+        return out
     number = (
         session.execute(
             select(func.max(RuleVersion.version_no)).where(RuleVersion.rule_id == rule.id)
@@ -295,9 +321,16 @@ def draft_section(session: Session, section_id: UUID, *, chat: llm.ChatModel | N
         out.status = "rejected"
         return out
 
+    _add_tests(session, out, v, raw, chat=chat, mode=mode, model=model, version=version, target=target)
+    return out
+
+
+def _add_tests(session: Session, out: DraftOutcome, v: RuleVersion, raw: dict[str, Any], *, chat: llm.ChatModel | None,
+               mode: llm.CacheMode, model: str, version: DocumentVersion, target: DocumentSection) -> None:  # fmt: skip
+    """Test deals for a draft card, written by the model and kept only when every event passes the catalog."""
     test_template, _ = llm.prompt(TEST_PROMPT)
     test_user = test_template.replace("{{event_catalog}}", event_catalog_text()).replace(
-        "{{card}}", json.dumps(raw, indent=1)
+        "{{card}}", json.dumps(raw, separators=(",", ":"))
     )
     run, reply = _call(session, chat, purpose="test_generation", prompt_name=TEST_PROMPT, user=test_user, mode=mode,
                        model=model, version=version, section_ids=[target.id])  # fmt: skip
@@ -312,4 +345,3 @@ def draft_section(session: Session, section_id: UUID, *, chat: llm.ChatModel | N
                              deal_fixture={"given": t.given, "events": t.events}))  # fmt: skip
     out.tests_saved, out.tests_dropped = len(tests), dropped
     session.flush()
-    return out

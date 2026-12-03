@@ -46,27 +46,34 @@ class ChatModel(Protocol):
     def complete(self, system: str, user: str) -> Reply: ...
 
 
-class GroqChat:
-    """ChatGroq(model, temperature=0) asked for a JSON object."""
+# Groq's free tier refuses a request whose prompt plus answer budget passes 8,000 tokens.
+REQUEST_TOKEN_CAP = 8000
 
-    def __init__(self, model: str, api_key: str, timeout_s: int = 60, max_tokens: int = 1400) -> None:
+
+def answer_budget(system: str, user: str, cap: int = REQUEST_TOKEN_CAP) -> int:
+    """Tokens left for the answer: the cap minus a generous estimate of the prompt (3 characters a token; JSON and law
+    text run near 3.7), between 512 and 4,096. A rule card needs about 1,000; test deals need up to about 4,000."""
+    prompt_tokens = (len(system) + len(user)) // 3 + 50
+    return max(512, min(4096, cap - 200 - prompt_tokens))
+
+
+class GroqChat:
+    """ChatGroq(model, temperature=0) asked for a JSON object, with an answer budget that keeps each request under
+    the per-request token cap."""
+
+    def __init__(self, model: str, api_key: str, timeout_s: int = 60) -> None:
         from langchain_groq import ChatGroq
         from pydantic import SecretStr
 
         self.model = model
-        # The answer counts toward the free tier's 8,000 tokens per request, so it is capped (a rule card fits easily).
         self._llm = ChatGroq(
-            model_name=model,
-            api_key=SecretStr(api_key),
-            temperature=0,
-            timeout=timeout_s,
-            max_retries=5,
-            max_tokens=max_tokens,
+            model_name=model, api_key=SecretStr(api_key), temperature=0, timeout=timeout_s, max_retries=5
         ).bind(response_format={"type": "json_object"})
 
     def complete(self, system: str, user: str) -> Reply:
         t0 = time.monotonic()
-        msg = self._llm.invoke([("system", system), ("human", user)])
+        llm = self._llm.bind(max_tokens=answer_budget(system, user))
+        msg = llm.invoke([("system", system), ("human", user)])
         usage: dict[str, Any] = getattr(msg, "usage_metadata", None) or {}
         text = msg.text if hasattr(msg, "text") and isinstance(msg.text, str) else str(msg.content)
         return Reply(

@@ -264,3 +264,12 @@ def test_draft_prompt_is_compact_and_skips_container_sections() -> None:
     assert "### §1784.41(a)" in out and "### §1784.41(b)" in out and "### §1784.41\n" not in out
     assert drafter.schema_text() in out and '"title":' not in drafter.schema_text()
     assert len(drafter.schema_text()) < 15000
+
+
+def test_answer_budget_keeps_each_request_under_the_cap() -> None:
+    from app.regwatch.llm import REQUEST_TOKEN_CAP, answer_budget
+
+    long_prompt = "x" * 22000  # the drafting prompt: about 5,900 tokens
+    assert (len(long_prompt) // 3 + 50) + answer_budget("", long_prompt) <= REQUEST_TOKEN_CAP
+    assert answer_budget("", "y" * 6000) == 4096  # test generation gets room for whole event lists
+    assert answer_budget("", "z" * 40000) == 512  # never below a usable answer

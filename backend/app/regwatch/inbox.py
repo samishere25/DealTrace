@@ -90,8 +90,15 @@ async def inbox(user: Reviewer, db: TenantDb) -> list[InboxItem]:
     since = clock.now() - timedelta(days=30)
     rejected = (await db.execute(select(RuleVersion, Rule).join(Rule, Rule.id == RuleVersion.rule_id).where(
         RuleVersion.status == "rejected", RuleVersion.origin == "ai_draft", RuleVersion.created_at >= since))).tuples().all()  # fmt: skip
+    latest: dict[str, tuple[RuleVersion, Rule]] = {}
+    for (
+        v,
+        r,
+    ) in rejected:  # the most recent rejection per rule; repeated runs over the same law text add no noise
+        if r.rule_key not in latest or v.created_at > latest[r.rule_key][0].created_at:
+            latest[r.rule_key] = (v, r)
     items += [InboxItem(item_type="rejected_draft", item_id=str(v.id), rule_key=r.rule_key, title=r.title, status=v.status,
-                        created_at=v.created_at, reason=v.rejected_reason) for v, r in rejected]  # fmt: skip
+                        created_at=v.created_at, reason=v.rejected_reason) for v, r in latest.values()]  # fmt: skip
     return sorted(items, key=lambda i: i.created_at, reverse=True)
 
 
