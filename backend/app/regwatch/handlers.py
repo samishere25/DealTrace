@@ -50,18 +50,27 @@ def on_sections_ready(session: Session, payload: dict[str, Any], dealer_group_id
         if section is None or not draftable(section):
             continue
         try:
-            out = draft_section(
-                session,
-                section.id,
-                chat=chat,
-                mode=settings.llm_cache_mode,
-                model=settings.groq_chat_model,
-            )
+            # One savepoint per section: a failure loses that section only, never the drafts made before it.
+            with session.begin_nested():
+                out = draft_section(
+                    session,
+                    section.id,
+                    chat=chat,
+                    mode=settings.llm_cache_mode,
+                    model=settings.groq_chat_model,
+                )
+                if out.version_id is not None and out.status == "draft":
+                    run_chain(session, out.version_id, eval_session=eval_session)
         except (llm.MissingApiKey, llm.CacheMiss) as exc:
             log.warning("drafting_stopped", reason=exc.message, section=section.section_ref)
             return
-        if out.version_id is not None and out.status == "draft":
-            run_chain(session, out.version_id, eval_session=eval_session)
+        except Exception as exc:  # the model provider refused or failed: skip this section, keep going
+            log.warning(
+                "section_draft_failed",
+                section=section.section_ref,
+                error=f"{type(exc).__name__}: {exc}"[:300],
+            )
+            continue
         log.info("section_drafted", section=section.section_ref, status=out.status, reason=out.reason)
 
 

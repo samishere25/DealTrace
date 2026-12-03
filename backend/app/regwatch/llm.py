@@ -49,7 +49,7 @@ class ChatModel(Protocol):
 class GroqChat:
     """ChatGroq(model, temperature=0) asked for a JSON object."""
 
-    def __init__(self, model: str, api_key: str, timeout_s: int = 60, max_tokens: int = 2048) -> None:
+    def __init__(self, model: str, api_key: str, timeout_s: int = 60, max_tokens: int = 1400) -> None:
         from langchain_groq import ChatGroq
         from pydantic import SecretStr
 

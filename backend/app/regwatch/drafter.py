@@ -245,8 +245,10 @@ def draft_section(session: Session, section_id: UUID, *, chat: llm.ChatModel | N
             break
         except (json.JSONDecodeError, ValidationError, ValueError) as exc:
             run.schema_valid, run.error = False, f"{type(exc).__name__}: {str(exc)[:1500]}"
-            if attempt < MAX_RETRIES:
-                user = f"{user}\n\n## Your previous answer was invalid\n\n{run.error}\n\nReturn a corrected JSON object."
+            if (
+                attempt < MAX_RETRIES
+            ):  # the error is cut short: the whole request must stay within the token cap
+                user = f"{user}\n\n## Your previous answer was invalid\n\n{run.error[:400]}\n\nReturn a corrected JSON object."
     if card is None:
         out.reason = "schema: no valid card after retries"
         return out
