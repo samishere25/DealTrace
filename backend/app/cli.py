@@ -283,6 +283,57 @@ def demo_tamper(seq: Annotated[int, typer.Option(help="Event to change on the he
             typer.echo(line)
 
 
+@demo_app.command("warm")
+def demo_warm(
+    mode: Annotated[
+        str, typer.Option(help="readwrite: ask Groq on a cache miss and save; read: cache only")
+    ] = "read",
+    gap: Annotated[float, typer.Option(help="Seconds to wait after each live answer (Groq limits)")] = 60.0,
+    first: Annotated[int, typer.Option(help="Only the first N questions (0: all)")] = 0,
+) -> None:
+    """Ask every demo question (data/demo_questions.json) once; with --mode read, prove zero model calls."""
+    import asyncio
+
+    from app.ops.warm import load_questions, warm
+
+    if mode not in ("read", "readwrite"):
+        typer.echo("--mode is read or readwrite.", err=True)
+        raise typer.Exit(2)
+    questions = load_questions()
+    questions = questions[:first] if first > 0 else questions
+    outcomes = asyncio.run(warm(questions, mode="read" if mode == "read" else "readwrite", gap_s=gap))
+    for o in outcomes:
+        typer.echo(
+            f"{o.deal}  {o.source:<6}  {o.seconds:6.1f}s  {o.question}"
+            + (f"  ({o.error})" if o.error else "")
+        )
+    live = sum(o.source == "live" for o in outcomes)
+    failed = sum(o.source == "error" for o in outcomes)
+    typer.echo(f"{len(outcomes)} questions: {len(outcomes) - live - failed} from the cache, {live} from Groq, "
+               f"{failed} failed (mode {mode})")  # fmt: skip
+    if failed:
+        raise typer.Exit(1)
+
+
+llm_app = typer.Typer(help="The language model (Groq).", no_args_is_help=True)
+app.add_typer(llm_app, name="llm")
+
+
+@llm_app.command("check")
+def llm_check(
+    chat: Annotated[bool, typer.Option(help="Also send one tiny request (about a hundred tokens)")] = False,
+) -> None:
+    """Keys, model and cache, without printing a key."""
+    from app.core.config import get_settings
+    from app.ops.llm_check import check
+
+    report = check(get_settings(), chat=chat)
+    for line in report.lines:
+        typer.echo(line)
+    if not report.ok:
+        raise typer.Exit(1)
+
+
 @app.command("openapi-ts")
 def openapi_ts(
     out: Annotated[str, typer.Option(help="Output file")] = "../frontend/src/types/api.gen.ts",

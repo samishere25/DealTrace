@@ -97,7 +97,7 @@ def main() -> int:
         else:
             out.append(line)
 
-    ENV.write_text("\n".join(out) + "\n", encoding="utf-8")
+    ENV.write_text("\n".join(out) + "\n", encoding="utf-8", newline="\n")  # LF on Windows too (env_file)
     os.chmod(ENV, stat.S_IRUSR | stat.S_IWUSR)
     action = "created" if created else "updated"
     print(f"backend/.env {action}; filled: {', '.join(filled) if filled else 'nothing (all values present)'}")

@@ -212,3 +212,30 @@ def test_tidy_normalises_the_citation_forms_models_write() -> None:
     assert graph.tidy(f"evidence{lb}F-2293{rb}") == "evidence[F-2293]"
     assert graph.tidy("**F-2293** was flagged") == "F-2293 was flagged"
     assert graph.tidy("**Summary** of [F-2291] stays") == "**Summary** of [F-2291] stays"
+
+
+def test_read_mode_needs_no_key_and_no_client(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The cache entry is named by the configured model, so an answer saved with a key is found again without one.
+    monkeypatch.setattr(graph, "configured_model", lambda: "stub-groq")
+    run("What is the refund exposure?", StubBackend(["Saved with a key."]), mode="readwrite")
+    events, ex = run("What is the refund exposure?", None, mode="read")
+    assert ex.source == "cached" and ex.text == "Saved with a key." and events[-1].kind == "done"
+
+
+def test_demo_questions_match_the_panel() -> None:
+    from pathlib import Path
+
+    from app.ops.warm import load_questions
+
+    questions = load_questions()
+    assert questions[0].question == graph.SUMMARY_QUESTION
+    assert all(q.deal.startswith("DT-") and len(q.question) >= 2 for q in questions)
+    stream_ts = Path(__file__).resolve().parents[3] / "frontend" / "src" / "features" / "agent" / "stream.ts"
+    if stream_ts.exists():  # the panel's suggested-question chips are demo questions too
+        import re
+
+        line = next(
+            x for x in stream_ts.read_text(encoding="utf-8").splitlines() if "SUGGESTED_QUESTIONS" in x
+        )
+        chips = re.findall(r"'([^']+)'", line)
+        assert chips and set(chips) <= {q.question for q in questions if q.deal == "DT-10482"}

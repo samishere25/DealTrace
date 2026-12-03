@@ -103,3 +103,33 @@ def test_groq_chat_moves_to_the_second_key(monkeypatch: pytest.MonkeyPatch) -> N
     chat._llms = [Fake(True), Fake(False)]  # type: ignore[list-item]
     chat._ring = llm.KeyRing(2)
     assert chat.complete("system", "user").text == '{"ok": true}' and chat._ring.active == 1
+
+
+def test_llm_check_reports_keys_without_printing_them(monkeypatch: pytest.MonkeyPatch) -> None:
+    from pydantic import SecretStr
+
+    from app.ops import llm_check
+
+    monkeypatch.setattr(
+        llm_check,
+        "_key_status",
+        lambda key, model: (key.endswith("good"), "ok" if key.endswith("good") else "401"),
+    )
+    s = Settings.model_construct(groq_api_key=SecretStr("gsk_secret_good"), groq_api_key_2=SecretStr("gsk_secret_bad"),
+                                 groq_api_key_3=None, groq_chat_model="openai/gpt-oss-120b", llm_cache_mode="read",
+                                 openstates_api_key=None)  # fmt: skip
+    report = llm_check.check(s)
+    text = "\n".join(report.lines)
+    assert report.ok and "Groq keys set: 2" in text and "key 1: ok" in text and "key 2: 401" in text
+    assert "gsk_secret" not in text
+    none = llm_check.check(Settings.model_construct(groq_api_key=None, groq_api_key_2=None, groq_api_key_3=None,
+                                                    groq_chat_model="m", llm_cache_mode="off", openstates_api_key=None))  # fmt: skip
+    assert not none.ok and "GROQ_API_KEY is not set" in "\n".join(none.lines)
+
+
+def test_clients_wait_out_per_minute_limits_with_any_key_count() -> None:
+    # A per-minute 429 is waited out inside Groq's client; only a daily limit should move a request to another key.
+    for keys in (["key-one-not-real"], ["key-one-not-real", "key-two-not-real"]):
+        chat = llm.GroqChat("openai/gpt-oss-120b", keys)
+        assert all(c.bound.max_retries == llm.CLIENT_RETRIES for c in chat._llms)  # type: ignore[attr-defined]
+    assert llm.CLIENT_RETRIES >= 3

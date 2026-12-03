@@ -162,8 +162,14 @@ async def with_failover_async(ring: KeyRing, call: Callable[[int], Awaitable[T]]
     raise last
 
 
-# Groq's free tier refuses a request whose prompt plus answer budget passes 8,000 tokens.
+# Groq's free tier allows 8,000 tokens a minute, so one request (prompt plus answer budget) must stay under it.
 REQUEST_TOKEN_CAP = 8000
+
+# Retries inside Groq's client, with every key count. A per-minute limit (TPM) answers 429 with a retry-after under a
+# minute, which the client waits out, so a long assistant turn finishes on its key; moving to another key would
+# restart the turn and hit that key's per-minute limit too. A daily limit has a long retry-after: the client gives up
+# after a few short backoffs and with_failover rests the key and moves to the next one.
+CLIENT_RETRIES = 5
 
 
 def answer_budget(system: str, user: str, cap: int = REQUEST_TOKEN_CAP) -> int:
@@ -184,11 +190,13 @@ class GroqChat:
         keys = [api_key] if isinstance(api_key, str) else api_key
         self.model = model
         self._ring = key_ring(keys)
-        # One key: Groq's client waits out short limits itself. Several: fail fast and move to the next key.
-        retries = 5 if len(keys) == 1 else 1
         self._llms = [
             ChatGroq(
-                model_name=model, api_key=SecretStr(k), temperature=0, timeout=timeout_s, max_retries=retries
+                model_name=model,
+                api_key=SecretStr(k),
+                temperature=0,
+                timeout=timeout_s,
+                max_retries=CLIENT_RETRIES,
             ).bind(response_format={"type": "json_object"})
             for k in keys
         ]

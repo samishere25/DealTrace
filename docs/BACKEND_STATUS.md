@@ -52,16 +52,16 @@ Open:
   allow.
 - Groq has no embeddings, so law search and watchlist relevance use keyword matching (vector search stays empty).
 - The four <<PASTE>> quotes (team task below), then validate and approve those cards in the Regulatory inbox.
-- `make seed` takes about 15 minutes on a 7 GB WSL (spec target 10).
+- `make seed` took about 15 minutes on a 7 GB WSL (spec target 10). The Windows copy (D:\dealtrace) started from a
+  pg_dump of that database instead of a new seed.
 
 ## Checklist used for the Docker pass
 
-Run with Docker Desktop on, inside WSL:
+Run with Docker Desktop on, from the repo root in PowerShell (or `make up` and `make check` on Linux, macOS, WSL):
 
 ```
-cd ~/dealtrace
-make up                      # rebuilds the image and applies new migrations
-make check                   # includes every integration test
+.\scripts\dev.ps1 up         # rebuilds the image and applies new migrations
+.\scripts\dev.ps1 test       # backend checks in a Linux container (every integration test), then the frontend
 ```
 
 Phase 2 items to confirm:

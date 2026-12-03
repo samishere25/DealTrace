@@ -80,14 +80,13 @@ class LangGraphBackend:
         keys = [api_key] if isinstance(api_key, str) else api_key
         self.model = model
         self._ring = llm.key_ring(keys)
-        retries = 5 if len(keys) == 1 else 1  # several keys: fail fast on a limit and move to the next key
         self._llms = [
             ChatGroq(
                 model_name=model,
                 api_key=SecretStr(k),
                 temperature=0.2,
                 timeout=timeout_s,
-                max_retries=retries,
+                max_retries=llm.CLIENT_RETRIES,  # waits out per-minute limits (see llm.CLIENT_RETRIES)
             )
             for k in keys
         ]
@@ -162,6 +161,12 @@ def backend_from_settings() -> Backend | None:
     s = get_settings()
     keys = llm.groq_keys(s)
     return LangGraphBackend(s.groq_chat_model, keys) if keys else None
+
+
+def configured_model() -> str:
+    from app.core.config import get_settings
+
+    return get_settings().groq_chat_model
 
 
 def _text(msg: Any) -> str:
@@ -257,7 +262,10 @@ async def answer(question: str, ctx: Ctx, backend: Backend | None, *, mode: llm.
     async def produce() -> None:
         system = system_prompt(ctx.deal_id)
         findings_json = await BY_NAME["get_findings"].fn(ctx)
-        key = cache_key(backend.model if backend else "none", ctx.deal_id, question, findings_json)
+        # The configured model names the cache entry even without a key, so read mode needs no key and no client.
+        key = cache_key(
+            backend.model if backend else configured_model(), ctx.deal_id, question, findings_json
+        )
         path = llm.CACHE_DIR / f"assistant-{key}.json"
         if mode in ("read", "readwrite") and path.exists():
             cached = json.loads(path.read_text(encoding="utf-8"))

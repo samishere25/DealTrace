@@ -17,33 +17,40 @@ fictional. Law text is quoted for review and is not legal advice.
 | `frontend/` | React 18 + Vite web app; every screen reads the backend API ([frontend/README.md](frontend/README.md)) |
 | `docs/` | [BACKEND_SPEC.md](docs/BACKEND_SPEC.md), [SYNTHETIC_DATA_SPEC.md](docs/SYNTHETIC_DATA_SPEC.md), [BACKEND_DECISIONS.md](docs/BACKEND_DECISIONS.md), [BACKEND_STATUS.md](docs/BACKEND_STATUS.md), the internal policy |
 
-## Run it (WSL2 with Docker Desktop)
+## Run it (Windows, PowerShell, Docker Desktop)
 
-```bash
-make secrets          # creates backend/.env with generated values (never the model or Open States keys)
+Needs Docker Desktop (running), Node 20.19 or newer and Python 3.11 (only for `secrets`). On Linux, macOS or WSL the
+Makefile has the same commands (`make up`, `make seed`, ...).
+
+```powershell
+.\scripts\dev.ps1 secrets     # creates backend/.env with generated values (never the model or Open States keys)
 # add GROQ_API_KEY (and OPENSTATES_API_KEY) to backend/.env yourself (never paste keys in chat or commits)
-make up               # builds and starts postgres, redis, minio, jaeger, api, worker, beat; applies migrations
-make seed             # tenant, five demo users, the hero deal DT-10482 and 2,000 synthetic deals through ingestion
+.\scripts\dev.ps1 up          # builds and starts postgres, redis, minio, jaeger, api, worker, beat; applies migrations
+.\scripts\dev.ps1 seed        # tenant, five demo users, the hero deal DT-10482 and 2,000 synthetic deals through ingestion
+.\scripts\dev.ps1 llm-check   # Groq keys, model and answer cache (never prints a key)
 
-docker compose --env-file backend/.env exec api dealtrace legal load-seed
-docker compose --env-file backend/.env exec api dealtrace rules load-gold --by alex.morgan@harborline.example
+docker compose exec api dealtrace legal load-seed
+docker compose exec api dealtrace rules load-gold --by alex.morgan@harborline.example
 ```
+
+`docker compose up --build` works on its own too: every service reads `backend/.env` itself. An optional root `.env`
+(see [.env.example](.env.example)) sets the compose project name and the host ports.
 
 Then review and approve the rule cards as Priya Shah in the app's **Regulatory inbox** (a version cannot be approved by
 the person who loaded it). Approved cards evaluate every deal and open findings. Optional:
 
-```bash
-docker compose --env-file backend/.env exec api dealtrace ml train-iforest   # pricing outliers
-docker compose --env-file backend/.env exec api dealtrace ml train-xgb       # reviewer-confirm model
-docker compose --env-file backend/.env exec api dealtrace ml benchmark       # Accuracy page
-make replay-demo      # offline RegWatch scenarios (CARS Act, FTC rule withdrawal)
-make tamper-demo      # change one stored event, show the broken hash, restore it
+```powershell
+docker compose exec api dealtrace ml train-iforest   # pricing outliers
+docker compose exec api dealtrace ml train-xgb       # reviewer-confirm model
+docker compose exec api dealtrace ml benchmark       # Accuracy page
+.\scripts\dev.ps1 replay-demo   # offline RegWatch scenarios (CARS Act, FTC rule withdrawal)
+.\scripts\dev.ps1 tamper-demo   # change one stored event, show the broken hash, restore it
 ```
 
 Frontend:
 
-```bash
-cd frontend && npm install && npm run dev    # http://localhost:5173 (proxies /api to http://localhost:8000)
+```powershell
+.\scripts\dev.ps1 web          # http://localhost:5173 (proxies /api to the API port, 8000 by default)
 ```
 
 Demo sign-ins (password: `DEMO_PASSWORD` in `backend/.env`): `priya.shah@harborline.example` (compliance officer),
@@ -61,17 +68,22 @@ Keys from other Groq accounts can go in `GROQ_API_KEY_2` and `GROQ_API_KEY_3`: w
 request moves to the next key at once and the limited key rests until Groq's retry-after. Limits belong to a Groq
 account, so a second key from the same account does not help. Settings shows how many keys are set and which is in use.
 
-Groq's free tier allows 8,000 tokens per request and about 200,000 tokens a day. One assistant answer uses roughly
-10,000 to 30,000 tokens, so a free key gives a few dozen answers a day. For a demo, ask the questions once with
+Groq's free tier allows 8,000 tokens a minute (so also per request) and about 200,000 tokens a day. One assistant
+answer uses roughly 10,000 to 30,000 tokens, so it takes a few minutes (Groq's client waits out the per-minute limit)
+and a free key gives a few dozen answers a day. For a demo, ask the questions once with
 `LLM_CACHE_MODE=readwrite` (answers are saved under `backend/data/llm_cache`), then run with `LLM_CACHE_MODE=read`.
+`.\scripts\dev.ps1 demo-warm` does this for the questions in `backend/data/demo_questions.json` and the replay drafting,
+then asks them again in read mode, where no Groq client exists: every answer must come from the cache.
 
 ## Checks
 
-```bash
-make check            # ruff, mypy --strict, pytest (unit and Testcontainers integration tests; needs Docker)
-make types            # regenerate frontend/src/types/api.gen.ts from the OpenAPI document and type-check
-cd frontend && npm run typecheck && npm run lint && npm test && npm run build
+```powershell
+.\scripts\dev.ps1 test   # backend ruff, mypy --strict, pytest (unit and Testcontainers integration) in a Linux
+                         # container, then frontend typecheck, lint, tests and build
 ```
+
+On Linux, macOS or WSL: `make check`, `make types` (regenerates frontend/src/types/api.gen.ts and type-checks), and
+`cd frontend && npm run typecheck && npm run lint && npm test && npm run build`.
 
 ## Security notes
 

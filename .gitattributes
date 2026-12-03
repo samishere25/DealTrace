@@ -1,0 +1,7 @@
+# Files that run inside Linux containers keep LF line endings on every checkout, Windows included:
+# a CRLF shell script or .env line breaks Postgres init, the image build and the settings.
+*.sh        text eol=lf
+*.py        text eol=lf
+Dockerfile  text eol=lf
+.env*       text eol=lf
+Makefile    text eol=lf

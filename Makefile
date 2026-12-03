@@ -1,9 +1,11 @@
-# DealTrace developer commands (docs/BACKEND_SPEC.md sections 4, 14, 15). Run from the repo root inside WSL.
+# DealTrace developer commands (docs/BACKEND_SPEC.md sections 4, 14, 15) for Linux, macOS or WSL.
+# On Windows use scripts/dev.ps1, which has the same commands.
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
 ENV_FILE := backend/.env
-COMPOSE := docker compose --env-file $(ENV_FILE)
+# Services read backend/.env themselves; compose reads only the optional root .env (project name, ports).
+COMPOSE := docker compose
 UV := cd backend && uv run
 
 .PHONY: help up down logs ps secrets migrate seed check lint typecheck test types replay-demo tamper-demo _env

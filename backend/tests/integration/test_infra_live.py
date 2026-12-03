@@ -1,12 +1,11 @@
 """Real containers (Testcontainers): the roles script and the health checks.
 
-Postgres runs pgvector/pgvector:pg16 with backend/initdb mounted exactly like docker-compose.yml.
+Postgres runs pgvector/pgvector:pg16 with the backend/initdb scripts docker-compose.yml mounts.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterator
-from pathlib import Path
 
 import pytest
 from sqlalchemy import create_engine, text
@@ -18,10 +17,10 @@ from testcontainers.community.redis import RedisContainer
 from app.core.config import Settings
 from app.core.db import dispose_engines
 from app.core.health import CHECKS
+from tests.integration.conftest import run_initdb
 
 pytestmark = pytest.mark.integration
 
-INITDB = Path(__file__).resolve().parents[2] / "initdb"
 ROLE_PASSWORDS = {
     "owner": "owner-pw-1",
     "app": "app-pw-1",
@@ -36,10 +35,10 @@ def postgres() -> Iterator[PostgresContainer]:
     pg = PostgresContainer(
         "pgvector/pgvector:pg16", username="postgres", password="super-pw", dbname="dealtrace"
     )
-    pg.with_volume_mapping(str(INITDB), "/docker-entrypoint-initdb.d", "ro")
     for role, pw in ROLE_PASSWORDS.items():
         pg.with_env(f"DEALTRACE_{role.upper()}_PASSWORD", pw)
     with pg:
+        run_initdb(pg)  # backend/initdb, the same scripts docker-compose.yml mounts
         yield pg
 
 

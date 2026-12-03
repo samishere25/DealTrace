@@ -1,5 +1,7 @@
-# DealTrace local stack (docs/BACKEND_SPEC.md section 4). Start with `make up` so variables come from backend/.env.
-# Ports bind to 127.0.0.1 only.
+# DealTrace local stack (docs/BACKEND_SPEC.md section 4). Start with `scripts/dev.ps1 up` (Windows) or `make up`.
+# Every service reads backend/.env itself, so a plain `docker compose up --build` works too.
+# Ports bind to 127.0.0.1 only. The optional root .env (see .env.example) can set COMPOSE_PROJECT_NAME and the host
+# ports, for example to run a second copy of the stack next to the first.
 name: dealtrace
 
 x-backend: &backend
@@ -8,12 +10,15 @@ x-backend: &backend
   image: dealtrace-backend:local
   env_file: backend/.env
   restart: unless-stopped
+  volumes:
+    # The answer cache lives in the repo (committed for the offline demo), so warmed answers survive a rebuild.
+    - ./backend/data/llm_cache:/app/data/llm_cache
 
 services:
   postgres:
     image: pgvector/pgvector:pg16
     env_file: backend/.env
-    ports: ["127.0.0.1:5432:5432"]
+    ports: ["127.0.0.1:${POSTGRES_PORT:-5432}:5432"]
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./backend/initdb:/docker-entrypoint-initdb.d:ro
@@ -26,7 +31,7 @@ services:
 
   redis:
     image: redis:7-alpine
-    ports: ["127.0.0.1:6379:6379"]
+    ports: ["127.0.0.1:${REDIS_PORT:-6379}:6379"]
     volumes: [redisdata:/data]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -39,11 +44,14 @@ services:
   # from source and ships the server, the mc client and bash in one image, used by minio and minio-init.
   minio:
     image: cgr.dev/chainguard/minio:latest
-    command: ["server", "/data", "--console-address", ":9001"]
-    environment:
-      MINIO_ROOT_USER: ${S3_ACCESS_KEY:?run make secrets}
-      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:?run make secrets}
-    ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
+    # The root credentials come from backend/.env inside the container, so compose needs no --env-file.
+    env_file: backend/.env
+    entrypoint: ["bash", "-c"]
+    command:
+      - >-
+        export MINIO_ROOT_USER="$${S3_ACCESS_KEY:?run make secrets}" MINIO_ROOT_PASSWORD="$${S3_SECRET_KEY:?run make secrets}" &&
+        exec minio server /data --console-address :9001
+    ports: ["127.0.0.1:${MINIO_PORT:-9000}:9000", "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"]
     volumes: [miniodata:/data]
     healthcheck:
       # Liveness endpoint over bash's /dev/tcp: the image has no curl or wget.
@@ -87,7 +95,7 @@ services:
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
     environment:
       OTEL_SERVICE_NAME: dealtrace-api
-    ports: ["127.0.0.1:8000:8000"]
+    ports: ["127.0.0.1:${API_PORT:-8000}:8000"]
     depends_on:
       migrate: {condition: service_completed_successfully}
       minio-init: {condition: service_completed_successfully}
@@ -134,7 +142,7 @@ services:
     image: jaegertracing/all-in-one:1.62.0
     environment:
       COLLECTOR_OTLP_ENABLED: "true"
-    ports: ["127.0.0.1:16686:16686", "127.0.0.1:4317:4317"]
+    ports: ["127.0.0.1:${JAEGER_UI_PORT:-16686}:16686", "127.0.0.1:${OTLP_PORT:-4317}:4317"]
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:14269/"]
       interval: 5s

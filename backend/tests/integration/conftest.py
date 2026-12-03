@@ -29,11 +29,19 @@ def pg() -> Iterator[PostgresContainer]:
     container = PostgresContainer(
         "pgvector/pgvector:pg16", username="postgres", password="super-pw", dbname="dealtrace"
     )
-    container.with_volume_mapping(str(BACKEND / "initdb"), "/docker-entrypoint-initdb.d", "ro")
     for role, pw in ROLE_PASSWORDS.items():
         container.with_env(f"DEALTRACE_{role.upper()}_PASSWORD", pw)
     with container:
+        run_initdb(container)
         yield container
+
+
+def run_initdb(container: PostgresContainer) -> None:
+    """backend/initdb, as the image's entrypoint would run it, through exec rather than a bind mount: when the tests
+    themselves run in a container (scripts/dev.ps1 test), the Docker daemon cannot see this container's paths."""
+    for script in sorted((BACKEND / "initdb").glob("*.sh")):
+        result = container.exec(["bash", "-c", script.read_text(encoding="utf-8")])
+        assert result.exit_code == 0, result.output.decode(errors="replace")
 
 
 def role_url(pg: PostgresContainer, role: str) -> str:
