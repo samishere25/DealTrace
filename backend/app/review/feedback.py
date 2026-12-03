@@ -5,7 +5,7 @@
    0.35.
 3. For each tunable parameter, values on a grid between its min and max are tried on the reviewed deals. The chosen value
    keeps at least 95% of confirmed findings while removing the most dismissed ones. Pure arithmetic.
-4. Gemini writes only the plain-English rationale (prompts/threshold_suggest_v1.md). The row is stored as pending.
+4. Groq writes only the plain-English rationale (prompts/threshold_suggest_v1.md). The row is stored as pending.
 Accepting a suggestion creates a new draft version with the new value (origin threshold_change), which then goes
 through validation and approval like any other draft.
 """

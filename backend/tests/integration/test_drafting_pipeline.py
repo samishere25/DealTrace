@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
-from datetime import date
 from typing import Any
 
 import pytest
@@ -104,7 +103,7 @@ def test_drafts_with_a_stub_model(engines: Engines, tmp_path: Any) -> None:
         assert v is not None
         versioning.transition(s, v, versioning.Request(to="approved", actor_id=_reviewer(s)))
         with pytest.raises(Exception, match="Cannot activate: cited document is withdrawn"):
-            versioning.transition(s, v, versioning.Request(to="active", today=date(2026, 12, 2)))
+            versioning.transition(s, v, versioning.Request(to="active", today=v.effective_from))
 
 
 def _reviewer(s: Session) -> Any:

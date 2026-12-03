@@ -315,7 +315,7 @@ export function lenders(): Promise<Lender[]> {
   return lendersCached()
 }
 
-/** What the server is connected to (Gemini, Open States) and its modes. Never includes a key. */
+/** What the server is connected to (Groq, Open States) and its modes. Never includes a key. */
 export function integrations(): Promise<G.IntegrationsOut> {
   return get<G.IntegrationsOut>('/integrations/status')
 }
@@ -523,7 +523,7 @@ export type AssistantEvent =
   | { type: 'saved'; thread_id: string }
 
 /**
- * Streams the case summary (no question) or an answer to a follow-up question about a deal. Gemini runs on the
+ * Streams the case summary (no question) or an answer to a follow-up question about a deal. Groq runs on the
  * backend with read-only tools; each exchange is saved to the deal's assistant thread. When the model cannot answer
  * the stream ends with an `error` event, which rejects with its message (there is no substitute answer).
  */

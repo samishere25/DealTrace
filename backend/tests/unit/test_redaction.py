@@ -13,7 +13,7 @@ from app.core.otel import REDACTED, configure_logging, is_sensitive_key, redact
         "cookie",
         "Set-Cookie",
         "X-API-Key",
-        "GEMINI_API_KEY",
+        "GROQ_API_KEY",
         "OPENSTATES_API_KEY",
         "JWT_SECRET",
         "s3_secret_key",
@@ -33,12 +33,12 @@ def test_ordinary_keys(key: str) -> None:
 def test_redact_nested_values_and_url_passwords() -> None:
     data = {
         "headers": {"authorization": "Bearer abc", "accept": "json"},
-        "items": [{"GEMINI_API_KEY": "sk-123"}, "plain"],
+        "items": [{"GROQ_API_KEY": "sk-123"}, "plain"],
         "url": "postgresql+psycopg://dealtrace_app:s3cr3t@postgres:5432/dealtrace",
     }
     out = redact(data)
     assert out["headers"] == {"authorization": REDACTED, "accept": "json"}
-    assert out["items"][0] == {"GEMINI_API_KEY": REDACTED}
+    assert out["items"][0] == {"GROQ_API_KEY": REDACTED}
     assert out["url"] == f"postgresql+psycopg://dealtrace_app:{REDACTED}@postgres:5432/dealtrace"
     assert data["headers"]["authorization"] == "Bearer abc"  # input untouched
 

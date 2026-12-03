@@ -42,7 +42,7 @@ def stub_tools(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
 
 
 class StubBackend:
-    model = "stub-gemini"
+    model = "stub-groq"
 
     def __init__(self, texts: list[str]) -> None:
         self.texts = texts
@@ -91,7 +91,7 @@ def test_live_answer_streams_tools_then_tokens_then_done() -> None:
         "[F-2291] is a policy check"
     )
     done = events[-1].data
-    assert done["source"] == "live" and done["model"] == "stub-gemini" and done["tools_used"] == ex.tools_used
+    assert done["source"] == "live" and done["model"] == "stub-groq" and done["tools_used"] == ex.tools_used
     sse = events[0].sse()
     assert sse.startswith("event: tool\ndata: {") and sse.endswith("\n\n")
 
@@ -115,7 +115,7 @@ class FailingBackend(StubBackend):
 
 def test_no_substitute_answer_when_the_model_cannot_answer() -> None:
     events, ex = run("Why was F-2291 flagged?", None)
-    assert [e.kind for e in events] == ["error"] and "GEMINI_API_KEY" in events[0].data["message"]
+    assert [e.kind for e in events] == ["error"] and "GROQ_API_KEY" in events[0].data["message"]
     events, ex = run("Why was F-2291 flagged?", FailingBackend([]))
     assert (
         [e.kind for e in events] == ["tool", "error"]
@@ -158,3 +158,57 @@ def test_prompt_and_routes() -> None:
     assert "post" in paths["/api/v1/deals/{deal_id}/agent-summary"]
     assert {"get", "post"} <= set(paths["/api/v1/deals/{deal_id}/assistant/messages"])
     assert "get" in paths["/api/v1/integrations/status"]
+
+
+def test_tools_expose_their_parameters_to_the_model() -> None:
+    backend = graph.LangGraphBackend("openai/gpt-oss-120b", "test-key-not-real")
+
+    async def call_tool(name: str, args: dict[str, Any]) -> str:
+        return "[]"
+
+    by_name = {t.name: t for t in backend._tools(call_tool)}
+    assert set(by_name["get_finding_evidence"].args) == {"finding_id"}
+    assert set(by_name["lookup_rule"].args) == {"rule_key"} and set(by_name["search_law_sections"].args) == {
+        "query"
+    }
+    assert set(by_name["get_diff"].args) == {"from_version", "to_version"}
+    assert by_name["get_findings"].args == {}
+    schema = by_name["get_finding_evidence"].args_schema.model_json_schema()  # type: ignore[union-attr]
+    assert schema["required"] == ["finding_id"] and schema["properties"]["finding_id"]["type"] == "string"
+
+
+def test_tidy_restores_plain_ids_for_citations() -> None:
+    nb, zw = chr(0x2011), chr(0x200B)
+    raw = f"Add{nb}on added [{zw}F{nb}2292] on DT{nb}10482; see [F-2293]."
+    assert graph.tidy(raw) == f"Add{nb}on added [F-2292] on DT-10482; see [F-2293]."
+
+
+def test_parallel_tool_calls_run_one_at_a_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    running = {"now": 0, "most": 0}
+
+    async def slow(ctx: Ctx, **kwargs: Any) -> str:
+        running["now"] += 1
+        running["most"] = max(running["most"], running["now"])
+        await asyncio.sleep(0.01)
+        running["now"] -= 1
+        return "[]"
+
+    monkeypatch.setitem(tools.BY_NAME, "get_deal", Tool("get_deal", "Reading deal", slow, ""))
+
+    class Parallel(StubBackend):
+        async def run(self, system: str, question: str, call_tool: graph.CallTool) -> graph.AgentResult:
+            await asyncio.gather(*(call_tool("get_deal", {}) for _ in range(4)))
+            return graph.AgentResult("Done.", self.model)
+
+    events, _ = run("Summarise the deal.", Parallel([]))
+    assert events[-1].kind == "done" and running["most"] == 1
+
+
+def test_tidy_normalises_the_citation_forms_models_write() -> None:
+    lb, rb = chr(0x3010), chr(0x3011)
+    assert graph.tidy("[**F-2292**; rule DT.POLICY.ADDON_AFTER_TERMS_ACCEPTED §1].") == (
+        "[F-2292] (rule DT.POLICY.ADDON_AFTER_TERMS_ACCEPTED §1)."
+    )
+    assert graph.tidy(f"evidence{lb}F-2293{rb}") == "evidence[F-2293]"
+    assert graph.tidy("**F-2293** was flagged") == "F-2293 was flagged"
+    assert graph.tidy("**Summary** of [F-2291] stays") == "**Summary** of [F-2291] stays"

@@ -585,7 +585,7 @@ export type IngestResult = {
 }
 
 export type IntegrationsOut = {
-  gemini: boolean
+  groq: boolean
   model: string
   openstates: boolean
   regwatch_mode: string

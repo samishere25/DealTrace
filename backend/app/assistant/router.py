@@ -47,7 +47,7 @@ class MessageOut(BaseModel):
 
 
 class IntegrationsOut(BaseModel):
-    gemini: bool
+    groq: bool
     model: str
     openstates: bool
     regwatch_mode: str
@@ -127,6 +127,6 @@ async def history(deal_id: str, user: User, db: TenantDb) -> list[MessageOut]:
 async def integrations(user: Reader) -> IntegrationsOut:
     """Which outside services are configured. Never returns a key."""
     s = get_settings()
-    return IntegrationsOut(gemini=bool(s.gemini_api_key and s.gemini_api_key.get_secret_value()), model=s.gemini_chat_model,
+    return IntegrationsOut(groq=bool(s.groq_api_key and s.groq_api_key.get_secret_value()), model=s.groq_chat_model,
                            openstates=bool(s.openstates_api_key and s.openstates_api_key.get_secret_value()),
                            regwatch_mode=s.regwatch_mode, llm_cache_mode=s.llm_cache_mode)  # fmt: skip

@@ -43,10 +43,10 @@ class Settings(BaseSettings):
     login_lockout_failures: int = 10
     login_lockout_minutes: int = 15
 
-    # Google Gemini: chat (drafting, threshold rationales, the review assistant) and embeddings.
-    gemini_api_key: SecretStr | None = None
-    gemini_chat_model: str = "gemini-2.5-flash"
-    gemini_embed_model: str = "gemini-embedding-001"
+    # Groq: chat for rule drafting, threshold rationales and the review assistant. Groq has no embeddings API, so
+    # law sections are not embedded; law search and watchlist relevance use keyword matching.
+    groq_api_key: SecretStr | None = None
+    groq_chat_model: str = "openai/gpt-oss-120b"
     openstates_api_key: SecretStr | None = None
 
     ingest_api_key: SecretStr = SecretStr("")

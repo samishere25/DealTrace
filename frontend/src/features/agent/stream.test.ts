@@ -32,7 +32,7 @@ describe('suggestedSteps', () => {
 
 describe('sourceLabel', () => {
   it('says how the answer was produced', () => {
-    expect(sourceLabel('live', 'gemini-2.5-flash')).toBe('Gemini · gemini-2.5-flash')
+    expect(sourceLabel('live', 'openai/gpt-oss-120b')).toBe('Groq · openai/gpt-oss-120b')
     expect(sourceLabel('cached', null)).toBe('Cached answer')
     expect(sourceLabel(undefined, undefined)).toBe('Connecting')
   })

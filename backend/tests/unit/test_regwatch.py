@@ -221,7 +221,7 @@ def test_relevance_falls_back_to_keywords_when_the_embedding_service_fails() -> 
     from app.regwatch.embed import relevance
 
     class Refusing:
-        model = "gemini-embedding-001"
+        model = "test-embedder"
 
         def embed(self, texts: list[str]) -> list[list[float]]:
             raise RuntimeError("402 Payment Required")
@@ -233,3 +233,12 @@ def test_relevance_falls_back_to_keywords_when_the_embedding_service_fails() -> 
     assert [entry["event"] for entry in logs] == ["relevance_embedding_failed"]
     assert reason == "keyword match (embedding service unavailable)"
     assert 0.0 <= score <= 1.0
+
+
+def test_no_embedder_is_configured_with_groq() -> None:
+    from app.core.config import Settings
+    from app.regwatch.embed import embedder_from, relevance
+
+    assert embedder_from(Settings(_env_file=None)) is None  # type: ignore[call-arg]
+    score, reason = relevance("GAP waiver and service contract add-on disclosure for a motor vehicle", None)
+    assert reason == "keyword match (no embeddings yet)" and score > 0

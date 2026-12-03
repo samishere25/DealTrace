@@ -1,6 +1,7 @@
-"""Section embeddings with Gemini (gemini-embedding-001 at 1024 dimensions, the size of document_sections.embedding),
-in batches of 32 (spec 11.2). Without GEMINI_API_KEY sections are stored without embeddings and
-`dealtrace regwatch embed` fills them later."""
+"""Section embeddings (spec 11.2), in batches of 32 into document_sections.embedding (1024 dimensions). The chat
+provider, Groq, has no embeddings API, so no embedder is configured: sections are stored without embeddings and
+keyword matching serves law search and watchlist relevance. `dealtrace regwatch embed` fills embeddings in once an
+embedding provider is added to embedder_from."""
 
 from __future__ import annotations
 
@@ -13,7 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
-from app.regwatch.models import EMBEDDING_DIM, DocumentSection
+from app.regwatch.models import DocumentSection
 
 BATCH = 32
 log = structlog.get_logger(__name__)
@@ -38,36 +39,10 @@ class Embedder(Protocol):
     def embed(self, texts: Sequence[str]) -> list[list[float]]: ...
 
 
-class GeminiEmbedder:
-    def __init__(self, api_key: str, model: str) -> None:
-        from google import genai
-
-        self.model = model
-        self._client = genai.Client(api_key=api_key)
-
-    def embed(self, texts: Sequence[str]) -> list[list[float]]:
-        from google.genai import types
-
-        config = types.EmbedContentConfig(output_dimensionality=EMBEDDING_DIM, task_type="RETRIEVAL_DOCUMENT")
-        out: list[list[float]] = []
-        for i in range(0, len(texts), BATCH):
-            batch = [types.Content(parts=[types.Part(text=t)]) for t in texts[i : i + BATCH]]
-            res = self._client.models.embed_content(model=self.model, contents=batch, config=config)
-            out.extend(list(e.values or []) for e in res.embeddings or [])
-        for v in out:
-            if len(v) != EMBEDDING_DIM:
-                raise ValueError(f"expected {EMBEDDING_DIM}-dimensional embeddings, got {len(v)}")
-        return out
-
-
 def embedder_from(settings: Settings) -> Embedder | None:
-    key = settings.gemini_api_key.get_secret_value() if settings.gemini_api_key else ""
-    if not key:
-        log.warning(
-            "embeddings_skipped", reason="GEMINI_API_KEY is not set; run `dealtrace regwatch embed` later"
-        )
-        return None
-    return GeminiEmbedder(key, settings.gemini_embed_model)
+    """No embedding provider is configured: Groq, the chat provider, has no embeddings API. Sections are stored without
+    embeddings, and law search and watchlist relevance use keyword matching. An Embedder can be added here later."""
+    return None
 
 
 def embed_sections(session: Session, embedder: Embedder, sections: Sequence[DocumentSection]) -> int:

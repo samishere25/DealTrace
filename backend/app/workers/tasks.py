@@ -275,7 +275,7 @@ def eval_detector_benchmark() -> dict[str, object]:
 
 @celery_app.task(name="feedback.weekly")
 def feedback_weekly() -> int:
-    """Weekly threshold suggestions (spec 12.2): arithmetic chooses the value, Gemini writes the rationale."""
+    """Weekly threshold suggestions (spec 12.2): arithmetic chooses the value, Groq writes the rationale."""
     from app.core.config import get_settings
     from app.regwatch import llm
     from app.review import feedback
@@ -283,5 +283,5 @@ def feedback_weekly() -> int:
     settings = get_settings()
     with sync_tenant_session(None, role="owner") as session:
         made = feedback.suggest(session, chat=llm.chat_from_settings(), mode=settings.llm_cache_mode,
-                                model=settings.gemini_chat_model)  # fmt: skip
+                                model=settings.groq_chat_model)  # fmt: skip
     return len(made)

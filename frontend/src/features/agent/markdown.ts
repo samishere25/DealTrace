@@ -13,7 +13,7 @@ export type Inline = { kind: 'text'; text: string } | { kind: 'bold'; text: stri
 
 export type Block = { kind: 'heading'; text: string } | { kind: 'paragraph'; inline: Inline[] } | { kind: 'list'; items: Inline[][] }
 
-const INLINE = /\*\*(.+?)\*\*|\[(F-\d+)\]|\[event (E-\d+|\d+)\]|\[rule ([A-Z0-9][A-Z0-9._-]*)(?: v\d+)?\]|\[v(\d+)\]/g
+const INLINE = /\*\*(.+?)\*\*|\[(F-\d+)\]|\[event (E-\d+|\d+)\]|\[rule ([A-Z0-9][A-Z0-9._-]*)(?: v\d+)?\]|\[v(\d+)\]|\b(F-\d{3,})\b/g
 
 export function parseInline(text: string): Inline[] {
   const out: Inline[] = []
@@ -26,6 +26,7 @@ export function parseInline(text: string): Inline[] {
     else if (m[3]) out.push({ kind: 'cite', cite: { kind: 'event', id: m[3] }, raw: m[0] })
     else if (m[4]) out.push({ kind: 'cite', cite: { kind: 'rule', id: m[4] }, raw: m[0] })
     else if (m[5]) out.push({ kind: 'cite', cite: { kind: 'version', version: Number(m[5]) }, raw: m[0] })
+    else if (m[6]) out.push({ kind: 'cite', cite: { kind: 'finding', id: m[6] }, raw: m[0] })
     last = index + m[0].length
   }
   if (last < text.length) out.push({ kind: 'text', text: text.slice(last) })
@@ -46,8 +47,8 @@ export function parseBlocks(text: string): Block[] {
     list = null
     if (line.trim() === '') continue
     const heading = /^\*\*([^*]+)\*\*$/.exec(line.trim())
-    // A whole line in _underscores_ is a note (the backend's "Offline answer" line): shown as plain text.
-    const note = /^_(.+)_$/.exec(line.trim())
+    // A whole line in _underscores_ or *single asterisks* is a note (italic in markdown): shown as plain text.
+    const note = /^_(.+)_$/.exec(line.trim()) ?? /^\*([^*].*[^*])\*$/.exec(line.trim())
     blocks.push(
       heading
         ? { kind: 'heading', text: heading[1] ?? '' }

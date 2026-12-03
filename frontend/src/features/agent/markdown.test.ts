@@ -72,3 +72,19 @@ describe('offline answers', () => {
     expect(blocks[0]).toEqual({ kind: 'paragraph', inline: [{ kind: 'text', text: 'Offline answer: built from DealTrace records without the language model.' }] })
   })
 })
+
+describe('italic notes', () => {
+  it('shows a line in single asterisks as plain text, and keeps bold headings', () => {
+    const blocks = parseBlocks('*Note: evidence is in the Timeline tab.*\n**Summary**')
+    expect(blocks[0]).toEqual({ kind: 'paragraph', inline: [{ kind: 'text', text: 'Note: evidence is in the Timeline tab.' }] })
+    expect(blocks[1]).toEqual({ kind: 'heading', text: 'Summary' })
+  })
+})
+
+describe('bare finding ids', () => {
+  it('links F-2293 written without brackets, and leaves other words alone', () => {
+    const nodes = parseInline('F-2293 was flagged; F-1 and AF-2293x are not ids.')
+    expect(nodes[0]).toEqual({ kind: 'cite', cite: { kind: 'finding', id: 'F-2293' }, raw: 'F-2293' })
+    expect(nodes.filter((n) => n.kind === 'cite')).toHaveLength(1)
+  })
+})

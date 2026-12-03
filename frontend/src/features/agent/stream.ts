@@ -1,7 +1,7 @@
 /**
  * Helpers for the review assistant's answers. The answers themselves stream from the backend (src/lib/api.ts,
  * streamAssistant): tool steps first, then the text, then a done event naming the model and whether the answer was
- * live or cached. When Gemini cannot answer the stream ends in an error instead.
+ * live or cached. When Groq cannot answer the stream ends in an error instead.
  */
 
 export type { AssistantEvent } from '@/lib/api'
@@ -30,7 +30,7 @@ export type AnswerSource = 'live' | 'cached'
 export function sourceLabel(source: AnswerSource | undefined, model: string | null | undefined): string {
   switch (source) {
     case 'live':
-      return model ? `Gemini · ${model}` : 'Gemini'
+      return model ? `Groq · ${model}` : 'Groq'
     case 'cached':
       return 'Cached answer'
     default:

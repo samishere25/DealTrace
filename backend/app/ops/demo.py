@@ -40,9 +40,18 @@ def replay(session: Session) -> ReplayReport:
     session.flush()
     ids = [r for r in session.execute(select(Outbox.id).where(Outbox.topic == "regwatch.sections_ready",
                                                                Outbox.processed_at.is_(None))).scalars()]  # fmt: skip
+    drafts = text("SELECT status, count(*) FROM rule_versions WHERE origin = 'ai_draft' GROUP BY status")
+    before = dict(session.execute(drafts).tuples().all())
     for oid in ids:
         process_one(session, oid)
-    out.lines.append(f"ca_cars_act: {len(ids)} documents drafted (see GET /api/v1/regwatch/inbox)")
+    after = dict(session.execute(drafts).tuples().all())
+    made = {k: v - before.get(k, 0) for k, v in after.items() if v - before.get(k, 0)}
+    summary = (
+        ", ".join(f"{n} {k}" for k, n in sorted(made.items())) or "none (see the drafting warnings above)"
+    )
+    out.lines.append(
+        f"ca_cars_act: {len(ids)} sections processed; new AI drafts: {summary} (GET /api/v1/regwatch/inbox)"
+    )
     second = scenarios.ftc_cars_withdrawal(session, eval_session=eval_session)
     out.lines.append(
         f"ftc_cars_withdrawal: seeded draft {second.version_id} is {second.status}; {' '.join(second.notes)}"

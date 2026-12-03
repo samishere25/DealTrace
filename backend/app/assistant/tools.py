@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import or_, select
@@ -16,6 +17,8 @@ from app.auth.deps import CurrentUser
 from app.events import service as events_service
 from app.regwatch.models import DocumentSection, DocumentVersion, LegalDocument
 from app.review import service as review
+from app.review.models import Finding, FindingReview
+from app.review.views import decision_out, finding_out
 from app.rules.models import Rule, RuleCitation, RuleVersion
 
 MAX_ROWS, MAX_CHARS = 50, 4000
@@ -76,11 +79,20 @@ async def get_findings(ctx: Ctx) -> str:
 
 
 async def get_finding_evidence(ctx: Ctx, finding_id: str) -> str:
-    d = await review.get_finding(ctx.session, ctx.user, finding_id, record_view=False)
-    f = d.finding
-    return compact({"id": f.id, "rule_key": f.rule_key, "label": f.label, "title": f.title, "explanation": f.explanation,
-                    "evidence": [e.model_dump() for e in f.evidence], "score_breakdown": f.score_breakdown,
-                    "decisions": [x.model_dump(mode="json") for x in d.decisions]})  # fmt: skip
+    """One finding of this deal with its evidence and recorded decisions. Reads only the finding and its reviews (no
+    people records), and never records that evidence was viewed: only the reviewer's own view counts (spec 8.3)."""
+    _, deal = await events_service.visible_deal(ctx.session, ctx.user, ctx.deal_id)
+    f = (await ctx.session.execute(select(Finding).where(Finding.deal_id == deal.id, Finding.public_id == finding_id.strip())
+                                   )).scalars().first()  # fmt: skip
+    if f is None:
+        return compact({"error": f"no finding {finding_id} on {ctx.deal_id}"})
+    out = finding_out(f, deal.deal_number, f.exposure_usd or Decimal("0"))
+    reviews = (await ctx.session.execute(select(FindingReview).where(FindingReview.finding_id == f.id)
+                                         .order_by(FindingReview.created_at))).scalars().all()  # fmt: skip
+    return compact({"id": out.id, "rule_key": out.rule_key, "label": out.label, "title": out.title,
+                    "explanation": out.explanation, "status": out.status, "severity": out.severity,
+                    "evidence": [e.model_dump() for e in out.evidence], "score_breakdown": out.score_breakdown,
+                    "decisions": [decision_out(r, f.public_id).model_dump(mode="json") for r in reviews]})  # fmt: skip
 
 
 async def get_benefit_checks(ctx: Ctx) -> str:

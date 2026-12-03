@@ -44,7 +44,7 @@ def test_fills_generated_values_and_never_keys(tmp_path: Path, capsys: pytest.Ca
         "DATABASE_URL_OWNER",
     ):
         assert env[key], key
-    assert env["GEMINI_API_KEY"] == ""
+    assert env["GROQ_API_KEY"] == ""
     assert env["OPENSTATES_API_KEY"] == ""
     assert (
         env["DATABASE_URL"]
@@ -59,10 +59,10 @@ def test_second_run_keeps_values_and_user_keys(tmp_path: Path) -> None:
     mod = _load(tmp_path)
     mod.main()
     env_path = tmp_path / ".env"
-    text = env_path.read_text().replace("GEMINI_API_KEY=\n", "GEMINI_API_KEY=user-added\n")
+    text = env_path.read_text().replace("GROQ_API_KEY=\n", "GROQ_API_KEY=user-added\n")
     env_path.write_text(text)
     first = _env(env_path)
     mod.main()
     second = _env(env_path)
     assert first == second
-    assert second["GEMINI_API_KEY"] == "user-added"
+    assert second["GROQ_API_KEY"] == "user-added"

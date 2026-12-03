@@ -75,6 +75,7 @@ def world(engines: Engines, migrated: PostgresContainer) -> Iterator[dict[str, A
             versioning.transition(s, v, versioning.Request(to="approved", actor_id=ids["officer"]))
             versioning.transition(s, v, versioning.Request(to="active", today=date(2026, 12, 2)))
     os.environ["DATABASE_URL"] = role_url(migrated, "app")
+    os.environ["DATABASE_URL_ASSISTANT"] = role_url(migrated, "assistant")
     get_settings.cache_clear()
     yield ids
     from app.core import db
@@ -162,3 +163,62 @@ def test_hero_findings_and_decisions(world: dict[str, Any], engines: Engines) ->
             assert page.counts.resolved == 1 and page.total == 3
 
     asyncio.run(decide())
+
+
+def test_every_assistant_tool_runs_on_the_read_only_role(world: dict[str, Any]) -> None:
+    """Each of the nine tools, on the dealtrace_assistant role, for the hero deal: no permission error, and one
+    failing tool does not stop the next (each runs in its own savepoint)."""
+    import json
+
+    from app.assistant import graph, tools
+    from app.core.db import tenant_session
+
+    async def run() -> dict[str, Any]:
+        officer = _user(world, "officer", "compliance_officer")
+        out: dict[str, Any] = {}
+        async with tenant_session(world["group"], role="assistant") as ro:
+            ctx = tools.Ctx(ro, officer, "DT-10482")
+            findings = json.loads(await tools.BY_NAME["get_findings"].fn(ctx))
+            fid, key = findings[0]["id"], findings[0]["rule_key"]
+            args = {
+                "get_diff": {"from_version": 1, "to_version": 2},
+                "get_finding_evidence": {"finding_id": fid},
+                "lookup_rule": {"rule_key": key},
+                "get_rule_citations": {"rule_key": key},
+                "search_law_sections": {"query": "add-on"},
+            }
+            for t in tools.TOOLS:
+                async with ro.begin_nested():
+                    out[t.name] = json.loads(await t.fn(ctx, **args.get(t.name, {})))
+            evidence = out["get_finding_evidence"]
+            assert evidence["id"] == fid and evidence["evidence"] and isinstance(evidence["decisions"], list)
+            # a failing tool inside the agent's call path leaves the session usable for the next tool
+            ex = graph.Exchange()
+            backend_calls: list[str] = []
+
+            class Probe:
+                model = "probe"
+
+                async def run(
+                    self, system: str, question: str, call_tool: graph.CallTool
+                ) -> graph.AgentResult:
+                    backend_calls.append(
+                        await call_tool("get_finding_evidence", {"finding_id": "F-0", "bad": 1})
+                    )
+                    backend_calls.append(await call_tool("get_deal", {}))
+                    return graph.AgentResult("Done.", self.model)
+
+                async def rephrase(self, system: str, text: str) -> graph.AgentResult:
+                    return graph.AgentResult(text, self.model)
+
+            async for _ in graph.answer("Check the deal.", ctx, Probe(), mode="off", exchange=ex):
+                pass
+            assert (
+                "error" in json.loads(backend_calls[0]) and json.loads(backend_calls[1])["id"] == "DT-10482"
+            )
+        return out
+
+    out = asyncio.run(run())
+    errors = {name: r for name, r in out.items() if isinstance(r, dict) and "error" in r}
+    assert errors == {}, errors
+    assert out["get_deal"]["id"] == "DT-10482" and out["get_timeline"]

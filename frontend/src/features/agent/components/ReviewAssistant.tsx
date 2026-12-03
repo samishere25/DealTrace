@@ -32,7 +32,7 @@ function AssistantBody({ deal, findings, onClose, onSource }: BodyProps) {
   const summaryText = summary?.role === 'assistant' && summary.status === 'done' ? summary.text : ''
   const targets = useMemo(() => suggestedActionTargets(suggestedSteps(summaryText), findings), [summaryText, findings])
 
-  // The header badge follows the latest finished answer: live Gemini answer or a cached one.
+  // The header badge follows the latest finished answer: live Groq answer or a cached one.
   const last = [...messages].reverse().find((m) => m.role === 'assistant' && m.status === 'done')
   const lastSource = last?.role === 'assistant' ? last.source : undefined
   const lastModel = last?.role === 'assistant' ? last.model : undefined
@@ -112,7 +112,7 @@ interface ReviewAssistantProps {
 }
 
 /**
- * The review assistant. A 480px right sheet: Gemini on the backend drafts a case summary with read-only tools and
+ * The review assistant. A 480px right sheet: Groq on the backend drafts a case summary with read-only tools and
  * answers follow-ups, streamed as they are written. It cites the record and cannot change deals; a person decides.
  */
 export function ReviewAssistant({ dealId, open, onOpenChange }: ReviewAssistantProps) {

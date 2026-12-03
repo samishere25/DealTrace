@@ -1,10 +1,10 @@
-"""The review assistant (spec 12.4): a LangGraph ReAct agent (create_react_agent) with Google Gemini
-(ChatGoogleGenerativeAI, temperature 0.2) over the nine read-only tools.
+"""The review assistant (spec 12.4): a LangGraph ReAct agent (create_react_agent) with Groq (ChatGroq, temperature 0.2)
+over the nine read-only tools.
 
 Events, in the frontend's contract: `tool` {name, label} as each tool is called, `token` {text} for the answer, and
 `done` {model, latency_ms, tools_used, source}. The answer is checked for banned words ("fraud", "illegal") before it is
 streamed; on a hit the model is asked once to rephrase. source is live or cached (the answer cache, LLM_CACHE_MODE).
-There is no substitute answer: when the model cannot answer (no key, timeout, an error from Gemini, banned words after
+There is no substitute answer: when the model cannot answer (no key, timeout, an error from Groq, banned words after
 the rephrase, a cache miss in read mode) the stream ends with `error` {message} and nothing is saved.
 """
 
@@ -12,14 +12,17 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import inspect
 import json
 import re
 import time
+import typing
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol
 
 import structlog
+from pydantic import BaseModel, create_model
 
 from app.assistant.tools import BY_NAME, TOOLS, Ctx, label_for
 from app.core.otel import span
@@ -29,7 +32,13 @@ log = structlog.get_logger(__name__)
 PROMPT = "assistant_v1"
 BANNED = re.compile(r"\b(fraud\w*|illegal\w*)\b", re.IGNORECASE)
 SUMMARY_QUESTION = "Write the case summary for this deal."
+RECURSION_LIMIT = 24  # model and tool steps in one turn
 _FINDING = re.compile(r"\bF-\d+\b")
+# Models sometimes write ids with typographic hyphens (U+2010 to U+2013) or zero-width spaces, which breaks citations.
+_ZERO_WIDTH = re.compile("[" + chr(0x200B) + chr(0x200C) + chr(0x200D) + chr(0xFEFF) + "]")
+_ID_DASH = re.compile(r"\b(F|DT)[" + chr(0x2010) + chr(0x2011) + chr(0x2012) + chr(0x2013) + r"](\d+)\b")
+_BOLD_ID = re.compile(r"\*\*(F-\d+)\*\*")
+_ID_WITH_NOTE = re.compile(r"\[(F-\d+)[;,]\s*([^\]]+)\]")
 Source = Literal["live", "cached"]
 CallTool = Callable[[str, dict[str, Any]], Awaitable[str]]
 
@@ -65,32 +74,43 @@ class Unavailable(Exception):
 
 class LangGraphBackend:
     def __init__(self, model: str, api_key: str, timeout_s: int = 60) -> None:
-        from langchain_google_genai import ChatGoogleGenerativeAI
+        from langchain_groq import ChatGroq
+        from pydantic import SecretStr
 
         self.model = model
-        self._llm = ChatGoogleGenerativeAI(
-            model=model, api_key=api_key, temperature=0.2, request_timeout=timeout_s, max_retries=2
+        self._llm = ChatGroq(
+            model_name=model, api_key=SecretStr(api_key), temperature=0.2, timeout=timeout_s, max_retries=5
         )
 
     def _tools(self, call_tool: CallTool) -> list[Any]:
         from langchain_core.tools import StructuredTool
 
-        def make(name: str, description: str) -> Any:
+        def make(t: Any) -> Any:
             async def run(**kwargs: Any) -> str:
-                return await call_tool(name, kwargs)
+                return await call_tool(t.name, kwargs)
 
-            return StructuredTool.from_function(coroutine=run, name=name, description=description)
+            return StructuredTool.from_function(
+                coroutine=run, name=t.name, description=t.description, args_schema=args_model(t.name, t.fn)
+            )
 
-        return [make(t.name, t.description) for t in TOOLS]
+        return [make(t) for t in TOOLS]
 
     async def run(self, system: str, question: str, call_tool: CallTool) -> AgentResult:
         from langgraph.prebuilt import create_react_agent
 
         agent = create_react_agent(self._llm, self._tools(call_tool), prompt=system)
-        try:
-            out = await agent.ainvoke({"messages": [("user", question)]})
-        except Exception as exc:
-            raise Unavailable(f"{type(exc).__name__}: {exc}"[:300]) from exc
+        for attempt in range(2):
+            try:
+                out = await agent.ainvoke(
+                    {"messages": [("user", question)]}, config={"recursion_limit": RECURSION_LIMIT}
+                )
+                break
+            except Exception as exc:
+                # Groq answers 400 tool_use_failed when the model writes a malformed tool call: try the turn once more.
+                if attempt == 0 and "tool_use_failed" in str(exc):
+                    log.warning("assistant_tool_call_retry", error=str(exc)[:200])
+                    continue
+                raise Unavailable(f"{type(exc).__name__}: {exc}"[:300]) from exc
         msgs = out["messages"]
         usage = [getattr(m, "usage_metadata", None) or {} for m in msgs]
         return AgentResult(_text(msgs[-1]), self.model, sum(u.get("input_tokens", 0) for u in usage),
@@ -105,16 +125,28 @@ class LangGraphBackend:
         return AgentResult(_text(msg), self.model)
 
 
+def args_model(name: str, fn: Callable[..., Any]) -> type[BaseModel]:
+    """The tool's parameters (everything after ctx) as a pydantic model, so the model sees their names and types."""
+    hints = typing.get_type_hints(fn)
+    fields: dict[str, Any] = {}
+    for p in list(inspect.signature(fn).parameters.values())[1:]:
+        if p.kind in (inspect.Parameter.VAR_KEYWORD, inspect.Parameter.VAR_POSITIONAL):
+            continue
+        fields[p.name] = (hints.get(p.name, str), ... if p.default is inspect.Parameter.empty else p.default)
+    model: type[BaseModel] = create_model(f"{name}_args", **fields)
+    return model
+
+
 def backend_from_settings() -> Backend | None:
     from app.core.config import get_settings
 
     s = get_settings()
-    key = s.gemini_api_key.get_secret_value() if s.gemini_api_key else ""
-    return LangGraphBackend(s.gemini_chat_model, key) if key else None
+    key = s.groq_api_key.get_secret_value() if s.groq_api_key else ""
+    return LangGraphBackend(s.groq_chat_model, key) if key else None
 
 
 def _text(msg: Any) -> str:
-    """The text of a model message (Gemini may return content as a list of parts)."""
+    """The text of a model message (content may be a list of parts)."""
     text = getattr(msg, "text", None)
     if isinstance(text, str):
         return text
@@ -127,6 +159,15 @@ def _text(msg: Any) -> str:
 def system_prompt(deal_id: str) -> str:
     text, _ = llm.prompt(PROMPT)
     return text.replace("{{deal_id}}", deal_id)
+
+
+def tidy(text: str) -> str:
+    """Citations in the form the panel links: plain hyphens in F- and DT- ids, no zero-width characters, square
+    brackets instead of 【】, no bold around an id, and "[F-2292; rule X]" written as "[F-2292] (rule X)"."""
+    text = _ID_DASH.sub(r"\1-\2", _ZERO_WIDTH.sub("", text))
+    text = text.replace(chr(0x3010), "[").replace(chr(0x3011), "]")
+    text = _BOLD_ID.sub(r"\1", text)
+    return _ID_WITH_NOTE.sub(r"[\1] (\2)", text)
 
 
 def has_banned(text: str) -> bool:
@@ -173,6 +214,8 @@ async def answer(question: str, ctx: Ctx, backend: Backend | None, *, mode: llm.
     ex = exchange or Exchange()
     t0 = time.monotonic()
     queue: asyncio.Queue[Event] = asyncio.Queue()
+    # The model may call several tools at once, but they share one database session, which runs one query at a time.
+    one_at_a_time = asyncio.Lock()
 
     async def call_tool(name: str, args: dict[str, Any]) -> str:
         tool = BY_NAME.get(name)
@@ -181,7 +224,12 @@ async def answer(question: str, ctx: Ctx, backend: Backend | None, *, mode: llm.
         await queue.put(Event("tool", {"name": name, "label": label_for(name, args)}))
         ex.tools_used.append(name)
         try:
-            result = await tool.fn(ctx, **args)
+            async with one_at_a_time:
+                if ctx.session is None:
+                    result = await tool.fn(ctx, **args)
+                else:  # a savepoint, so one failing tool cannot abort the turn's transaction for the tools after it
+                    async with ctx.session.begin_nested():
+                        result = await tool.fn(ctx, **args)
         except Exception as exc:  # a tool error is data for the model, never a crash
             result = json.dumps({"error": f"{type(exc).__name__}: {str(exc)[:200]}"})
         ex.tool_calls.append({"name": name, "args": args, "chars": len(result)})
@@ -200,7 +248,7 @@ async def answer(question: str, ctx: Ctx, backend: Backend | None, *, mode: llm.
             ex.error = "No cached answer for this question, and LLM_CACHE_MODE is read (no model calls)."
             return
         if backend is None:
-            ex.error = "The review assistant needs GEMINI_API_KEY in backend/.env."
+            ex.error = "The review assistant needs GROQ_API_KEY in backend/.env."
             return
         try:
             res = await backend.run(system, question, call_tool)
@@ -208,14 +256,14 @@ async def answer(question: str, ctx: Ctx, backend: Backend | None, *, mode: llm.
                 res = await backend.rephrase(system, res.text)
             if has_banned(res.text):
                 raise Unavailable("banned words after one rephrase")
-            ex.text, ex.source, ex.model = res.text, "live", res.model
+            ex.text, ex.source, ex.model = tidy(res.text), "live", res.model
             ex.input_tokens, ex.output_tokens = res.input_tokens, res.output_tokens
             if mode == "readwrite":
                 llm.CACHE_DIR.mkdir(parents=True, exist_ok=True)
                 path.write_text(json.dumps({"text": res.text, "model": res.model}) + "\n", encoding="utf-8")
         except Unavailable as exc:
             log.warning("assistant_unavailable", reason=str(exc))
-            ex.error = f"Gemini could not answer: {exc}"[:300]
+            ex.error = f"Groq could not answer: {exc}"[:300]
 
     task = asyncio.create_task(produce())
     while not task.done() or not queue.empty():

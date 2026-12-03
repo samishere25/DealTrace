@@ -146,13 +146,13 @@ function IntegrationsCard() {
       ) : (
         <ul className="divide-y">
           <IntegrationRow
-            label="Gemini"
-            ok={status.data.gemini}
-            state={status.data.gemini ? status.data.model : 'No key'}
+            label="Groq"
+            ok={status.data.groq}
+            state={status.data.groq ? status.data.model : 'No key'}
             detail={
-              status.data.gemini
-                ? `The review assistant, rule drafting and law-text embeddings use ${status.data.model}. Answer cache: ${status.data.llm_cache_mode}.`
-                : 'GEMINI_API_KEY is not set in backend/.env: the review assistant and rule drafting are off.'
+              status.data.groq
+                ? `The review assistant and rule drafting use ${status.data.model}. Law search uses keyword matching (Groq has no embeddings). Answer cache: ${status.data.llm_cache_mode}.`
+                : 'GROQ_API_KEY is not set in backend/.env: the review assistant and rule drafting are off.'
             }
           />
           <IntegrationRow
