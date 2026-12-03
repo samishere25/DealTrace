@@ -51,7 +51,9 @@ Open:
   tests (both keys were rate limited at that moment): run the replay again (LLM_CACHE_MODE=readwrite) once the limits
   allow.
 - Groq has no embeddings, so law search and watchlist relevance use keyword matching (vector search stays empty).
-- The four <<PASTE>> quotes (team task below), then validate and approve those cards in the Regulatory inbox.
+- The four once-<<PASTE>> law cards (quotes filled 2026-12-03, verified, tests pass) are in_review: a person approves
+  or rejects them in the Regulatory inbox. Approving CA.CARS.LOWER_PAYMENT_WARNING adds a fifth finding to the hero
+  DT-10482 (its menu compared a lower payment without the 1784.41(d) warning).
 - `make seed` took about 15 minutes on a 7 GB WSL (spec target 10). The Windows copy (D:\dealtrace) started from a
   pg_dump of that database instead of a new seed.
 
@@ -107,8 +109,8 @@ Phase 6 items to confirm:
 - `make up && make seed`, then inside the api container: `dealtrace rules load-gold --by priya.shah@harborline.example`
   (impact replay over the seeded deals).
 
-Team tasks (phase 6): paste the official text into the five <<PASTE>> quotes (§1784.41(b), (c)(1), (d), §1784.43(a)(1)(A),
-(b)); two people verify each gold card and each policy card (README checklist); answer the review questions on
+Team tasks (phase 6): ~~paste the official text into the five <<PASTE>> quotes (§1784.41(b), (c)(1), (d), §1784.43(a)(1)(A),
+(b))~~ done 2026-12-03 from the stored leginfo pages (a fresh fetch was refused by the site's bot check); two people verify each gold card and each policy card (README checklist); answer the review questions on
 (answered 2026-12-02: GAP moved to the policy lane, paint needs warranty left, 3-day uses vehicle price); read the policy document
 docs/policies/DEALTRACE_POLICY_v1.md.
 

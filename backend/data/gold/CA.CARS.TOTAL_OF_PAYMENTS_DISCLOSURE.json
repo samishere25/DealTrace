@@ -66,7 +66,7 @@
       {
         "document_external_id": "CIV-1784.41",
         "section_ref": "§1784.41(c)(1)",
-        "quote": "<<PASTE THE EXACT OFFICIAL TEXT OF §1784.41(c)(1) FROM leginfo.legislature.ca.gov>>"
+        "quote": "When making any written representation during the negotiation to purchase or lease a specific vehicle about a monthly payment for any vehicle, the dealer shall disclose at least once, clearly and conspicuously and in writing, the total amount the consumer will pay to purchase or lease the vehicle at that monthly payment after making all payments as scheduled."
       }
     ],
     "not_checkable": [
@@ -103,9 +103,18 @@
     "verified_on": null,
     "legal_basis": "Direct: §1784.41(c)(1) requirement.",
     "interpretive": false,
-    "quote_status": "PASTE NEEDED from leginfo",
+    "quote_status": "Exact official text pasted on 2026-12-03 (see quote_sources); awaiting human verification",
     "data_needed": [
       "DISCLOSURE_PRESENTED.disclosure_type = total_of_payments"
+    ],
+    "quote_sources": [
+      {
+        "section_ref": "§1784.41(c)(1)",
+        "source_url": "https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=CIV&sectionNum=1784.41",
+        "fetched_at": "2026-12-01T17:08:22Z",
+        "content_sha256": "debfa7b1110993231ad847843cb8c6fab6ab92a974cb78fd843fb73ca513b571",
+        "fetch_note": "Fetched by `dealtrace legal fetch-seed` and stored as backend/data/regwatch_seed/ca/CIV-1784.41.html. A fresh fetch on 2026-12-03 was refused by the site's automated-access check (HTTP 403), so the stored official copy was used."
+      }
     ]
   }
 }

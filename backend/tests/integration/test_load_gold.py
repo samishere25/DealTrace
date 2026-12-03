@@ -1,6 +1,6 @@
 """Phase 6 "Done when" against real Postgres: `rules load-gold` stores 17 cards (9 law, 8 policy) as origin=gold
-versions; cards whose quotes verify and whose tests pass reach in_review, the four <<PASTE>> cards stay in draft,
-nothing is approved, the policy document is adopted, and a second load changes nothing."""
+versions; cards whose quotes verify and whose tests pass reach in_review (all 17 since the four <<PASTE>> quotes
+were filled in), nothing is approved, the policy document is adopted, and a second load changes nothing."""
 
 from __future__ import annotations
 
@@ -20,8 +20,6 @@ from app.rules.models import Rule, RuleCitation, RuleTest, RuleVersion
 
 pytestmark = pytest.mark.integration
 Engines = Callable[[str], Engine]
-PASTE = {"CA.CARS.ADDON_NOT_REQUIRED_DISCLOSURE", "CA.CARS.TOTAL_OF_PAYMENTS_DISCLOSURE",
-         "CA.CARS.LOWER_PAYMENT_WARNING", "CA.CARS.THREE_DAY_CANCEL_NOTICE"}  # fmt: skip
 
 
 def _store(key: str, data: bytes, mime: str) -> None:
@@ -47,7 +45,7 @@ def test_load_gold(engines: Engines) -> None:
     for key, r in by_key.items():
         assert r.tests_passed == r.tests_total, (key, r.notes)
         if fresh:
-            assert r.status == ("draft" if key in PASTE else "in_review"), (key, r.notes)
+            assert r.status == "in_review", (key, r.notes)
 
     with Session(engines("owner")) as s:
         policy = s.execute(
@@ -77,7 +75,9 @@ def test_load_gold(engines: Engines) -> None:
             .select_from(RuleCitation)
             .where(RuleCitation.verification == "mismatch", RuleCitation.rule_version_id.in_(gold_ids))
         ).scalar()
-        assert mismatches == 5  # the five <<PASTE>> quotes on four cards
+        assert (
+            mismatches == 0
+        )  # every quote, the five once-<<PASTE>> ones included, is found in the official text
         assert s.execute(select(Rule).where(Rule.jurisdiction == "POLICY")).scalars().all()
 
     with Session(engines("owner")) as s, s.begin():

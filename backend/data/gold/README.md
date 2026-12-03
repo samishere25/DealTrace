@@ -39,10 +39,10 @@ The quote verifier rejects any card that still contains a `<<PASTE …>>` placeh
 | CA.CARS.PAINT_PROTECTION_VOIDS_WARRANTY | §1784.42(a)(7) | Filled, check against leginfo | No | | |
 | CA.CARS.VSC_VOID_PREEXISTING | §1784.42(a)(4) | Filled, check against leginfo | Yes (uses a proxy) | | |
 | ~~CA.CARS.GAP_NO_POSSIBLE_PAYOUT~~ | moved | Now DT.POLICY.GAP_NO_POSSIBLE_PAYOUT in data/policy_cards (team decision 2026-12-02; §1784.42(a), (c) are context only) | | | |
-| CA.CARS.ADDON_NOT_REQUIRED_DISCLOSURE | §1784.41(b) | **Paste needed** | No | | |
-| CA.CARS.TOTAL_OF_PAYMENTS_DISCLOSURE | §1784.41(c)(1) | **Paste needed** | No | | |
-| CA.CARS.LOWER_PAYMENT_WARNING | §1784.41(d) | **Paste needed** | No | | |
-| CA.CARS.THREE_DAY_CANCEL_NOTICE | §1784.43(a)(1)(A), (b) | **Paste needed** | Yes (which price) | | |
+| CA.CARS.ADDON_NOT_REQUIRED_DISCLOSURE | §1784.41(b) | Pasted 2026-12-03 from the official leginfo text (review.quote_sources); verify | No | | |
+| CA.CARS.TOTAL_OF_PAYMENTS_DISCLOSURE | §1784.41(c)(1) | Pasted 2026-12-03 from the official leginfo text (review.quote_sources); verify | No | | |
+| CA.CARS.LOWER_PAYMENT_WARNING | §1784.41(d) | Pasted 2026-12-03 from the official leginfo text (review.quote_sources); verify | No | | |
+| CA.CARS.THREE_DAY_CANCEL_NOTICE | §1784.43(a)(1)(A), (b) | Pasted 2026-12-03 from the official leginfo text (review.quote_sources); verify ((b): its first sentence) | Yes (which price; answered 2026-12-02) | | |
 
 ## Scope
 

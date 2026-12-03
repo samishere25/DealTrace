@@ -67,7 +67,7 @@
       {
         "document_external_id": "CIV-1784.41",
         "section_ref": "§1784.41(b)",
-        "quote": "<<PASTE THE EXACT OFFICIAL TEXT OF §1784.41(b) FROM leginfo.legislature.ca.gov>>"
+        "quote": "When making any written representation during the negotiation to purchase or lease a specific vehicle about an add-on product or service, the dealer shall disclose at least once that the add-on is not required and the consumer can purchase or lease the vehicle without the add-on. This disclosure shall be in writing and shall be clear and conspicuous. If the transaction is negotiated primarily in a language identified by subdivision (b) of Section 1632, the disclosure required by this paragraph shall also be provided in that language."
       }
     ],
     "not_checkable": [
@@ -109,9 +109,18 @@
     "verified_on": null,
     "legal_basis": "Direct: §1784.41(b) requirement.",
     "interpretive": false,
-    "quote_status": "PASTE NEEDED from leginfo",
+    "quote_status": "Exact official text pasted on 2026-12-03 (see quote_sources); awaiting human verification",
     "data_needed": [
       "DISCLOSURE_PRESENTED.disclosure_type = addon_not_required"
+    ],
+    "quote_sources": [
+      {
+        "section_ref": "§1784.41(b)",
+        "source_url": "https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=CIV&sectionNum=1784.41",
+        "fetched_at": "2026-12-01T17:08:22Z",
+        "content_sha256": "debfa7b1110993231ad847843cb8c6fab6ab92a974cb78fd843fb73ca513b571",
+        "fetch_note": "Fetched by `dealtrace legal fetch-seed` and stored as backend/data/regwatch_seed/ca/CIV-1784.41.html. A fresh fetch on 2026-12-03 was refused by the site's automated-access check (HTTP 403), so the stored official copy was used."
+      }
     ]
   }
 }

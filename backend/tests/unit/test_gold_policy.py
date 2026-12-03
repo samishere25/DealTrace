@@ -23,8 +23,9 @@ from tests.fixtures.hero import hero_events
 
 CARDS = gold.load_all()
 CASES = [(f, t) for f in CARDS for t in f.tests]
-PASTE_CARDS = {"CA.CARS.ADDON_NOT_REQUIRED_DISCLOSURE", "CA.CARS.TOTAL_OF_PAYMENTS_DISCLOSURE",
-               "CA.CARS.LOWER_PAYMENT_WARNING", "CA.CARS.THREE_DAY_CANCEL_NOTICE"}  # fmt: skip
+# Their quotes were <<PASTE>> placeholders until 2026-12-03; review.quote_sources records the official source.
+PASTED_CARDS = {"CA.CARS.ADDON_NOT_REQUIRED_DISCLOSURE", "CA.CARS.TOTAL_OF_PAYMENTS_DISCLOSURE",
+                "CA.CARS.LOWER_PAYMENT_WARNING", "CA.CARS.THREE_DAY_CANCEL_NOTICE"}  # fmt: skip
 REPO = Path(__file__).resolve().parents[3]
 
 
@@ -51,16 +52,29 @@ def test_every_card_has_fire_and_no_fire_tests() -> None:
         assert {"fire", "no_fire"} <= expected, f.card.rule_key
 
 
-def test_placeholder_quotes_are_flagged_and_fail_verification() -> None:
-    flagged = {f.card.rule_key for f in CARDS if f.has_placeholder}
-    assert flagged == PASTE_CARDS
+def test_no_placeholder_quotes_are_left() -> None:
+    assert not {f.card.rule_key for f in CARDS if f.has_placeholder}
+    placeholder = "<<PASTE THE EXACT OFFICIAL TEXT OF (b) FROM leginfo.legislature.ca.gov>>"
+    assert (
+        verify(placeholder, "any section text at all, long enough to hold a quote").verification == "mismatch"
+    )
+
+
+def test_pasted_quotes_record_their_official_source() -> None:
     for f in CARDS:
+        if f.card.rule_key not in PASTED_CARDS:
+            continue
+        sources = {s["section_ref"]: s for s in f.review["quote_sources"]}
+        assert set(sources) == {c.section_ref for c in f.card.citations}, f.card.rule_key
         for c in f.card.citations:
-            if "<<PASTE" in c.quote:
-                assert (
-                    verify(c.quote, "any section text at all, long enough to hold a quote").verification
-                    == "mismatch"
-                )
+            s = sources[c.section_ref]
+            number = c.document_external_id.split("-", 1)[1]
+            assert s["source_url"] == (
+                "https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=CIV&sectionNum="
+                + number
+            )
+            assert s["fetched_at"].startswith("2026-") and len(s["content_sha256"]) == 64
+            assert len(c.quote.split()) >= 8
 
 
 def test_gold_quotes_match_the_stored_official_text() -> None:
@@ -85,7 +99,7 @@ def test_gold_quotes_match_the_stored_official_text() -> None:
             r = verify(c.quote, found.get(c.section_ref))
             assert r.verification == "verified", (f.card.rule_key, c.section_ref, r.reason)
             verified += 1
-    assert verified == 10
+    assert verified == 15  # the five once-<<PASTE>> quotes included
 
 
 # --- the policy document -------------------------------------------------------------------------

@@ -1,5 +1,6 @@
 """Phase 7 "Done when" against real Postgres: after the gold and policy cards are approved, the hero deal gets its
-policy findings (F-2291 onwards; the CARS lower-payment card stays in draft until its <<PASTE>> quote is filled in),
+four policy findings and one CARS Act finding (F-2291 onwards: the menu compared a lower payment without the warning
+of section 1784.41(d)),
 decisions follow 8.3, and an auditor cannot decide."""
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ from app.core.config import get_settings
 from app.core.db import new_id
 from app.core.errors import Forbidden, InvalidTransition
 from app.regwatch.replay import load_seed
-from app.review.models import POLICY_FINDING_LABEL, Finding
+from app.review.models import FINDING_LABEL, POLICY_FINDING_LABEL, Finding
 from app.review.pipeline import evaluate_deal
 from app.review.schemas import DecisionIn
 from app.rules import versioning
@@ -34,6 +35,8 @@ pytestmark = pytest.mark.integration
 Engines = Callable[[str], Engine]
 POLICY_HERO = {"DT.POLICY.ADDON_AFTER_TERMS_ACCEPTED", "DT.POLICY.PAYMENT_MASKING", "DT.POLICY.VSC_WARRANTY_OVERLAP",
                "DT.POLICY.RATE_CHANGE_NO_REASON"}  # fmt: skip
+LAW_HERO = {"CA.CARS.LOWER_PAYMENT_WARNING"}
+HERO = POLICY_HERO | LAW_HERO
 
 
 def _store(key: str, data: bytes, mime: str) -> None:
@@ -114,19 +117,22 @@ def _evaluate(engines: Engines, ids: dict[str, Any], deal_id: UUID) -> Any:
 def test_hero_findings_and_decisions(world: dict[str, Any], engines: Engines) -> None:
     deal_id = asyncio.run(_ingest_hero(world))
     first = _evaluate(engines, world, deal_id)
-    assert len(first.opened) == len(POLICY_HERO)
+    assert len(first.opened) == len(HERO)
     again = _evaluate(engines, world, deal_id)
     assert again.opened == [] and sorted(again.refreshed) == sorted(first.opened)
     with Session(engines("owner")) as s:
         found = s.execute(select(Finding).where(Finding.deal_id == deal_id)).scalars().all()
-        assert {f.rule_key for f in found} == POLICY_HERO
-        assert {f.lane for f in found} == {"policy"} and {f.label for f in found} == {POLICY_FINDING_LABEL}
+        assert {f.rule_key for f in found} == HERO
+        for f in found:
+            assert (f.lane, f.label) == (
+                ("policy", POLICY_FINDING_LABEL) if f.rule_key in POLICY_HERO else ("law", FINDING_LABEL)
+            )
         assert all(f.public_id.startswith("F-") and int(f.public_id[2:]) >= 2291 for f in found)
         masking = next(f for f in found if f.rule_key == "DT.POLICY.PAYMENT_MASKING")
         cur = s.execute(
             text("SELECT open_findings, priority_score FROM deal_current WHERE deal_id = :d"), {"d": deal_id}
         ).one()
-        assert cur.open_findings == 4 and cur.priority_score is not None
+        assert cur.open_findings == len(HERO) and cur.priority_score is not None
 
     async def decide() -> None:
         from app.core.db import tenant_session
@@ -160,7 +166,7 @@ def test_hero_findings_and_decisions(world: dict[str, Any], engines: Engines) ->
             page = await service.list_findings(s, officer, status="open", severity=None, types=None, dealer_id=None,
                                                deal_id="DT-10482", assignee_id=None, min_refund=None, q=None,
                                                sort="priority", direction="desc", page=1, page_size=25)  # fmt: skip
-            assert page.counts.resolved == 1 and page.total == 3
+            assert page.counts.resolved == 1 and page.total == len(HERO) - 1
 
     asyncio.run(decide())
 
