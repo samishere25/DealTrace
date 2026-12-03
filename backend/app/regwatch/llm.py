@@ -49,13 +49,19 @@ class ChatModel(Protocol):
 class GroqChat:
     """ChatGroq(model, temperature=0) asked for a JSON object."""
 
-    def __init__(self, model: str, api_key: str, timeout_s: int = 60) -> None:
+    def __init__(self, model: str, api_key: str, timeout_s: int = 60, max_tokens: int = 2048) -> None:
         from langchain_groq import ChatGroq
         from pydantic import SecretStr
 
         self.model = model
+        # The answer counts toward the free tier's 8,000 tokens per request, so it is capped (a rule card fits easily).
         self._llm = ChatGroq(
-            model_name=model, api_key=SecretStr(api_key), temperature=0, timeout=timeout_s, max_retries=5
+            model_name=model,
+            api_key=SecretStr(api_key),
+            temperature=0,
+            timeout=timeout_s,
+            max_retries=5,
+            max_tokens=max_tokens,
         ).bind(response_format={"type": "json_object"})
 
     def complete(self, system: str, user: str) -> Reply:

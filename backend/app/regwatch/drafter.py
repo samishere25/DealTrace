@@ -92,14 +92,42 @@ def related_sections(session: Session, target: DocumentSection) -> list[Document
     return [target, *rows]
 
 
+def _drop_titles(o: Any) -> Any:
+    if isinstance(o, dict):
+        return {k: _drop_titles(v) for k, v in o.items() if k != "title"}
+    if isinstance(o, list):
+        return [_drop_titles(x) for x in o]
+    return o
+
+
+def schema_text() -> str:
+    """The rule card JSON Schema, compact and without the generated "title" keys (the field names say the same). It is
+    the largest part of the prompt, and the chat provider's free tier caps one request at 8,000 tokens."""
+    return json.dumps(_drop_titles(cs.RuleCard.model_json_schema()), separators=(",", ":"))
+
+
+def without_containers(sections: list[DocumentSection]) -> list[DocumentSection]:
+    """Drop a context section whose text already holds another included section's text (a whole section listed with
+    its own subdivisions): the same words would go to the model twice. The target (first) always stays."""
+    if not sections:
+        return sections
+    target, rest = sections[0], sections[1:]
+    texts = [s.text.strip() for s in sections]
+    kept = [
+        s for s in rest if not any(t and t != s.text.strip() and len(t) >= 40 and t in s.text for t in texts)
+    ]
+    return [target, *kept]
+
+
 def render_draft_prompt(
     template: str, doc: LegalDocument, sections: list[DocumentSection], target_ref: str
 ) -> str:
     body = "\n\n".join(
-        f"### {s.section_ref}{f' ({s.heading})' if s.heading else ''}\n{s.text}" for s in sections
+        f"### {s.section_ref}{f' ({s.heading})' if s.heading else ''}\n{s.text}"
+        for s in without_containers(sections)
     )
     values = {
-        "event_catalog": event_catalog_text(), "json_schema": json.dumps(cs.RuleCard.model_json_schema(), indent=1),
+        "event_catalog": event_catalog_text(), "json_schema": schema_text(),
         "example_card": example_card(target_ref), "document_citation": doc.citation or doc.title,
         "document_external_id": doc.external_id, "operative_on": doc.operative_on.isoformat() if doc.operative_on else "unknown",
         "sections": body, "target_ref": target_ref,

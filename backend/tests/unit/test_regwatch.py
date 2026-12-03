@@ -242,3 +242,25 @@ def test_no_embedder_is_configured_with_groq() -> None:
     assert embedder_from(Settings(_env_file=None)) is None  # type: ignore[call-arg]
     score, reason = relevance("GAP waiver and service contract add-on disclosure for a motor vehicle", None)
     assert reason == "keyword match (no embeddings yet)" and score > 0
+
+
+def test_draft_prompt_is_compact_and_skips_container_sections() -> None:
+    from types import SimpleNamespace
+
+    from app.regwatch import drafter, llm
+
+    child_a = "(a) A dealer shall not sell an add-on product that provides no benefit to the consumer at all."
+    child_b = (
+        "(b) When a dealer makes a written representation about an add-on, it shall disclose it is optional."
+    )
+    parent = SimpleNamespace(section_ref="§1784.41", heading=None, text=f"1784.41. {child_a}\n{child_b}")
+    a = SimpleNamespace(section_ref="§1784.41(a)", heading=None, text=child_a)
+    b = SimpleNamespace(section_ref="§1784.41(b)", heading=None, text=child_b)
+    doc = SimpleNamespace(
+        citation="Cal. Civ. Code § 1784.41", title="x", external_id="CIV-1784.41", operative_on=None
+    )
+    template, _ = llm.prompt(drafter.DRAFT_PROMPT)
+    out = drafter.render_draft_prompt(template, doc, [a, parent, b], "§1784.41(a)")  # type: ignore[arg-type]
+    assert "### §1784.41(a)" in out and "### §1784.41(b)" in out and "### §1784.41\n" not in out
+    assert drafter.schema_text() in out and '"title":' not in drafter.schema_text()
+    assert len(drafter.schema_text()) < 15000
