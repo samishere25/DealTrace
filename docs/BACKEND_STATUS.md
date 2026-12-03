@@ -41,10 +41,15 @@ quote mismatch). Fixed on the way: tool parameter schemas, serial tool calls wit
 (assistant reads finding_reviews), citation clean-up, prompt and answer sizes within Groq's per-request cap, one
 savepoint per drafted section, no duplicate versions.
 
+Key failover (2026-12-03): with two keys set, key 1 at its daily limit rested and key 2 answered the assistant and
+test generation. Three of the four Groq drafts now carry 4 AI test deals each; the validation chain keeps them in
+draft because their tests disagree with the cards (for example the card fires when the disclosure is present), which
+is the gate working: a reviewer fixes the card or its tests before review.
+
 Open:
-- The 4 Groq drafts have no test deals yet: the free tier's daily token budget (200,000) ran out during the replay.
-  When it is back, run the replay again (`make replay-demo` with LLM_CACHE_MODE=readwrite): cached drafts are reused
-  and only the missing tests are written; the validation chain then moves the drafts to in_review.
+- The four Groq drafts wait for a reviewer to fix their logic or tests; AVAILABILITY_TOTAL_PRICE still needs its
+  tests (both keys were rate limited at that moment): run the replay again (LLM_CACHE_MODE=readwrite) once the limits
+  allow.
 - Groq has no embeddings, so law search and watchlist relevance use keyword matching (vector search stays empty).
 - The four <<PASTE>> quotes (team task below), then validate and approve those cards in the Regulatory inbox.
 - `make seed` takes about 15 minutes on a 7 GB WSL (spec target 10).

@@ -57,6 +57,10 @@ The review assistant, rule drafting from new law and threshold rationales use Gr
 `openai/gpt-oss-120b`). Groq has no embeddings API, so law sections are not embedded and law search uses keyword
 matching. When Groq cannot answer, the assistant shows the error with Retry; it never makes up a substitute answer.
 
+Keys from other Groq accounts can go in `GROQ_API_KEY_2` and `GROQ_API_KEY_3`: when a key hits its rate limit, the
+request moves to the next key at once and the limited key rests until Groq's retry-after. Limits belong to a Groq
+account, so a second key from the same account does not help. Settings shows how many keys are set and which is in use.
+
 Groq's free tier allows 8,000 tokens per request and about 200,000 tokens a day. One assistant answer uses roughly
 10,000 to 30,000 tokens, so a free key gives a few dozen answers a day. For a demo, ask the questions once with
 `LLM_CACHE_MODE=readwrite` (answers are saved under `backend/data/llm_cache`), then run with `LLM_CACHE_MODE=read`.
