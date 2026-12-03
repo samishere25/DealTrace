@@ -14,7 +14,7 @@ help: ## List targets
 _env:
 	@test -f $(ENV_FILE) || { echo "backend/.env is missing. Run 'make secrets' first."; exit 1; }
 
-secrets: ## Create backend/.env and fill generated values (never Mistral or Open States keys)
+secrets: ## Create backend/.env and fill generated values (never Groq or Open States keys)
 	@python3 backend/scripts/make_secrets.py
 
 up: _env ## Build and start every service, wait until healthy

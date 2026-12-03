@@ -121,7 +121,7 @@ The workspace is **Harborline Auto Group** (rooftops in San Jose, Fresno, Oaklan
 
 ## Known limits
 
-- Without `MISTRAL_API_KEY` in `backend/.env` the assistant answers from the deal record only, and the panel says so.
+- The assistant needs `GROQ_API_KEY` in `backend/.env`; without it, or when Groq is over its limit, the panel shows the error with Retry.
 - Synthetic-job scores are for that batch only, so they differ from the stored benchmark on the Accuracy page.
 - Synthetic jobs, the benchmark and the demo reset need an admin (Alex Morgan in the demo).
 - Law text is quoted for review and is not legal advice.

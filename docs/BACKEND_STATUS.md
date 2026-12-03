@@ -32,10 +32,20 @@ Fixed on the way (see BACKEND_DECISIONS phase 11): the blocking Celery publish o
 out), NaN in the answer key, the eval role and RLS (migration 0017), model registration in the CLI and worker, the
 image missing prompts/, embedding errors stopping law loading.
 
+Language model (2026-12-03): Mistral (402, no plan) and Gemini (403, no free tier for the project) were tried and
+replaced by Groq (openai/gpt-oss-120b). On the stack: the assistant answers live with its nine tools on the read-only
+role (case summary and follow-ups, with evidence and rule keys); the CARS Act replay drafted with Groq gave 4 cards
+whose quotes verify against the law (ADDON_DISCLOSURE_REQUIRED, AVAILABILITY_TOTAL_PRICE, GAP_DEFINITION,
+TOTAL_AMOUNT_DISCL) and rejected the rest automatically (needs_new_check for facts the deal events do not carry, one
+quote mismatch). Fixed on the way: tool parameter schemas, serial tool calls with savepoints, migration 0018
+(assistant reads finding_reviews), citation clean-up, prompt and answer sizes within Groq's per-request cap, one
+savepoint per drafted section, no duplicate versions.
+
 Open:
-- Mistral: the key is accepted but the account has no active plan (402). Once it has one: `dealtrace regwatch embed`,
-  then `make replay-demo` with LLM_CACHE_MODE=readwrite once to draft the CARS Act sections and record the cache for
-  the offline demo; the assistant then answers live.
+- The 4 Groq drafts have no test deals yet: the free tier's daily token budget (200,000) ran out during the replay.
+  When it is back, run the replay again (`make replay-demo` with LLM_CACHE_MODE=readwrite): cached drafts are reused
+  and only the missing tests are written; the validation chain then moves the drafts to in_review.
+- Groq has no embeddings, so law search and watchlist relevance use keyword matching (vector search stays empty).
 - The four <<PASTE>> quotes (team task below), then validate and approve those cards in the Regulatory inbox.
 - `make seed` takes about 15 minutes on a 7 GB WSL (spec target 10).
 

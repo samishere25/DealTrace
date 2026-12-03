@@ -21,7 +21,7 @@ fictional. Law text is quoted for review and is not legal advice.
 
 ```bash
 make secrets          # creates backend/.env with generated values (never the model or Open States keys)
-# optional: add MISTRAL_API_KEY and OPENSTATES_API_KEY to backend/.env yourself (never paste keys in chat or commits)
+# add GROQ_API_KEY (and OPENSTATES_API_KEY) to backend/.env yourself (never paste keys in chat or commits)
 make up               # builds and starts postgres, redis, minio, jaeger, api, worker, beat; applies migrations
 make seed             # tenant, five demo users, the hero deal DT-10482 and 2,000 synthetic deals through ingestion
 
@@ -50,6 +50,16 @@ Demo sign-ins (password: `DEMO_PASSWORD` in `backend/.env`): `priya.shah@harborl
 `marcus.reed@harborline.example` (auditor), `jordan.lee@harborline.example` (F&I manager, San Jose),
 `dana.brooks@harborline.example` (legal reviewer), `alex.morgan@harborline.example` (admin: synthetic jobs, benchmark,
 demo reset).
+
+## Groq (the language model)
+
+The review assistant, rule drafting from new law and threshold rationales use Groq (`GROQ_CHAT_MODEL`, default
+`openai/gpt-oss-120b`). Groq has no embeddings API, so law sections are not embedded and law search uses keyword
+matching. When Groq cannot answer, the assistant shows the error with Retry; it never makes up a substitute answer.
+
+Groq's free tier allows 8,000 tokens per request and about 200,000 tokens a day. One assistant answer uses roughly
+10,000 to 30,000 tokens, so a free key gives a few dozen answers a day. For a demo, ask the questions once with
+`LLM_CACHE_MODE=readwrite` (answers are saved under `backend/data/llm_cache`), then run with `LLM_CACHE_MODE=read`.
 
 ## Checks
 
