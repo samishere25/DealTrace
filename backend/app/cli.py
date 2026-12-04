@@ -226,6 +226,22 @@ def rules_load_gold(
             typer.echo(f"      {note}")
 
 
+@rules_app.command("close-stale-drafts")
+def rules_close_stale_drafts() -> None:
+    """Close drafts older than the active version of their rule (rejected by the system with auto:superseded).
+    Activation does this itself; this cleans up drafts left from before. Safe to run again."""
+    from app.core.db import sync_tenant_session
+    from app.rules.models import Rule
+    from app.rules.versioning import close_stale_drafts
+
+    with sync_tenant_session(None, role="owner") as session:
+        closed = close_stale_drafts(session)
+        for v in closed:
+            rule = session.get(Rule, v.rule_id)
+            typer.echo(f"  {rule.rule_key if rule else v.rule_id} v{v.version_no}: {v.rejected_reason}")
+    typer.echo(f"closed {len(closed)} stale draft(s)")
+
+
 ml_app = typer.Typer(help="Models and benchmarks (spec 12.3, 7.4).", no_args_is_help=True)
 app.add_typer(ml_app, name="ml")
 

@@ -1,6 +1,7 @@
 """Rule version state machine with activation gates (spec 8.2).
 
-draft -> in_review (system, after the validation chain) | rejected (system: an AI draft failed schema or quote checks)
+draft -> in_review (system, after the validation chain) | rejected (system: an AI draft failed schema or quote checks,
+         or any older draft once a newer version of the same rule activates: auto:superseded)
 in_review -> changes_requested (comment required) | approved (four-eyes) | rejected (reason required)
 changes_requested -> draft (an editor; appended to edited_by, validation runs again)
 approved -> scheduled (effective_from after today) | active (effective_from today or earlier)
@@ -46,6 +47,9 @@ SYSTEM_ONLY = {("draft", "in_review"), ("draft", "rejected"), ("approved", "sche
                ("scheduled", "active"), ("active", "superseded")}  # fmt: skip
 # The internal policy's "adopted" counts as in force for policy-lane rules (law lane: operative or effective).
 IN_FORCE = {"operative", "effective", "adopted"}
+# An older draft left behind when a newer version of its rule activates is closed with this reason. It is rejected,
+# not superseded: superseded versions still judge the deals of their day, and this draft was never in force.
+SUPERSEDED_DRAFT = "auto:superseded"
 ENDED = {"withdrawn", "vacated", "repealed", "failed"}
 
 
@@ -142,9 +146,13 @@ def check(v: VersionFacts, r: Request) -> None:
         if problems:
             raise InvalidTransition("Validation is not complete: " + "; ".join(problems) + ".")
     elif (frm, to) == ("draft", "rejected"):
-        if v.origin != "ai_draft":
-            raise InvalidTransition("Only AI drafts are rejected automatically; other drafts stay in draft.")
-        if not (r.comment or "").startswith("auto:"):
+        reason = r.comment or ""
+        if v.origin != "ai_draft" and not reason.startswith(SUPERSEDED_DRAFT):
+            raise InvalidTransition(
+                "Only AI drafts, or drafts older than an active version of the same rule, are rejected automatically;"
+                " other drafts stay in draft."
+            )
+        if not reason.startswith("auto:"):
             raise InvalidTransition("An automatic rejection needs a reason such as auto:quote_mismatch.")
     elif to in ("changes_requested", "rejected", "retired") and not (r.comment or "").strip():
         raise InvalidTransition("A comment is required.")
@@ -216,6 +224,7 @@ def transition(session: Session, v: RuleVersion, r: Request) -> RuleVersion:
     elif r.to == "active":
         _end_current_at(session, v)
         _supersede_older(session, v)
+        _close_older_drafts(session, v)
     v.status, v.status_changed_at = r.to, now
     session.flush()
     _audit(session, v, frm, r.to, r.actor_id, r.comment)
@@ -252,6 +261,23 @@ def _supersede_older(session: Session, new: RuleVersion) -> None:
         o.status, o.status_changed_at = "superseded", clock.now()
         session.flush()
         _audit(session, o, "active", "superseded", None, f"superseded by version {new.version_no}")
+
+
+def _close_older_drafts(session: Session, new: RuleVersion) -> list[RuleVersion]:
+    """Drafts of the same rule with a lower version number can never take effect after `new`: close them."""
+    older = session.execute(
+        select(RuleVersion).where(RuleVersion.rule_id == new.rule_id, RuleVersion.status == "draft",
+                                  RuleVersion.version_no < new.version_no, RuleVersion.id != new.id)
+    ).scalars().all()  # fmt: skip
+    reason = f"{SUPERSEDED_DRAFT} (version {new.version_no} of this rule is active)"
+    return [transition(session, o, Request(to="rejected", comment=reason)) for o in older]
+
+
+def close_stale_drafts(session: Session) -> list[RuleVersion]:
+    """One-off clean-up for drafts left behind before activation closed them: for every active version, close the
+    older drafts of its rule. Safe to run again."""
+    active = session.execute(select(RuleVersion).where(RuleVersion.status == "active")).scalars().all()
+    return [d for v in active for d in _close_older_drafts(session, v)]
 
 
 def activate_due(session: Session, today: date | None = None) -> list[RuleVersion]:

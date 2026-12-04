@@ -28,6 +28,7 @@ from app.rules.check_library.context import ABSENT, MISSING, DealContext
 from app.rules.deal_context import WarrantyLeft, build, warranty_left
 from app.rules.evaluator import DealFacts, applies, evaluate_card, expectation_of, params_of, select_version
 from app.rules.versioning import (
+    SUPERSEDED_DRAFT,
     CitedDocument,
     Request,
     ValidationSummary,
@@ -470,6 +471,14 @@ def test_only_ai_drafts_are_auto_rejected() -> None:
         check(facts("draft", "gold"), Request(to="rejected", comment="auto:quote_mismatch"))
     with pytest.raises(InvalidTransition, match="auto:"):
         check(facts("draft", "ai_draft"), Request(to="rejected", comment="bad"))
+
+
+def test_an_older_draft_of_any_origin_is_closed_as_superseded() -> None:
+    reason = f"{SUPERSEDED_DRAFT} (version 2 of this rule is active)"
+    for origin in ("gold", "human", "ai_draft"):
+        check(facts("draft", origin), Request(to="rejected", comment=reason))
+    with pytest.raises(InvalidTransition, match="by the system"):
+        check(facts("draft", "gold"), Request(to="rejected", actor_id=REVIEWER, comment=reason))
 
 
 def test_review_decisions_need_comments_and_four_eyes() -> None:
