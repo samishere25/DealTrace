@@ -1,9 +1,11 @@
 {
-  "about": "Assistant questions asked in the demo, warmed into data/llm_cache by `dealtrace demo warm`. The first is the panel's case summary; the others are its suggested-question chips (frontend/src/features/agent/stream.ts). docs/DEMO_SCRIPT.md lists the same questions.",
+  "about": "Assistant questions asked in the demo, warmed into data/llm_cache by `dealtrace demo warm`. For the hero DT-10482: the panel's case summary, then its suggested-question chips (frontend/src/features/agent/stream.ts); then the case summary for two more deals near the top of the review queue (an add-on after terms accepted, an APR raised after approval). docs/DEMO_SCRIPT.md lists the same questions.",
   "questions": [
     {"deal": "DT-10482", "question": "Write the case summary for this deal."},
     {"deal": "DT-10482", "question": "Why is the service contract flagged?"},
     {"deal": "DT-10482", "question": "What is the refund exposure?"},
-    {"deal": "DT-10482", "question": "What should I do?"}
+    {"deal": "DT-10482", "question": "What should I do?"},
+    {"deal": "DT-20142", "question": "Write the case summary for this deal."},
+    {"deal": "DT-20033", "question": "Write the case summary for this deal."}
   ]
 }
