@@ -126,3 +126,62 @@ def test_conflict_graph() -> None:
                           "where": {"disclosure_type": "addon_not_required"}}, "before": {"type": "CONTRACT_SIGNED"}})  # fmt: skip
     contra = {**cards, "CA.CARS.ADDON_PRESENT": cs.RuleCard.model_validate(present)}
     assert {c.other: c.kind for c in graph.conflicts("CA.CARS.ADDON_PRESENT", contra)}[me] == "contradiction"
+
+
+class _Session:
+    """Just enough of a Session for drafter._call: rows are collected, never written."""
+
+    def __init__(self) -> None:
+        self.added: list[object] = []
+
+    def add(self, row: object) -> None:
+        self.added.append(row)
+
+    def flush(self) -> None:
+        return None
+
+
+def test_read_mode_without_saved_test_deals_keeps_the_draft_and_goes_on() -> None:
+    from types import SimpleNamespace
+
+    from app.rules.models import RuleVersion
+
+    raw = dict(CARDS["CA.CARS.EV_OIL_CHANGE"].raw, title="A card whose test deals were never saved")
+    out = drafter.DraftOutcome("§1784.41(b)")
+    v = RuleVersion(id=uuid.uuid4(), status="draft", definition=raw)
+    session = _Session()
+    drafter._add_tests(
+        session,  # type: ignore[arg-type]
+        out,
+        v,
+        raw,
+        chat=None,
+        mode="read",
+        model="stub-model",
+        version=SimpleNamespace(id=uuid.uuid4()),  # type: ignore[arg-type]
+        target=SimpleNamespace(id=uuid.uuid4()),  # type: ignore[arg-type]
+    )
+    assert out.tests_saved == 0 and out.tests_dropped[0].startswith(
+        "test generation skipped: No cached answer"
+    )
+    assert not any(isinstance(r, RuleTest) for r in session.added)
+
+
+def test_a_missing_key_still_stops_test_generation() -> None:
+    from types import SimpleNamespace
+
+    from app.rules.models import RuleVersion
+
+    raw = CARDS["CA.CARS.EV_OIL_CHANGE"].raw
+    with pytest.raises(llm.MissingApiKey):
+        drafter._add_tests(
+            _Session(),  # type: ignore[arg-type]
+            drafter.DraftOutcome("§1784.41(b)"),
+            RuleVersion(id=uuid.uuid4(), status="draft", definition=raw),
+            dict(raw, title="Never asked before"),
+            chat=None,
+            mode="off",
+            model="stub-model",
+            version=SimpleNamespace(id=uuid.uuid4()),  # type: ignore[arg-type]
+            target=SimpleNamespace(id=uuid.uuid4()),  # type: ignore[arg-type]
+        )

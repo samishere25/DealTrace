@@ -422,8 +422,14 @@ def _add_tests(session: Session, out: DraftOutcome, v: RuleVersion, raw: dict[st
     try:
         run, reply = _call(session, chat, purpose="test_generation", prompt_name=TEST_PROMPT, user=test_user, mode=mode,
                            model=model, version=version, section_ids=[target.id])  # fmt: skip
-    except (llm.MissingApiKey, llm.CacheMiss):
+    except llm.MissingApiKey:
         raise
+    except llm.CacheMiss as exc:
+        # Offline (read mode) with no saved answer, e.g. the provider refused this card's tests when the cache was
+        # warmed: test deals are optional, so the draft stays without them and the other sections go on. Only a
+        # missing draft answer stops drafting.
+        out.tests_saved, out.tests_dropped = 0, [f"test generation skipped: {exc.message}"]
+        return
     except (
         Exception
     ) as exc:  # the provider refused (bad JSON, limits): the draft stays, without tests, for a re-run
