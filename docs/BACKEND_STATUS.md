@@ -61,7 +61,12 @@ is the gate working: a reviewer fixes the card or its tests before review.
 - Answer cache: the six demo questions and the whole CARS Act replay (45 draftable subdivisions with their test deals).
   With LLM_CACHE_MODE=read and no Groq keys, `dealtrace demo warm --mode read` and `dealtrace demo replay` finish with
   zero model calls. The click-through is in docs/DEMO_SCRIPT.md.
-- Checks: backend 467 passed (ruff, mypy, unit and integration), frontend 147 passed plus build; the audit log and all
+- Pre-sign guard, evidence packs and customer QR links (migration 0019: evidence_packs, customer_links). On DT-10482
+  the pre-sign check is red with 4 warnings (CA.CARS.LOWER_PAYMENT_WARNING plus 3 policy) at 547.26 / 39,402.96; ticking
+  the lower-payment disclosure resolves the red one. An exported pack verifies (6 checks), `demo tamper-pack` turns it
+  to Mismatch and `--restore` back to Verified; object lock refuses deleting the original. The customer page shows
+  547.26 / 39,402.96 / 7.90% / 72 months and returns 404 once the link is turned off. None of this writes a deal event.
+- Checks: backend 490 passed (ruff, mypy, unit and integration), frontend 152 passed plus build; the audit log and all
   2,050 deal chains verify; the tamper demo breaks seq 5 and restores it.
 
 Open:

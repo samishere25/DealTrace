@@ -3,26 +3,36 @@ with hashes, public ids in the audit log, search links and rule versions with th
 
 from __future__ import annotations
 
+import hashlib
+import io
 import os
+import zipfile
 from collections.abc import Callable, Iterator
+from datetime import date, datetime
 from typing import Any
+from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
 from redis.asyncio import Redis
-from sqlalchemy import Engine, select
+from sqlalchemy import Engine, select, text
 from sqlalchemy.orm import Session
 from testcontainers.community.postgres import PostgresContainer
 from testcontainers.community.redis import RedisContainer
 
 from app.auth.models import User
+from app.core import storage
 from app.core.cache import get_redis
 from app.core.config import get_settings
 from app.core.db import new_id
 from app.dms_sim import scenarios
+from app.evidence import service as evidence
+from app.evidence.models import EvidencePack
 from app.regwatch.models import LegalDocument
 from app.regwatch.replay import load_seed
+from app.rules import versioning
 from app.rules.load_gold import load
+from app.rules.models import RuleVersion
 from tests.integration.conftest import role_url
 
 pytestmark = pytest.mark.integration
@@ -168,3 +178,194 @@ def test_rule_version_shows_the_cited_law(api: TestClient, priya: dict[str, str]
         if c["highlight_start"] is not None:
             assert 0 <= c["highlight_start"] <= c["highlight_end"] <= len(c["section_text"])
     assert any(c["verification"] == "verified" and c["highlight_start"] is not None for c in v["citations"])
+
+
+# --- pre-signing guard, evidence pack, customer QR ---------------------------------------------------------------------
+
+
+def _audit_actions(engines: Engines, deal_number: str) -> list[str]:
+    with Session(engines("owner")) as s:
+        rows = s.execute(text("SELECT a.action FROM audit_log a JOIN deals d ON d.id = a.entity_id "
+                              "WHERE d.deal_number = :n ORDER BY a.at, a.id"), {"n": deal_number}).scalars().all()  # fmt: skip
+    return list(rows)
+
+
+@pytest.fixture(scope="module")
+def active_cards(api: TestClient, engines: Engines) -> None:
+    """The gold cards active (approved by someone other than the loader), as on the demo stack."""
+    with Session(engines("owner")) as s, s.begin():
+        priya_id = s.execute(
+            select(User.id).where(User.email == "priya.shah@harborline.example")
+        ).scalar_one()
+        # Only versions already in force on the demo date; other modules leave future-dated drafts in review.
+        in_force = select(RuleVersion).where(
+            RuleVersion.status == "in_review", RuleVersion.effective_from <= date(2026, 12, 2)
+        )
+        for v in s.execute(in_force).scalars().all():
+            versioning.transition(s, v, versioning.Request(to="approved", actor_id=priya_id))
+            versioning.transition(s, v, versioning.Request(to="active", today=date(2026, 12, 2)))
+
+
+def test_precheck_warns_before_terms_and_logs_each_new_result(
+    api: TestClient, priya: dict[str, str], engines: Engines, active_cards: None
+) -> None:
+    before = api.get("/api/v1/deals/DT-10482", headers=priya).json()
+    r = api.post("/api/v1/deals/DT-10482/precheck", headers=priya, json={})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["status"] == "red" and body["menu"]["term_months"] == 72
+    first = next(w for w in body["warnings"] if w["rule_key"] == "CA.CARS.LOWER_PAYMENT_WARNING")
+    assert first["level"] == "red" and first["lane"] == "law"
+    assert body["warnings"][0]["level"] == "red"  # red sorts first
+    assert first["section"] == "§1784.41(d)" and first["quote"] and first["reason"] and first["suggested_fix"]
+    assert all(w["level"] == "amber" for w in body["warnings"] if w["lane"] == "policy")
+    assert (body["figures"]["monthly_payment"], body["figures"]["total_of_payments"]) == (547.26, 39402.96)
+    assert body["logged"] == ["PRECHECK_RUN"]
+    # The same menu again: nothing new to log.
+    assert (
+        api.post("/api/v1/deals/DT-10482/precheck", headers=priya, json={"menu": body["menu"]}).json()[
+            "logged"
+        ]
+        == []
+    )
+    fixed = {**body["menu"], "disclosures": [*body["menu"]["disclosures"], "lower_payment_warning"]}
+    again = api.post("/api/v1/deals/DT-10482/precheck", headers=priya, json={"menu": fixed}).json()
+    assert all(w["rule_key"] != "CA.CARS.LOWER_PAYMENT_WARNING" for w in again["warnings"])
+    assert again["logged"] == ["PRECHECK_RUN", "PRECHECK_RESOLVED"]
+    # A dry run: no finding, no deal event, the deal's numbers unchanged.
+    after = api.get("/api/v1/deals/DT-10482", headers=priya).json()
+    assert after["open_findings"] == before["open_findings"] and after["versions"] == before["versions"]
+    assert len(api.get("/api/v1/deals/DT-10482/events", headers=priya).json()) == 25
+    assert "fraud" not in r.text.lower()
+
+
+def test_accepting_terms_over_red_warnings_needs_a_reason(
+    api: TestClient, priya: dict[str, str], engines: Engines, active_cards: None
+) -> None:
+    menu = api.post("/api/v1/deals/DT-10482/precheck", headers=priya, json={}).json()["menu"]
+    path = "/api/v1/deals/DT-10482/precheck/accept"
+    refused = api.post(path, headers=priya, json={"menu": menu, "override_reason": "ok"})
+    assert refused.status_code == 422 and "override reason" in refused.text
+    ok = api.post(
+        path,
+        headers=priya,
+        json={"menu": menu, "override_reason": "Customer chose the 72-month term in writing."},
+    )
+    assert ok.status_code == 200, ok.text
+    assert ok.json()["overridden"] is True and "CA.CARS.LOWER_PAYMENT_WARNING" in ok.json()["red_rule_keys"]
+    assert "PRECHECK_OVERRIDDEN" in _audit_actions(engines, "DT-10482")
+    clean = {**menu, "disclosures": [*menu["disclosures"], "lower_payment_warning"]}
+    assert api.post(path, headers=priya, json={"menu": clean}).json()["overridden"] is False
+
+
+class _MemoryStore:
+    """Stands in for the object-locked evidence bucket: versions per key, a retention date per version."""
+
+    def __init__(self) -> None:
+        self.objects: dict[str, list[tuple[str, bytes, datetime | None]]] = {}
+
+    def put_retained(self, bucket: str, key: str, data: bytes, mime: str, until: datetime) -> str:
+        version = f"v{sum(len(v) for v in self.objects.values()) + 1}"
+        self.objects.setdefault(key, []).append((version, data, until))
+        return version
+
+    def put_version(self, bucket: str, key: str, data: bytes, mime: str) -> str:
+        version = f"v{sum(len(v) for v in self.objects.values()) + 1}"
+        self.objects.setdefault(key, []).append((version, data, None))
+        return version
+
+    def get_latest(self, bucket: str, key: str) -> tuple[bytes, str]:
+        version, data, _ = self.objects[key][-1]
+        return data, version
+
+    def get_version(self, bucket: str, key: str, version_id: str | None) -> bytes:
+        return next(d for v, d, _ in self.objects[key] if v == version_id)
+
+    def retention(self, bucket: str, key: str, version_id: str | None) -> datetime | None:
+        return next((u for v, _, u in self.objects[key] if v == version_id), None)
+
+    def versions(self, bucket: str, key: str) -> list[str]:
+        return [v for v, _, _ in reversed(self.objects[key])]
+
+    def delete_version(self, bucket: str, key: str, version_id: str) -> None:
+        if any(v == version_id and u is not None for v, _, u in self.objects[key]):
+            raise PermissionError("object is locked")
+        self.objects[key] = [o for o in self.objects[key] if o[0] != version_id]
+
+
+def test_evidence_pack_exports_verifies_and_catches_a_changed_copy(
+    api: TestClient, priya: dict[str, str], engines: Engines, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = _MemoryStore()
+    for name in (
+        "put_retained",
+        "put_version",
+        "get_latest",
+        "get_version",
+        "retention",
+        "versions",
+        "delete_version",
+    ):
+        monkeypatch.setattr(storage, name, getattr(store, name))
+    r = api.post("/api/v1/deals/DT-10482/evidence-packs", headers=priya)
+    assert r.status_code == 201, r.text
+    pack = r.json()
+    assert pack["deal_id"] == "DT-10482" and pack["events"] == 25 and pack["created_by"] == "Priya Shah"
+    assert pack["retain_until"][:4] == str(int(pack["created_at"][:4]) + 2)
+    zipped = api.get(f"/api/v1/evidence-packs/{pack['id']}/download", headers=priya)
+    assert zipped.status_code == 200 and zipped.headers["content-type"] == "application/zip"
+    names = sorted(zipfile.ZipFile(io.BytesIO(zipped.content)).namelist())
+    assert names == ["SHA256SUMS", "evidence.pdf", "manifest.json"]
+    assert hashlib.sha256(zipped.content).hexdigest() == pack["zip_sha256"]
+    assert "EVIDENCE_PACK_EXPORTED" in _audit_actions(engines, "DT-10482")
+    assert any(p["id"] == pack["id"] for p in api.get("/api/v1/evidence-packs", headers=priya).json())
+
+    ok = api.post(f"/api/v1/evidence-packs/{pack['id']}/verify", headers=priya).json()
+    assert ok["status"] == "verified", ok
+    assert {c["name"] for c in ok["checks"]} >= {
+        "Stored object",
+        "Files",
+        "Manifest",
+        "Retention",
+        "Deal hash chain",
+        "Merkle proof",
+    }
+
+    with Session(engines("owner")) as s:
+        row = s.get(EvidencePack, UUID(pack["id"]))
+        assert row is not None
+        evidence.tamper(row)
+        bad = api.post(f"/api/v1/evidence-packs/{pack['id']}/verify", headers=priya).json()
+        assert bad["status"] == "mismatch"
+        failed = {c["name"] for c in bad["checks"] if not c["ok"]}
+        assert failed == {"Stored object", "Files"}
+        assert evidence.restore(row) == 1
+    assert (
+        api.post(f"/api/v1/evidence-packs/{pack['id']}/verify", headers=priya).json()["status"] == "verified"
+    )
+
+
+def test_customer_link_shows_plain_terms_and_can_be_revoked(api: TestClient, priya: dict[str, str]) -> None:
+    created = api.post("/api/v1/deals/DT-10482/customer-links", headers=priya)
+    assert created.status_code == 201, created.text
+    link = created.json()
+    assert link["status"] == "active" and "/t/" in link["url"] and "<svg" in link["qr_svg"]
+    token = link["url"].rsplit("/t/", 1)[1]
+    public = api.get(f"/api/v1/public/customer-links/{token}")  # no Authorization header
+    assert public.status_code == 200, public.text
+    page = public.json()
+    assert (page["monthly_payment"], page["total_of_payments"], page["term_months"]) == (547.26, 39402.96, 72)
+    assert page["apr"] == 7.9 and page["cash_price"] == 34000.0
+    assert {a["name"] for a in page["add_ons"]} == {"GAP", "Service contract"}
+    assert all(a["note"] == "Optional – not required" for a in page["add_ons"])  # noqa: RUF001
+    assert page["prepared_for"] == "M.A." and not page["three_day_notice"]["applies"]
+    text_out = public.text.lower()
+    for hidden in ("finding", "buy_rate", "markup", "dealer_cost", "priya", "jordan", "fraud"):
+        assert hidden not in text_out, hidden
+    listed = api.get("/api/v1/deals/DT-10482/customer-links", headers=priya).json()
+    assert any(x["id"] == link["id"] for x in listed) and all("url" not in x for x in listed)
+    revoked = api.post(f"/api/v1/customer-links/{link['id']}/revoke", headers=priya)
+    assert revoked.status_code == 200 and revoked.json()["status"] == "revoked"
+    gone = api.get(f"/api/v1/public/customer-links/{token}")
+    assert gone.status_code == 404 and "expired or was turned off" in gone.text
+    assert api.get("/api/v1/public/customer-links/" + "x" * 32).status_code == 404

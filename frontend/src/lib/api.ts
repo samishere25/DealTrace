@@ -4,7 +4,7 @@
  */
 import { PRODUCT_CODE_OF_TYPE } from '@/lib/catalog'
 import { describeChange } from '@/lib/impact'
-import { ApiError, del, get, getStream, patch, post, postStream, type Query } from '@/lib/http'
+import { ApiError, del, get, getBlob, getStream, patch, post, postStream, type Query } from '@/lib/http'
 import type * as G from '@/types/api.gen'
 import type {
   ActivityItem,
@@ -831,6 +831,63 @@ export async function resetDemoData(): Promise<void> {
   clearReferenceCache()
 }
 
+/* ------------------------------------------------------------------ */
+/* Pre-signing guard, evidence packs, customer QR links                */
+/* ------------------------------------------------------------------ */
+
+export type DraftMenu = G.DraftMenu_Input
+export type PrecheckResult = G.PrecheckOut
+
+/** Dry run of every active rule on the draft menu (no menu: the deal's current one). Creates no findings. */
+export function precheck(dealId: string, menu?: DraftMenu): Promise<PrecheckResult> {
+  return post<PrecheckResult>(`/deals/${encodeURIComponent(dealId)}/precheck`, { menu: menu ?? null })
+}
+
+/** Accept the terms on this menu; with red (CARS Act) warnings open the server requires an override reason. */
+export function acceptTerms(dealId: string, menu: DraftMenu, overrideReason?: string): Promise<G.AcceptOut> {
+  return post<G.AcceptOut>(`/deals/${encodeURIComponent(dealId)}/precheck/accept`, {
+    menu,
+    override_reason: overrideReason?.trim() ? overrideReason.trim() : null,
+  })
+}
+
+export function exportEvidencePack(dealId: string): Promise<G.EvidencePackOut> {
+  return post<G.EvidencePackOut>(`/deals/${encodeURIComponent(dealId)}/evidence-packs`)
+}
+
+export function listDealEvidencePacks(dealId: string): Promise<G.EvidencePackOut[]> {
+  return get<G.EvidencePackOut[]>(`/deals/${encodeURIComponent(dealId)}/evidence-packs`)
+}
+
+export function listEvidencePacks(): Promise<G.EvidencePackOut[]> {
+  return get<G.EvidencePackOut[]>('/evidence-packs')
+}
+
+export function verifyEvidencePack(packId: string): Promise<G.VerifyOut> {
+  return post<G.VerifyOut>(`/evidence-packs/${encodeURIComponent(packId)}/verify`)
+}
+
+export function downloadEvidencePack(packId: string): Promise<Blob> {
+  return getBlob(`/evidence-packs/${encodeURIComponent(packId)}/download`)
+}
+
+export function createCustomerLink(dealId: string): Promise<G.NewCustomerLink> {
+  return post<G.NewCustomerLink>(`/deals/${encodeURIComponent(dealId)}/customer-links`)
+}
+
+export function listCustomerLinks(dealId: string): Promise<G.CustomerLinkOut[]> {
+  return get<G.CustomerLinkOut[]>(`/deals/${encodeURIComponent(dealId)}/customer-links`)
+}
+
+export function revokeCustomerLink(linkId: string): Promise<G.CustomerLinkOut> {
+  return post<G.CustomerLinkOut>(`/customer-links/${encodeURIComponent(linkId)}/revoke`)
+}
+
+/** The public customer page's data. No sign-in: the token in the link is the only key. */
+export function customerSummary(token: string): Promise<G.CustomerSummary> {
+  return get<G.CustomerSummary>(`/public/customer-links/${encodeURIComponent(token)}`)
+}
+
 export const api = {
   me,
   users,
@@ -885,4 +942,15 @@ export const api = {
   sandboxEvaluate,
   searchAll,
   resetDemoData,
+  precheck,
+  acceptTerms,
+  exportEvidencePack,
+  listDealEvidencePacks,
+  listEvidencePacks,
+  verifyEvidencePack,
+  downloadEvidencePack,
+  createCustomerLink,
+  listCustomerLinks,
+  revokeCustomerLink,
+  customerSummary,
 }

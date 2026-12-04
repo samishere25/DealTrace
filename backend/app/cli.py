@@ -299,6 +299,39 @@ def demo_tamper(seq: Annotated[int, typer.Option(help="Event to change on the he
             typer.echo(line)
 
 
+@demo_app.command("tamper-pack")
+def demo_tamper_pack(
+    deal: Annotated[str, typer.Option(help="Deal whose latest evidence pack is changed")] = "DT-10482",
+    undo: Annotated[bool, typer.Option("--restore", help="Remove the changed copy again")] = False,
+) -> None:
+    """Put a changed copy of the deal's latest evidence pack on top of the locked original, so Verify pack shows
+    Mismatch; --restore removes it (the locked original was never touched)."""
+    from sqlalchemy import select
+
+    from app.core.db import sync_tenant_session
+    from app.events.models import Deal
+    from app.evidence import service as evidence
+    from app.evidence.models import EvidencePack
+
+    with sync_tenant_session(None, role="owner") as session:
+        d = session.execute(select(Deal).where(Deal.deal_number == deal)).scalar_one_or_none()
+        pack = session.execute(select(EvidencePack).where(EvidencePack.deal_id == d.id).order_by(EvidencePack.created_at.desc())
+                               .limit(1)).scalar_one_or_none() if d else None  # fmt: skip
+        if pack is None:
+            typer.echo(f"{deal} has no evidence pack yet. Export one from the deal page first.", err=True)
+            raise typer.Exit(1)
+        if undo:
+            typer.echo(f"Removed {evidence.restore(pack)} changed version(s) of pack {pack.id}.")
+        else:
+            version = evidence.tamper(pack)
+            typer.echo(f"Put a changed copy of pack {pack.id} on top (version {version}); the exported version "
+                       f"{pack.object_version_id} is locked until {pack.retain_until.date().isoformat()} and stays.")  # fmt: skip
+        result = evidence.verify(session, pack)
+        typer.echo(f"Verify: {result.status}")
+        for c in result.checks:
+            typer.echo(f"  {'ok ' if c.ok else 'BAD'} {c.name}: {c.detail}")
+
+
 @demo_app.command("warm")
 def demo_warm(
     mode: Annotated[

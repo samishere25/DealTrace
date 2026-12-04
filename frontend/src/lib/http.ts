@@ -143,6 +143,12 @@ export const post = <T>(path: string, body?: unknown) => http<T>('POST', path, b
 export const patch = <T>(path: string, body: unknown) => http<T>('PATCH', path, body)
 export const del = (path: string) => http<void>('DELETE', path)
 
+/** A file download (for example an evidence pack ZIP), with the same sign-in and refresh as every other call. */
+export async function getBlob(path: string): Promise<Blob> {
+  const res = await send('GET', path, undefined, true)
+  return res.blob()
+}
+
 /**
  * Server-sent events from a POST (the assistant): calls onEvent for every event until the stream ends.
  * Aborting the signal stops reading; the promise then resolves quietly.

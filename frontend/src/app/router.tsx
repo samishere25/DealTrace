@@ -5,6 +5,8 @@ import { NotFoundPage } from '@/app/NotFoundPage'
 import { RequireAuth } from '@/app/RequireAuth'
 import { RouteError } from '@/app/RouteError'
 import { AuditPage } from '@/features/audit/AuditPage'
+import { CustomerPage } from '@/features/customer/CustomerPage'
+import { VerifyPackPage } from '@/features/evidence/VerifyPackPage'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import { DealPage } from '@/features/deals/DealPage'
 import { DealsPage } from '@/features/deals/DealsPage'
@@ -22,6 +24,8 @@ import { SyntheticPage } from '@/features/synthetic/SyntheticPage'
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
+  // The customer's own page from the QR code: public, no sign-in, outside the app shell.
+  { path: '/t/:token', element: <CustomerPage /> },
   {
     element: <RequireAuth />,
     children: [
@@ -43,6 +47,7 @@ export const router = createBrowserRouter([
           { path: 'tools/synthetic', element: <SyntheticPage /> },
           { path: 'tools/sandbox', element: <SandboxPage /> },
           { path: 'audit', element: <AuditPage /> },
+          { path: 'evidence/verify', element: <VerifyPackPage /> },
           { path: 'settings', element: <SettingsPage /> },
           { path: '*', element: <NotFoundPage /> },
         ],

@@ -59,6 +59,7 @@ dependencies = [
     "pyarrow>=26.0.1",
     "pyyaml>=6.0.4",
     "langchain-groq>=1",
+    "reportlab>=4.2",
 ]
 
 [project.scripts]
@@ -115,7 +116,7 @@ packages = ["app"]
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["testcontainers.*", "deepdiff.*", "selectolax.*", "feedparser.*", "pdfplumber.*", "uuid6.*", "rfc8785.*", "pgvector.*", "sklearn.*", "xgboost.*", "joblib.*", "networkx.*", "pandas.*", "pyarrow.*", "yaml.*"]
+module = ["testcontainers.*", "deepdiff.*", "selectolax.*", "feedparser.*", "pdfplumber.*", "uuid6.*", "rfc8785.*", "pgvector.*", "sklearn.*", "xgboost.*", "joblib.*", "networkx.*", "pandas.*", "pyarrow.*", "yaml.*", "reportlab.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

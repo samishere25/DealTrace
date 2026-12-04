@@ -8,6 +8,7 @@ import { PageHeader, type Crumb } from '@/components/common/PageHeader'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ReviewAssistant } from '@/features/agent/components/ReviewAssistant'
+import { CustomerQrDialog } from '@/features/customer/CustomerQrDialog'
 import { DealActions } from '@/features/deals/components/DealActions'
 import { DealSummaryStrip } from '@/features/deals/components/DealSummaryStrip'
 import { DEAL_TABS, parseDealTab, type DealTab } from '@/features/deals/dealsParams'
@@ -20,6 +21,8 @@ import { OverviewTab } from '@/features/deals/tabs/OverviewTab'
 import { TimelineTab } from '@/features/deals/tabs/TimelineTab'
 import { VersionsTab } from '@/features/deals/tabs/VersionsTab'
 import { WhatIfTab } from '@/features/deals/tabs/WhatIfTab'
+import { ExportEvidenceDialog } from '@/features/evidence/ExportEvidenceDialog'
+import { PreSignPanel } from '@/features/presign/PreSignPanel'
 import { ApiError } from '@/lib/api'
 
 export function DealPage() {
@@ -28,6 +31,9 @@ export function DealPage() {
   const tab = parseDealTab(params.get('tab'))
   const { data, isPending, isError, error, refetch } = useDealDetail(id)
   const [assistantOpen, setAssistantOpen] = useState(false)
+  const [preSignOpen, setPreSignOpen] = useState(false)
+  const [packOpen, setPackOpen] = useState(false)
+  const [qrOpen, setQrOpen] = useState(false)
 
   const crumbs: Crumb[] = [{ label: 'Review' }, { label: 'Deals', to: '/deals' }, { label: id }]
 
@@ -80,7 +86,16 @@ export function DealPage() {
         documentTitle={deal.id}
         subtitle={`${deal.vehicle.year} ${deal.vehicle.make} ${deal.vehicle.model} ${deal.vehicle.trim} · ${dealer.name}${lender ? ` · ${lender.name}` : ''}`}
         meta={<StatusBadge status={deal.status} />}
-        actions={<DealActions dealId={deal.id} onAskAssistant={() => setAssistantOpen(true)} onOpenActivity={() => setTab('activity')} />}
+        actions={
+          <DealActions
+            dealId={deal.id}
+            onAskAssistant={() => setAssistantOpen(true)}
+            onOpenActivity={() => setTab('activity')}
+            onPreSign={() => setPreSignOpen(true)}
+            onEvidencePack={() => setPackOpen(true)}
+            onCustomerQr={() => setQrOpen(true)}
+          />
+        }
       />
 
       <div className="flex flex-col gap-4">
@@ -121,6 +136,9 @@ export function DealPage() {
       </div>
 
       <ReviewAssistant dealId={deal.id} open={assistantOpen} onOpenChange={setAssistantOpen} />
+      <PreSignPanel dealId={deal.id} open={preSignOpen} onOpenChange={setPreSignOpen} />
+      <ExportEvidenceDialog dealId={deal.id} open={packOpen} onOpenChange={setPackOpen} />
+      <CustomerQrDialog dealId={deal.id} open={qrOpen} onOpenChange={setQrOpen} />
     </>
   )
 }

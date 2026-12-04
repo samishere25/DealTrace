@@ -1,4 +1,4 @@
-import { EllipsisVertical, FileDown, History, Link2, ListChecks, MessageSquareText, Copy } from 'lucide-react'
+import { Copy, EllipsisVertical, FileArchive, FileDown, History, Link2, ListChecks, MessageSquareText, QrCode, ShieldCheck } from 'lucide-react'
 import { toast } from 'sonner'
 import { useNavigate } from 'react-router'
 
@@ -9,6 +9,9 @@ interface DealActionsProps {
   dealId: string
   onAskAssistant: () => void
   onOpenActivity: () => void
+  onPreSign: () => void
+  onEvidencePack: () => void
+  onCustomerQr: () => void
 }
 
 async function copy(text: string, message: string) {
@@ -21,10 +24,22 @@ async function copy(text: string, message: string) {
 }
 
 /** Ask assistant, Export report and the more-actions menu. */
-export function DealActions({ dealId, onAskAssistant, onOpenActivity }: DealActionsProps) {
+export function DealActions({ dealId, onAskAssistant, onOpenActivity, onPreSign, onEvidencePack, onCustomerQr }: DealActionsProps) {
   const navigate = useNavigate()
   return (
     <>
+      <Button variant="secondary" size="sm" onClick={onPreSign}>
+        <ShieldCheck />
+        Pre-sign check
+      </Button>
+      <Button variant="secondary" size="sm" onClick={onEvidencePack}>
+        <FileArchive />
+        Export evidence pack
+      </Button>
+      <Button variant="secondary" size="sm" onClick={onCustomerQr}>
+        <QrCode />
+        Customer QR
+      </Button>
       <Button variant="secondary" size="sm" onClick={onAskAssistant}>
         <MessageSquareText />
         Ask assistant

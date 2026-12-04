@@ -157,7 +157,7 @@ def test_every_table_exists(engines: Engines) -> None:
             "SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'alembic_version'"
         )).scalars())  # fmt: skip
     assert tables == set(metadata.tables)
-    assert len(tables) == 44
+    assert len(tables) == 46  # 44, plus evidence_packs and customer_links (0019)
 
 
 def test_models_match_the_migrated_schema(engines: Engines) -> None:
@@ -207,14 +207,14 @@ def test_upgrade_downgrade_base_upgrade_on_a_fresh_database(migrated: PostgresCo
     try:
         command.upgrade(cfg, "head")
         with owner_cycle.connect() as c:
-            assert c.execute(count_sql).scalar() == 44
+            assert c.execute(count_sql).scalar() == 46
         command.downgrade(cfg, "base")
         with owner_cycle.connect() as c:
             assert c.execute(count_sql).scalar() == 0
             assert c.execute(text("SELECT count(*) FROM pg_views WHERE schemaname = 'public'")).scalar() == 0
         command.upgrade(cfg, "head")
         with owner_cycle.connect() as c:
-            assert c.execute(count_sql).scalar() == 44
+            assert c.execute(count_sql).scalar() == 46
     finally:
         owner_cycle.dispose()
         os.environ["DATABASE_URL_OWNER"] = main_url

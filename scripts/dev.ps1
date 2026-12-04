@@ -18,7 +18,10 @@
                   limits), then ask them again in read mode: every answer must come from the cache
     replay-demo   Offline RegWatch scenarios (REGWATCH_MODE=replay, LLM_CACHE_MODE=read)
     tamper-demo   Change one hero-deal event, show the broken hash chain, restore it
+    tamper-pack   Put a changed copy of DT-10482's latest evidence pack on top of the locked original (Verify: Mismatch)
+    restore-pack  Remove the changed copy again (Verify: Verified)
     web           Frontend dev server (proxies /api to the API port from the root .env)
+    web-lan       Same, also reachable from a phone on the same Wi-Fi (for the customer QR page)
     secrets       Create backend/.env with generated values (never the Groq or Open States keys)
 
   Secrets live in backend/.env, which this script never reads. The optional root .env (see .env.example) sets the
@@ -126,13 +129,18 @@ switch ($Command) {
         Invoke-Compose @('exec', '-T', '-e', 'REGWATCH_MODE=replay', '-e', 'LLM_CACHE_MODE=read', 'api', 'dealtrace', 'demo', 'replay')
     }
     'tamper-demo' { Invoke-Compose @('exec', '-T', 'api', 'dealtrace', 'demo', 'tamper') }
-    'web' {
+    'tamper-pack' { Invoke-Compose (@('exec', '-T', 'api', 'dealtrace', 'demo', 'tamper-pack') + $Rest) }
+    'restore-pack' { Invoke-Compose (@('exec', '-T', 'api', 'dealtrace', 'demo', 'tamper-pack', '--restore') + $Rest) }
+    { $_ -in @('web', 'web-lan') } {
         $env:DEALTRACE_API_URL = "http://localhost:$(Get-ComposeSetting 'API_PORT' '8000')"
         $port = Get-ComposeSetting 'WEB_PORT' '5173'
+        # web-lan also listens on this computer's network address, so a phone on the same Wi-Fi can open the customer
+        # QR page (set PUBLIC_BASE_URL in backend/.env to http://<LAN IP>:<port>). Windows may ask to allow Node.js.
+        $hostArgs = if ($Command -eq 'web-lan') { @('--host', '0.0.0.0') } else { @() }
         Push-Location (Join-Path $Root 'frontend')
         try {
             if (-not (Test-Path 'node_modules')) { Invoke-Checked 'npm' @('ci') }
-            Invoke-Checked 'npm' @('run', 'dev', '--', '--port', $port, '--strictPort')
+            Invoke-Checked 'npm' (@('run', 'dev', '--', '--port', $port, '--strictPort') + $hostArgs)
         } finally { Pop-Location }
     }
     'secrets' { Invoke-Checked 'python' @('backend/scripts/make_secrets.py') }

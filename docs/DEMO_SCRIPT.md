@@ -26,7 +26,12 @@ data, so a new seed gives the same hero deal (DT-10482) and may differ elsewhere
 
 4. Sign in at http://localhost:5173 as `priya.shah@harborline.example` (Compliance Officer). The password is
    `DEMO_PASSWORD` in `backend/.env`.
-5. Keep a PowerShell window open in `D:\dealtrace` for the two terminal moments (replay and tamper).
+5. Keep a PowerShell window open in `D:\dealtrace` for the terminal moments (replay, tamper, tamper-pack).
+6. For the customer QR on a phone: the phone and this computer on the same Wi-Fi, `PUBLIC_BASE_URL` in
+   `backend/.env` set to `http://<this computer's Wi-Fi IP>:5173` (it is `http://192.168.1.7:5173` now; check with
+   `ipconfig` if the network changed, then `docker compose up -d --force-recreate api`), and the web app started with
+   `.\scripts\dev.ps1 web-lan` instead of `web`. Windows may ask once to allow Node.js on private networks: allow it.
+   Without a phone, **Open page** in the dialog shows the same page in the browser.
 
 ## The story in one line
 
@@ -34,7 +39,7 @@ Most tools check only the signed contract. DealTrace checks how the deal got the
 event, each version is compared with the one before, checked against the rules in force on that date, and a person
 decides before the lender funds.
 
-## Flow (about 10 minutes)
+## Flow (about 13 minutes)
 
 ### 1. Dashboard and review queue (1 min)
 
@@ -64,6 +69,45 @@ Walk the tabs:
   warranty).
 - **What-if**: change APR, term or an add-on and see the payment and total recalculated.
 - **Dependency graph**: which inputs drive which numbers.
+
+### 2b. Before, at and after signing on DT-10482 (3 min)
+
+Three buttons in the deal header, all on the same deal, none of them changes its numbers.
+
+**Pre-sign check** (the guard that would have stopped this deal):
+
+- Click **Pre-sign check**. The panel replays the menu as it was sent to the contract (72 months, GAP $900, service
+  contract $2,400, a lower-payment comparison) as if the customer were accepting it now: **red**, 4 warnings, monthly
+  payment $547.26, total of payments $39,402.96.
+- The red one is CA CARS Act §1784.41(d), "Lower payment offered without the total-cost warning", with the exact quote,
+  why it fires and the suggested fix. The three amber ones are policy checks (payment masking, warranty overlap, no
+  reason code).
+- Tick **Lower payments can cost more in total** under the disclosures: the panel re-checks and turns **amber** (the
+  red warning is resolved; PRECHECK_RESOLVED is logged). Set the term to 60 months or untick the service contract to
+  watch the amber ones change too. **Reset to the deal** brings the recorded menu back.
+- Untick the disclosure again (red) and click **Accept terms**: it asks for an override reason (10+ characters). Give
+  one; the toast says PRECHECK_OVERRIDDEN is in the audit chain. Nothing on the deal changes: it is a dry run, and the
+  decision is recorded in the hash-chained audit log (open the deal's **Activity** tab).
+
+**Export evidence pack**:
+
+- Click **Export evidence pack**. The dialog shows the pack: ZIP SHA-256, chain head, Merkle root, retained until a date
+  two years out (MinIO object lock). **Download ZIP** gives `evidence.pdf` (deal summary, findings with the law quoted
+  and the rule version, the pre-sign warnings and the override you just made, the 25-event timeline with hashes, the
+  Merkle proof), `manifest.json` and `SHA256SUMS`.
+- Click **Verify pack** (or **Compliance → Verify pack**): **Verified**, six checks.
+- In the terminal: `.\scripts\dev.ps1 tamper-pack` puts a changed copy on top of the locked original. **Verify again**:
+  **Mismatch** (stored object and files fail; the locked original is still there). Then `.\scripts\dev.ps1 restore-pack`
+  and **Verify again**: **Verified**.
+
+**Customer QR**:
+
+- Click **Customer QR**, then **Create customer link**. Scan the QR with a phone on the same Wi-Fi (see setup step 6),
+  or click **Open page**. The page needs no sign-in and shows, in plain English: the vehicle, each add-on with its price
+  and "Optional – not required", the cash price $34,000.00, APR 7.90%, 72 payments of $547.26, total $39,402.96, the
+  3-day cancellation notice (this car is new, so it explains why it does not apply) and the dealer. The customer appears
+  as M.A.; no findings, buy rate, markup, staff notes or full names.
+- Back in the dialog, **Turn off** the link and reload the phone: "This link has expired or was turned off".
 
 ### 3. Review assistant on DT-10482 (2 min)
 
@@ -150,4 +194,7 @@ is in it, hash-chained), and all 2,050 deal chains check out.
 | The assistant shows an error with Retry | Check `LLM_CACHE_MODE` in `backend/.env` (step 2) and that the question is one of the six above, typed exactly. |
 | `replay-demo` stops with "No cached answer" | Run it once with `LLM_CACHE_MODE=readwrite` (`.\scripts\dev.ps1 demo-warm`), then again. |
 | The app does not load | `.\scripts\dev.ps1 ps`; restart with `.\scripts\dev.ps1 up` and `.\scripts\dev.ps1 web`. |
+| The phone cannot open the QR link | Same Wi-Fi? `PUBLIC_BASE_URL` = this computer's current IP (step 6)? Web app started with `web-lan`? Windows firewall allowed Node.js? |
+| Verify pack still says Mismatch | `.\scripts\dev.ps1 restore-pack`, then **Verify again**. |
+| Export evidence pack fails with a storage error | The evidence bucket is created by minio-init: `docker compose up -d minio-init`, then try again. |
 | A number looks different | `docker compose exec api dealtrace verify --deal DT-10482` (the hash chain), and re-check the hero's versions tab. |

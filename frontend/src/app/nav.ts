@@ -2,6 +2,7 @@ import {
   Car,
   ChartScatter,
   DatabaseZap,
+  FileCheck2,
   FlaskConical,
   Inbox,
   LayoutDashboard,
@@ -41,6 +42,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: 'Rules', to: '/rules', icon: Scale, match: ['/rules'] },
       { label: 'Regulatory inbox', to: '/inbox', icon: Inbox, match: ['/inbox'] },
       { label: 'Audit log', to: '/audit', icon: ScrollText, match: ['/audit'] },
+      { label: 'Verify pack', to: '/evidence/verify', icon: FileCheck2, match: ['/evidence'] },
     ],
   },
   {

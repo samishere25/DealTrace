@@ -53,6 +53,27 @@ Frontend:
 .\scripts\dev.ps1 web          # http://localhost:5173 (proxies /api to the API port, 8000 by default)
 ```
 
+## Pre-sign guard, evidence packs and the customer QR page
+
+Three actions on every deal page (DT-10482 shows all three; the walk-through is in
+[docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md)):
+
+- **Pre-sign check**: `POST /deals/{id}/precheck` dry-runs every active rule on a draft menu before the terms are
+  accepted. It opens no finding and writes no deal event. Each warning carries the section, the exact quote, the reason
+  and a suggested fix; red is the CARS Act, amber is Harborline policy, green is clear. The panel re-checks on every
+  menu change. Accepting over a red warning needs an override reason. PRECHECK_RUN, PRECHECK_RESOLVED and
+  PRECHECK_OVERRIDDEN go in the hash-chained audit log.
+- **Export evidence pack**: a ZIP with a PDF (reportlab), `manifest.json` and `SHA256SUMS`. The PDF holds the deal
+  summary, the findings with the law quoted and the rule versions, the pre-sign warnings and overrides, the event
+  timeline, and the hash chain with a Merkle proof. The ZIP is stored in the MinIO bucket `dealtrace-evidence` (object
+  lock, 2-year retention) and EVIDENCE_PACK_EXPORTED is logged. **Compliance → Verify pack** shows Verified, or Mismatch
+  after `.\scripts\dev.ps1 tamper-pack` (undo it with `restore-pack`).
+- **Customer QR**: a random link (30 days, revocable) to a public phone page, `/t/{token}`, with no sign-in. The page
+  shows the vehicle, each add-on marked "Optional – not required", the cash price, APR, term, monthly payment, total of
+  payments, the 3-day notice and the dealer contact. It never shows findings, the buy rate, markup, staff notes or full
+  names. Set `PUBLIC_BASE_URL` in `backend/.env` to `http://<this computer's Wi-Fi IP>:5173`, then run
+  `.\scripts\dev.ps1 web-lan` so a phone on the same Wi-Fi can open it.
+
 Demo sign-ins (password: `DEMO_PASSWORD` in `backend/.env`): `priya.shah@harborline.example` (compliance officer),
 `marcus.reed@harborline.example` (auditor), `jordan.lee@harborline.example` (F&I manager, San Jose),
 `dana.brooks@harborline.example` (legal reviewer), `alex.morgan@harborline.example` (admin: synthetic jobs, benchmark,

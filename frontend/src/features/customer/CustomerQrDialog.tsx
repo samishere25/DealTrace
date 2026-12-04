@@ -1,0 +1,145 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Copy, ExternalLink, LoaderCircle, QrCode, Ban } from 'lucide-react'
+import { toast } from 'sonner'
+
+import { ErrorState } from '@/components/common/ErrorState'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Skeleton } from '@/components/ui/skeleton'
+import { api } from '@/lib/api'
+import { formatDate, formatDateTime } from '@/lib/format'
+import { cn } from '@/lib/utils'
+import type * as G from '@/types/api.gen'
+
+interface Props {
+  dealId: string
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}
+
+const STATUS_STYLE: Record<string, string> = {
+  active: 'bg-success/10 text-success',
+  expired: 'bg-muted text-text-muted',
+  revoked: 'bg-sev-critical/10 text-sev-critical',
+}
+
+async function copy(text: string) {
+  try {
+    await navigator.clipboard.writeText(text)
+    toast.success('Customer link copied')
+  } catch {
+    toast.error('Could not copy to the clipboard')
+  }
+}
+
+/** The SVG comes from our own API (reportlab's QR widget); it is shown as an image, never inserted as markup. */
+function qrDataUrl(svg: string): string {
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
+}
+
+/** Customer QR: a random link to a plain-English page about this deal. 30 days, revocable, shown once. */
+export function CustomerQrDialog({ dealId, open, onOpenChange }: Props) {
+  const queryClient = useQueryClient()
+  const links = useQuery({ queryKey: ['customer-links', dealId], queryFn: () => api.listCustomerLinks(dealId), enabled: open })
+  const create = useMutation({
+    mutationFn: () => api.createCustomerLink(dealId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['customer-links', dealId] })
+      toast.success('Customer link created. It works for 30 days unless you turn it off.')
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : 'Could not create the link. Try again.'),
+  })
+  const revoke = useMutation({
+    mutationFn: (id: string) => api.revokeCustomerLink(id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['customer-links', dealId] })
+      toast.success('Link turned off. The customer page now says it has expired.')
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : 'Could not turn the link off. Try again.'),
+  })
+
+  const fresh: G.NewCustomerLink | undefined = create.data
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(o) => {
+        onOpenChange(o)
+        if (!o) create.reset()
+      }}
+    >
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <QrCode className="size-4 text-brand" aria-hidden="true" />
+            Customer QR · {dealId}
+          </DialogTitle>
+          <DialogDescription>
+            The customer scans this to read the deal in plain English on their phone: vehicle, each add-on marked optional, cash price, APR, term, monthly payment,
+            total of payments and the 3-day notice. No findings, buy rate, markup, staff notes or full names.
+          </DialogDescription>
+        </DialogHeader>
+
+        {fresh ? (
+          <div className="flex flex-col items-center gap-3 rounded-md border bg-surface p-4">
+            <img src={qrDataUrl(fresh.qr_svg)} alt={`QR code for the customer page of ${dealId}`} className="size-48 rounded bg-white p-2" />
+            <p className="max-w-full font-mono text-xs leading-4 break-all text-text">{fresh.url}</p>
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button variant="secondary" size="sm" onClick={() => void copy(fresh.url)}>
+                <Copy />
+                Copy link
+              </Button>
+              <Button variant="secondary" size="sm" asChild>
+                <a href={fresh.url} target="_blank" rel="noreferrer">
+                  <ExternalLink />
+                  Open page
+                </a>
+              </Button>
+            </div>
+            <p className="text-center text-xs leading-4 text-text-muted">
+              Expires {formatDate(fresh.expires_at)}. The link is shown only now; DealTrace keeps only its hash. For a phone on the same Wi-Fi, PUBLIC_BASE_URL in
+              backend/.env must be this computer's network address.
+            </p>
+          </div>
+        ) : (
+          <Button onClick={() => create.mutate()} disabled={create.isPending} className="self-start">
+            {create.isPending ? <LoaderCircle className="animate-spin" /> : <QrCode />}
+            Create customer link
+          </Button>
+        )}
+
+        <section aria-label="Links for this deal" className="space-y-2">
+          <h3 className="text-xs font-medium text-text">Links for this deal</h3>
+          {links.isError ? (
+            <ErrorState error={links.error} onRetry={() => void links.refetch()} compact />
+          ) : links.isPending ? (
+            <div className="space-y-2" role="status" aria-label="Loading links">
+              <Skeleton className="h-8 w-full" />
+              <Skeleton className="h-8 w-full" />
+            </div>
+          ) : links.data.length === 0 ? (
+            <p className="rounded-md border border-dashed px-3 py-3 text-center text-xs text-text-muted">No customer link yet.</p>
+          ) : (
+            <ul className="divide-y rounded-md border">
+              {links.data.map((l) => (
+                <li key={l.id} className="flex items-center gap-3 px-3 py-2">
+                  <span className={cn('inline-flex h-5 items-center rounded px-1.5 text-[11px] font-medium capitalize', STATUS_STYLE[l.status] ?? 'bg-muted')}>
+                    {l.status}
+                  </span>
+                  <p className="min-w-0 flex-1 text-xs leading-4 text-text-muted">
+                    Created {formatDateTime(l.created_at)} by {l.created_by} · {l.status === 'revoked' && l.revoked_at ? `turned off ${formatDateTime(l.revoked_at)}` : `expires ${formatDate(l.expires_at)}`}
+                  </p>
+                  {l.status === 'active' && (
+                    <Button variant="ghost" size="sm" disabled={revoke.isPending} onClick={() => revoke.mutate(l.id)}>
+                      <Ban />
+                      Turn off
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </DialogContent>
+    </Dialog>
+  )
+}

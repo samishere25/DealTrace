@@ -8,7 +8,7 @@ ENV_FILE := backend/.env
 COMPOSE := docker compose
 UV := cd backend && uv run
 
-.PHONY: help up down logs ps secrets migrate seed check lint typecheck test types replay-demo tamper-demo _env
+.PHONY: help up down logs ps secrets migrate seed check lint typecheck test types replay-demo tamper-demo tamper-pack restore-pack _env
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -57,3 +57,9 @@ replay-demo: _env ## Offline demo: scenarios ca_cars_act and ftc_cars_withdrawal
 
 tamper-demo: _env ## Change one hero-deal event, show the broken seq, then restore it
 	$(COMPOSE) exec -T api dealtrace demo tamper
+
+tamper-pack: _env ## Put a changed copy of DT-10482's latest evidence pack on top of the locked original
+	$(COMPOSE) exec -T api dealtrace demo tamper-pack
+
+restore-pack: _env ## Remove the changed evidence-pack copy again
+	$(COMPOSE) exec -T api dealtrace demo tamper-pack --restore

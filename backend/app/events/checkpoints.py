@@ -116,3 +116,81 @@ def verify_latest(session: Session, dealer_group_id: UUID) -> CheckpointCheck:
     if chain_root(prev_root, expected) != row.root_hash:
         return CheckpointCheck(False, row.id, expected, row.merkle_root, "checkpoint chain does not link")
     return CheckpointCheck(True, row.id, expected, row.merkle_root)
+
+
+# --- inclusion proofs (evidence packs) --------------------------------------------------------------------------------
+
+
+def merkle_proof(leaves: list[str], index: int) -> list[tuple[str, str]]:
+    """Sibling hashes from the leaf at `index` up to the root, each with the side it sits on ("left" or "right").
+    Same pairing as merkle_root: an odd last node is paired with itself."""
+    if not 0 <= index < len(leaves):
+        raise IndexError("leaf index out of range")
+    level, i, proof = list(leaves), index, []
+    while len(level) > 1:
+        if len(level) % 2:
+            level.append(level[-1])
+        sibling = i ^ 1
+        proof.append((level[sibling], "right" if sibling > i else "left"))
+        level = [_h(level[j] + level[j + 1]) for j in range(0, len(level), 2)]
+        i //= 2
+    return proof
+
+
+def root_from_proof(leaf: str, proof: list[tuple[str, str]]) -> str:
+    h = leaf
+    for sibling, side in proof:
+        h = _h(h + sibling) if side == "right" else _h(sibling + h)
+    return h
+
+
+LEAVES_AT_SQL = text(
+    """
+    SELECT DISTINCT ON (deal_id) deal_id, hash
+      FROM deal_events
+     WHERE dealer_group_id = :g AND global_position <= :pos
+     ORDER BY deal_id, seq DESC
+    """
+)
+
+
+@dataclass(frozen=True)
+class InclusionProof:
+    checkpoint_id: UUID | None
+    up_to_global_position: int
+    merkle_root: str
+    leaf: str
+    index: int
+    leaf_count: int
+    proof: list[tuple[str, str]]
+    stored_root_matches: bool
+
+
+def deal_inclusion(session: Session, dealer_group_id: UUID, deal_id: UUID) -> InclusionProof | None:
+    """Proof that the deal's head hash is a leaf of the latest checkpoint covering it (or, before any checkpoint
+    covers the deal, of a root computed now over every deal head). None when the deal has no events."""
+    last = session.execute(
+        text("SELECT max(global_position) FROM deal_events WHERE deal_id = :d"), {"d": deal_id}
+    ).scalar_one_or_none()
+    if last is None:
+        return None
+    cp = session.execute(
+        text("SELECT id, up_to_global_position, merkle_root FROM event_hash_checkpoints WHERE dealer_group_id = :g "
+             "AND up_to_global_position >= :p ORDER BY created_at DESC, id DESC LIMIT 1"),
+        {"g": dealer_group_id, "p": last},
+    ).one_or_none()  # fmt: skip
+    position = cp.up_to_global_position if cp is not None else session.execute(
+        text("SELECT max(global_position) FROM deal_events WHERE dealer_group_id = :g"), {"g": dealer_group_id}
+    ).scalar_one()  # fmt: skip
+    rows = sorted(
+        session.execute(LEAVES_AT_SQL, {"g": dealer_group_id, "pos": position}).all(),
+        key=lambda r: str(r.deal_id),
+    )
+    index = next(i for i, r in enumerate(rows) if r.deal_id == deal_id)
+    leaves = [r.hash for r in rows]
+    root = merkle_root(leaves)
+    return InclusionProof(
+        checkpoint_id=cp.id if cp is not None else None, up_to_global_position=int(position), merkle_root=root,
+        leaf=leaves[index], index=index, leaf_count=len(leaves), proof=merkle_proof(leaves, index),
+        stored_root_matches=cp is None or cp.merkle_root == root,
+    )  # fmt: skip

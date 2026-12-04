@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     s3_secret_key: SecretStr = SecretStr("")
     s3_bucket_docs: str = "dealtrace-docs"
     s3_bucket_models: str = "dealtrace-models"
+    # Evidence packs: a bucket created with object lock (minio-init), so each pack keeps a retention date.
+    s3_bucket_evidence: str = "dealtrace-evidence"
+    evidence_retention_years: int = 2
 
     jwt_secret: SecretStr = SecretStr("")
     jwt_access_ttl_min: int = 15
@@ -64,6 +67,9 @@ class Settings(BaseSettings):
     otel_service_name: str = "dealtrace-api"
 
     cors_origins: str = "http://localhost:5173"
+    # Where a phone on the same Wi-Fi reaches the web app (http://<this computer's LAN IP>:5173). The customer QR code
+    # links to {public_base_url}/t/{token}.
+    public_base_url: str = "http://localhost:5173"
 
     @property
     def cors_origin_list(self) -> list[str]:
