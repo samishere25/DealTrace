@@ -172,11 +172,26 @@ REQUEST_TOKEN_CAP = 8000
 CLIENT_RETRIES = 5
 
 
+# Characters per token for the prompt estimate. Measured on the drafting prompt: 21,950 characters were 5,891 tokens
+# (3.7). At 3 the estimate left the answer only 512 tokens, which a reasoning model spends before writing any JSON
+# (Groq then answers 400 json_validate_failed); 3.5 still keeps a margin under the cap.
+CHARS_PER_TOKEN = 3.5
+# gpt-oss models reason before they answer; drafting asks for little reasoning so the answer budget goes to the JSON.
+REASONING_EFFORT = "low"
+
+
+def prompt_tokens(system: str, user: str) -> int:
+    return int((len(system) + len(user)) / CHARS_PER_TOKEN) + 50
+
+
 def answer_budget(system: str, user: str, cap: int = REQUEST_TOKEN_CAP) -> int:
-    """Tokens left for the answer: the cap minus a generous estimate of the prompt (3 characters a token; JSON and law
-    text run near 3.7), between 512 and 6,000. A rule card needs about 1,000; four test deals need up to about 5,000."""
-    prompt_tokens = (len(system) + len(user)) // 3 + 50
-    return max(512, min(6000, cap - 200 - prompt_tokens))
+    """Tokens left for the answer: the cap minus an estimate of the prompt (CHARS_PER_TOKEN), between 512 and 6,000.
+    A rule card needs about 1,000; four test deals need up to about 5,000."""
+    return max(512, min(6000, cap - 200 - prompt_tokens(system, user)))
+
+
+def reasoning_effort(model: str) -> str | None:
+    return REASONING_EFFORT if model.startswith("openai/gpt-oss") else None
 
 
 class GroqChat:
@@ -197,6 +212,7 @@ class GroqChat:
                 temperature=0,
                 timeout=timeout_s,
                 max_retries=CLIENT_RETRIES,
+                reasoning_effort=reasoning_effort(model),
             ).bind(response_format={"type": "json_object"})
             for k in keys
         ]

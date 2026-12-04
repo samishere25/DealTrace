@@ -153,10 +153,36 @@ def _drop_titles(o: Any) -> Any:
     return o
 
 
+CHECK_KEYS = ("discriminator", "oneOf")
+
+
+def _hoist_check(schema: dict[str, Any]) -> dict[str, Any]:
+    """The check union (every check op and its discriminator) is written out wherever a check may stand: the card's
+    `check`, and inside all, any and not. Keep it once as $defs.Check and point at it (about a quarter of the schema)."""
+    top = schema["properties"]["check"]
+    union = {k: top[k] for k in CHECK_KEYS if k in top}
+    if len(union) != len(CHECK_KEYS):
+        return schema
+
+    def swap(o: Any) -> Any:
+        if isinstance(o, dict):
+            if all(o.get(k) == union[k] for k in CHECK_KEYS):
+                return {"$ref": "#/$defs/Check", **{k: v for k, v in o.items() if k not in CHECK_KEYS}}
+            return {k: swap(v) for k, v in o.items()}
+        if isinstance(o, list):
+            return [swap(x) for x in o]
+        return o
+
+    out: dict[str, Any] = swap(schema)
+    out["$defs"]["Check"] = union
+    return out
+
+
 def schema_text() -> str:
-    """The rule card JSON Schema, compact and without the generated "title" keys (the field names say the same). It is
-    the largest part of the prompt, and the chat provider's free tier caps one request at 8,000 tokens."""
-    return json.dumps(_drop_titles(cs.RuleCard.model_json_schema()), separators=(",", ":"))
+    """The rule card JSON Schema, compact, without the generated "title" keys (the field names say the same) and with
+    the check union written once. It is the largest part of the prompt, and the chat provider's free tier caps one
+    request at 8,000 tokens."""
+    return json.dumps(_hoist_check(_drop_titles(cs.RuleCard.model_json_schema())), separators=(",", ":"))
 
 
 def without_containers(sections: list[DocumentSection]) -> list[DocumentSection]:

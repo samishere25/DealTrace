@@ -3,6 +3,7 @@ polite fetcher (respx) and the replay manifest."""
 
 from __future__ import annotations
 
+import json
 from datetime import date
 
 import httpx
@@ -263,16 +264,45 @@ def test_draft_prompt_is_compact_and_skips_container_sections() -> None:
     out = drafter.render_draft_prompt(template, doc, [a, parent, b], "§1784.41(a)")  # type: ignore[arg-type]
     assert "### §1784.41(a)" in out and "### §1784.41(b)" in out and "### §1784.41\n" not in out
     assert drafter.schema_text() in out and '"title":' not in drafter.schema_text()
-    assert len(drafter.schema_text()) < 15000
+    assert len(drafter.schema_text()) < 11000
+
+
+def test_the_check_union_is_written_once_in_the_schema() -> None:
+    from app.regwatch import drafter
+    from app.rules import card_schema as cs
+
+    full = drafter._drop_titles(cs.RuleCard.model_json_schema())
+    schema = json.loads(drafter.schema_text())
+    assert drafter.schema_text().count('"discriminator"') == 1
+    assert schema["$defs"]["Check"] == {k: full["properties"]["check"][k] for k in drafter.CHECK_KEYS}
+    assert schema["properties"]["check"]["$ref"] == "#/$defs/Check"
+    for name, field in (("All", "of"), ("AnyOf", "of")):
+        assert schema["$defs"][name]["properties"][field]["items"] == {"$ref": "#/$defs/Check"}
+    assert schema["$defs"]["Not"]["properties"]["item"]["$ref"] == "#/$defs/Check"
+    assert set(schema["$defs"]) == set(full["$defs"]) | {"Check"}
 
 
 def test_answer_budget_keeps_each_request_under_the_cap() -> None:
     from app.regwatch.llm import REQUEST_TOKEN_CAP, answer_budget
 
-    long_prompt = "x" * 22000  # the drafting prompt: about 5,900 tokens
-    assert (len(long_prompt) // 3 + 50) + answer_budget("", long_prompt) <= REQUEST_TOKEN_CAP
+    # The drafting prompt: 21,950 characters were 5,891 tokens on Groq (3.7 characters a token).
+    for chars in (22000, 26000):
+        real = int(chars / 3.7)
+        assert real + answer_budget("", "x" * chars) <= REQUEST_TOKEN_CAP - 150
+    assert (
+        answer_budget("", "x" * 22000) >= 1400
+    )  # room for a card after a little reasoning (a card is ~1,000)
     assert 4096 <= answer_budget("", "y" * 6000) <= 6000  # test generation gets room for whole event lists
     assert answer_budget("", "z" * 40000) == 512  # never below a usable answer
+
+
+def test_drafting_asks_gpt_oss_for_little_reasoning() -> None:
+    from app.regwatch.llm import GroqChat, reasoning_effort
+
+    assert reasoning_effort("openai/gpt-oss-120b") == "low"
+    assert reasoning_effort("llama-3.3-70b-versatile") is None
+    chat = GroqChat("openai/gpt-oss-120b", "gsk-not-a-real-key")
+    assert chat._llms[0].bound.reasoning_effort == "low"  # type: ignore[attr-defined]
 
 
 def test_parse_tests_fixes_a_test_deal_number_the_catalog_refuses() -> None:
