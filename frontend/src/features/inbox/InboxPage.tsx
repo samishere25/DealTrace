@@ -21,10 +21,11 @@ const ITEM_LABELS: Record<string, string> = {
   threshold_suggestion: 'Threshold suggestion',
   retirement_proposal: 'Retirement',
   watchlist_item: 'Watchlist',
+  blocked_draft: 'Blocked AI draft',
   rejected_draft: 'Rejected AI draft',
 }
 
-const TABS = ['all', 'rule_version', 'threshold_suggestion', 'retirement_proposal', 'watchlist_item', 'rejected_draft'] as const
+const TABS = ['all', 'rule_version', 'blocked_draft', 'threshold_suggestion', 'retirement_proposal', 'watchlist_item', 'rejected_draft'] as const
 type Tab = (typeof TABS)[number]
 
 function humanize(code: string): string {
@@ -73,6 +74,7 @@ export function InboxPage() {
     const busy = decide.isPending
     switch (i.item_type) {
       case 'rule_version':
+      case 'blocked_draft':
         return (
           <Button asChild size="sm">
             <Link to={`/inbox/versions/${i.item_id}`}>Review</Link>

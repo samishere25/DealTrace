@@ -1,7 +1,8 @@
 """Regulatory inbox, its SSE feed, retirement proposals and the demo replay (spec 13.2).
 
 GET  /regwatch/inbox                   v_regulatory_inbox (in review, pending suggestions and retirements, new watchlist
-                                       items) plus AI drafts rejected automatically in the last 30 days, with the reason
+                                       items) plus AI drafts rejected in the last 30 days, with the reason, and AI
+                                       drafts still in draft (blocked_draft: a reviewer can reject them)
 GET  /regwatch/inbox/stream            server-sent events from the Redis channel dealtrace:inbox
 GET  /rule-retirements                 retirement proposals; POST .../{id}/accept retires the version with the legal end
                                        date as effective_to, .../{id}/reject keeps it
@@ -13,7 +14,7 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import AsyncIterator
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
@@ -34,7 +35,7 @@ from app.core.db import new_id, tenant_session
 from app.core.errors import ErrorResponse, InvalidTransition, NotFound
 from app.regwatch.handlers import INBOX_CHANNEL
 from app.rules import versioning
-from app.rules.models import Rule, RuleRetirementProposal, RuleVersion
+from app.rules.models import Rule, RuleRetirementProposal, RuleValidationRun, RuleVersion
 
 router = APIRouter(tags=["regwatch"])
 Reviewer = Annotated[CurrentUser, Depends(require(Action.REVIEW_RULE_VERSIONS))]
@@ -99,7 +100,32 @@ async def inbox(user: Reviewer, db: TenantDb) -> list[InboxItem]:
             latest[r.rule_key] = (v, r)
     items += [InboxItem(item_type="rejected_draft", item_id=str(v.id), rule_key=r.rule_key, title=r.title, status=v.status,
                         created_at=v.created_at, reason=v.rejected_reason) for v, r in latest.values()]  # fmt: skip
+    # AI drafts that did not reach review: a reviewer can reject them here instead of leaving them in draft.
+    blocked = (await db.execute(select(RuleVersion, Rule).join(Rule, Rule.id == RuleVersion.rule_id).where(
+        RuleVersion.status == "draft", RuleVersion.origin == "ai_draft"))).tuples().all()  # fmt: skip
+    runs = (await db.execute(select(RuleValidationRun).where(
+        RuleValidationRun.rule_version_id.in_([v.id for v, _ in blocked])))).scalars().all() if blocked else []  # fmt: skip
+    items += [InboxItem(item_type="blocked_draft", item_id=str(v.id), rule_key=r.rule_key, title=r.title, status=v.status,
+                        created_at=v.created_at, reason=blocked_reason([x for x in runs if x.rule_version_id == v.id]))
+              for v, r in blocked]  # fmt: skip
     return sorted(items, key=lambda i: i.created_at, reverse=True)
+
+
+EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
+STEP_NAMES = {"schema": "schema", "quotes": "quotes", "unit_tests": "tests", "impact_replay": "impact replay"}
+
+
+def blocked_reason(runs: list[RuleValidationRun]) -> str:
+    """Why an AI draft is still in draft, from the latest validation run of each step."""
+    latest: dict[str, RuleValidationRun] = {}
+    for run in sorted(runs, key=lambda x: x.finished_at or x.started_at or EPOCH):
+        latest[run.kind] = run
+    failed = [STEP_NAMES[k] for k in STEP_NAMES if k in latest and latest[k].status == "failed"]
+    if not latest:
+        return "Validation has not run yet."
+    if failed:
+        return f"Did not pass validation ({', '.join(failed)}); it cannot reach review as drafted."
+    return "Waiting for validation to finish."
 
 
 async def _relay(request: Request, client: Redis) -> AsyncIterator[str]:

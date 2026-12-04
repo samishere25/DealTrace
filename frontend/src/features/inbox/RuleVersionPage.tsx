@@ -251,6 +251,8 @@ export function RuleVersionPage() {
   }
 
   const inReview = v?.status === 'in_review'
+  // An AI draft that cannot pass validation never reaches review; a reviewer closes it here instead.
+  const blockedAiDraft = v?.status === 'draft' && v.origin === 'ai_draft'
   return (
     <>
       <PageHeader
@@ -271,6 +273,10 @@ export function RuleVersionPage() {
                 Approve
               </Button>
             </div>
+          ) : blockedAiDraft ? (
+            <Button variant="secondary" size="sm" disabled={decide.isPending} onClick={() => ask('reject')}>
+              Reject draft
+            </Button>
           ) : undefined
         }
       />

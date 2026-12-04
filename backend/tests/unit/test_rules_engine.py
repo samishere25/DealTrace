@@ -477,8 +477,22 @@ def test_an_older_draft_of_any_origin_is_closed_as_superseded() -> None:
     reason = f"{SUPERSEDED_DRAFT} (version 2 of this rule is active)"
     for origin in ("gold", "human", "ai_draft"):
         check(facts("draft", origin), Request(to="rejected", comment=reason))
-    with pytest.raises(InvalidTransition, match="by the system"):
+    with pytest.raises(InvalidTransition, match="Only an AI draft"):
         check(facts("draft", "gold"), Request(to="rejected", actor_id=REVIEWER, comment=reason))
+
+
+def test_a_reviewer_can_reject_an_ai_draft_that_never_reached_review() -> None:
+    check(
+        facts("draft", "ai_draft"),
+        Request(to="rejected", actor_id=REVIEWER, comment="Defines a term; no duty."),
+    )
+    with pytest.raises(InvalidTransition, match="comment"):
+        check(facts("draft", "ai_draft"), Request(to="rejected", actor_id=REVIEWER, comment="  "))
+    for origin in ("gold", "human"):
+        with pytest.raises(InvalidTransition, match="Only an AI draft"):
+            check(facts("draft", origin), Request(to="rejected", actor_id=REVIEWER, comment="No."))
+    with pytest.raises(InvalidTransition, match="by the system"):
+        check(facts("draft", "ai_draft"), Request(to="in_review", actor_id=REVIEWER, validation=GOOD))
 
 
 def test_review_decisions_need_comments_and_four_eyes() -> None:

@@ -2,6 +2,8 @@
 
 draft -> in_review (system, after the validation chain) | rejected (system: an AI draft failed schema or quote checks,
          or any older draft once a newer version of the same rule activates: auto:superseded)
+                                                | rejected (a reviewer, AI drafts only, reason required: an AI draft
+                                                  that cannot pass validation would otherwise wait in draft forever)
 in_review -> changes_requested (comment required) | approved (four-eyes) | rejected (reason required)
 changes_requested -> draft (an editor; appended to edited_by, validation runs again)
 approved -> scheduled (effective_from after today) | active (effective_from today or earlier)
@@ -43,8 +45,10 @@ TRANSITIONS: dict[str, set[str]] = {
     "scheduled": {"active", "retired"},
     "active": {"superseded", "retired"},
 }
-SYSTEM_ONLY = {("draft", "in_review"), ("draft", "rejected"), ("approved", "scheduled"), ("approved", "active"),
+SYSTEM_ONLY = {("draft", "in_review"), ("approved", "scheduled"), ("approved", "active"),
                ("scheduled", "active"), ("active", "superseded")}  # fmt: skip
+# Done by the system or by a person, each with its own guard in check().
+EITHER = {("draft", "rejected")}
 # The internal policy's "adopted" counts as in force for policy-lane rules (law lane: operative or effective).
 IN_FORCE = {"operative", "effective", "adopted"}
 # An older draft left behind when a newer version of its rule activates is closed with this reason. It is rejected,
@@ -136,7 +140,7 @@ def check(v: VersionFacts, r: Request) -> None:
     system = r.actor_id is None
     if (frm, to) in SYSTEM_ONLY and not system:
         raise InvalidTransition(f"{frm} -> {to} is done by the system, not by a person.")
-    if (frm, to) not in SYSTEM_ONLY and system:
+    if (frm, to) not in SYSTEM_ONLY | EITHER and system:
         raise InvalidTransition(f"{frm} -> {to} needs a person.")
     today = r.today or clock.now().date()
     if (frm, to) == ("draft", "in_review"):
@@ -145,6 +149,13 @@ def check(v: VersionFacts, r: Request) -> None:
         problems = r.validation.problems()
         if problems:
             raise InvalidTransition("Validation is not complete: " + "; ".join(problems) + ".")
+    elif (frm, to) == ("draft", "rejected") and not system:
+        if v.origin != "ai_draft":
+            raise InvalidTransition(
+                "Only an AI draft can be rejected before review; other drafts go through validation first."
+            )
+        if not (r.comment or "").strip():
+            raise InvalidTransition("A comment is required.")
     elif (frm, to) == ("draft", "rejected"):
         reason = r.comment or ""
         if v.origin != "ai_draft" and not reason.startswith(SUPERSEDED_DRAFT):

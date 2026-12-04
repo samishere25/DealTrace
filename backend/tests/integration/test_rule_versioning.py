@@ -59,3 +59,24 @@ def test_activation_closes_older_drafts_of_the_same_rule(engines: Engines) -> No
         assert newer.status == "draft" and unrelated.status == "draft"
         # Nothing older is left, so the clean-up finds nothing for this rule.
         assert all(v.rule_id != rule.id for v in close_stale_drafts(s))
+
+
+def test_a_reviewer_rejects_an_ai_draft_that_never_reached_review(engines: Engines) -> None:
+    with Session(engines("owner")) as s:
+        rule = Rule(id=new_id(), rule_key=f"TS.BLOCKED_DRAFT.X{new_id().hex[:8].upper()}", jurisdiction="CA",
+                    title="Blocked AI draft test", category="disclosure")  # fmt: skip
+        reviewer = User(id=new_id(), email=f"r{new_id().hex[:8]}@harborline.example", password_hash="x",
+                        display_name="Blocked Draft Reviewer")  # fmt: skip
+        s.add_all([rule, reviewer])
+        s.flush()
+        draft = _version(rule, 1, "draft")
+        draft.origin = "ai_draft"
+        s.add(draft)
+        s.flush()
+
+        transition(
+            s, draft, Request(to="rejected", actor_id=reviewer.id, comment="Defines a term; creates no duty.")
+        )
+
+        assert draft.status == "rejected" and draft.rejected_by == reviewer.id
+        assert draft.rejected_reason == "Defines a term; creates no duty."

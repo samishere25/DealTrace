@@ -51,3 +51,22 @@ def test_phase8_routes_are_mounted() -> None:
                          ("/api/v1/regwatch/replay", "post"), ("/api/v1/rules/{rule_id}/versions", "post"),
                          ("/api/v1/rule-versions/{version_id}", "patch"), ("/api/v1/rule-versions/{version_id}/validate", "post")):  # fmt: skip
         assert method in paths.get(path, {}), (path, method)
+
+
+def test_blocked_reason_names_the_steps_whose_latest_run_failed() -> None:
+    from datetime import UTC, datetime
+
+    from app.regwatch.inbox import blocked_reason
+    from app.rules.models import RuleValidationRun
+
+    def run(kind: str, status: str, minute: int) -> RuleValidationRun:
+        at = datetime(2026, 12, 4, 9, minute, tzinfo=UTC)
+        return RuleValidationRun(id=uuid.uuid4(), rule_version_id=uuid.uuid4(), kind=kind, status=status,
+                                 started_at=at, finished_at=at)  # fmt: skip
+
+    assert blocked_reason([]) == "Validation has not run yet."
+    runs = [run("schema", "passed", 1), run("unit_tests", "passed", 1), run("unit_tests", "failed", 5)]
+    assert blocked_reason(runs) == "Did not pass validation (tests); it cannot reach review as drafted."
+    assert blocked_reason([run("unit_tests", "failed", 1), run("unit_tests", "passed", 5)]) == (
+        "Waiting for validation to finish."
+    )
