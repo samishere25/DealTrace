@@ -5,7 +5,7 @@ These 9 cards are the gold set (the GAP card moved to the policy lane on 2026-12
 1. As the first real rule versions (loaded with `dealtrace rules load-gold`, origin `gold`).
 2. As the answer key that AI-drafted rule cards are scored against (`eval/draft_vs_gold.py`).
 
-**Status: drafted from the statute text; two people verify each card against the official text before it is used.**
+**Status: drafted from the statute text, then reviewed.** Each card's quotes are checked word for word against the official text, and every card was approved in the app by someone other than the person who loaded it.
 
 ## File format
 

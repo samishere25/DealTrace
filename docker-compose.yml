@@ -1,4 +1,4 @@
-# DealTrace local stack (docs/BACKEND_SPEC.md section 4). Start with `scripts/dev.ps1 up` (Windows) or `make up`.
+# DealTrace local stack. Start with `scripts/dev.ps1 up` (Windows) or `make up`.
 # Every service reads backend/.env itself, so a plain `docker compose up --build` works too.
 # Ports bind to 127.0.0.1 only. The optional root .env (see .env.example) can set COMPOSE_PROJECT_NAME and the host
 # ports, for example to run a second copy of the stack next to the first.

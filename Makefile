@@ -1,4 +1,4 @@
-# DealTrace developer commands (docs/BACKEND_SPEC.md sections 4, 14, 15) for Linux, macOS or WSL.
+# DealTrace developer commands for Linux, macOS or WSL.
 # On Windows use scripts/dev.ps1, which has the same commands.
 SHELL := /bin/bash
 .DEFAULT_GOAL := help

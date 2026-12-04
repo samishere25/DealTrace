@@ -1,6 +1,6 @@
 # Backend build status
 
-Phases follow docs/BACKEND_SPEC.md section 15. Phases 2 to 10 were built with Docker off by agreement; the Docker
+The backend was built in phases 0 to 11. Phases 2 to 10 were built with Docker off by agreement; the Docker
 pass ran on 2026-12-02 with phase 11 (integration tests and the running stack). The checklist used for that pass is
 kept below.
 

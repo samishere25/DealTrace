@@ -1,117 +1,230 @@
 # DealTrace
 
-An F&I (finance and insurance) compliance and fairness auditor for car dealerships. DealTrace checks how a deal got to
-its final contract, not only the contract: every change is an immutable, hash-chained event; each version is compared
-with the one before and checked against the rules in force on the deal date (California CARS Act, and Harborline's
-internal policy); add-ons are tested for real benefit to this buyer; findings are ranked by refund and customer
-exposure; an assistant drafts the case summary; and a person decides before the lender funds the deal.
+**An F&I compliance and fairness auditor for car dealerships. It checks how a deal reached its final contract, not
+only the contract itself.**
 
-Built by Team Codeies for Tekion's Tek-Qubit: Women of Impact 2026. All dealers, people and deals are synthetic and
-fictional. Law text is quoted for review and is not legal advice.
+Built by [samishere25](https://github.com/samishere25) (Team Codeies) for Tekion's *Tek-Qubit: Women of Impact 2026*,
+problem statement *F&I Compliance & Fairness Auditor*.
 
-## Layout
+> All dealers, people and deals in this repository are synthetic and fictional. Law text is quoted for review and is
+> not legal advice.
 
-| Path | What it is |
-|---|---|
-| `backend/` | FastAPI, Postgres 16 + pgvector, Redis, Celery, MinIO, OpenTelemetry. Event store, rules engine, findings, RegWatch, ML, assistant |
-| `frontend/` | React 18 + Vite web app; every screen reads the backend API ([frontend/README.md](frontend/README.md)) |
-| `docs/` | [BACKEND_SPEC.md](docs/BACKEND_SPEC.md), [SYNTHETIC_DATA_SPEC.md](docs/SYNTHETIC_DATA_SPEC.md), [BACKEND_DECISIONS.md](docs/BACKEND_DECISIONS.md), [BACKEND_STATUS.md](docs/BACKEND_STATUS.md), the internal policy |
+---
 
-## Run it (Windows, PowerShell, Docker Desktop)
+## The problem
 
-Needs Docker Desktop (running), Node 20.19 or newer and Python 3.11 (only for `secrets`). On Linux, macOS or WSL the
-Makefile has the same commands (`make up`, `make seed`, ...).
+The F&I (finance and insurance) office is where a dealership sells add-ons such as GAP, service contracts and
+tire-and-wheel plans, and where it sets the loan rate and term. Most compliance tools look only at the final signed
+contract. By the time it is signed, the important questions are hidden:
 
-```powershell
-.\scripts\dev.ps1 secrets     # creates backend/.env with generated values (never the model or Open States keys)
-# add GROQ_API_KEY (and OPENSTATES_API_KEY) to backend/.env yourself (never paste keys in chat or commits)
-.\scripts\dev.ps1 up          # builds and starts postgres, redis, minio, jaeger, api, worker, beat; applies migrations
-.\scripts\dev.ps1 seed        # tenant, five demo users, the hero deal DT-10482 and 2,000 synthetic deals through ingestion
-.\scripts\dev.ps1 llm-check   # Groq keys, model and answer cache (never prints a key)
+- Was GAP added *after* the buyer had agreed on the price?
+- Was the term stretched so the monthly payment barely moved while products were added?
+- Was the rate raised *after* credit was approved?
+- Did anyone write down why?
 
-docker compose exec api dealtrace legal load-seed
-docker compose exec api dealtrace rules load-gold --by alex.morgan@harborline.example
+California's CARS Act (Civil Code 1784.20 to 1784.44, in force from 1 October 2026) makes several of these duties law.
+
+## What DealTrace does
+
+1. **Records** every change to a deal (price, add-ons, APR, term, documents) as an immutable event in a SHA-256 hash
+   chain, so any later edit is detectable.
+2. **Compares** each deal version with the one before (a semantic diff, not a text diff).
+3. **Checks** every version against the rules in force on the deal date: the CARS Act (law lane) and the dealer
+   group's internal policy (policy lane).
+4. **Tests benefit**: can each add-on actually help *this* buyer (loan-to-value, warranty overlap, coverage already
+   owned)?
+5. **Ranks** findings by refund exposure and customer exposure.
+6. **Drafts** the case summary with an assistant that reads the deal through read-only tools and cites the record.
+7. **Leaves the decision to a person** before the lender funds the deal.
+
+Law-lane findings read **"Potential violation – human review required"**. Policy-lane findings read **"Policy check –
+review recommended"**. DealTrace flags; a reviewer decides.
+
+### Three moments around the signature
+
+| When | Feature | What it does |
+|---|---|---|
+| Before signing | **Pre-sign guard** | Dry-runs every active rule on the draft menu while the F&I manager edits it. Red = CARS Act, amber = policy, green = clear. Each warning shows the section, the exact quote, why it fires and a suggested fix. Accepting terms over a red warning needs a written override reason, which goes in the hash-chained audit log. |
+| After signing | **Evidence pack** | One click builds a ZIP: a PDF (deal summary, findings with the law quoted and the rule version, pre-sign warnings and overrides, event timeline, hash chain and Merkle proof), `manifest.json` and `SHA256SUMS`. Stored in object-locked storage for 2 years. The **Verify pack** page shows *Verified*, or *Mismatch* if a stored copy was changed. |
+| For the buyer | **Customer QR page** | A random, revocable 30-day link to a phone page with no sign-in. In plain English: the vehicle, each add-on marked "Optional – not required", cash price, APR, term, monthly payment, total of payments, the 3-day cancellation notice and the dealer contact. Never findings, buy rate, markup, staff notes or full names. |
+
+## Features
+
+| # | Feature | Where |
+|---|---|---|
+| 1 | Dashboard: open findings, severity, refund exposure, decision time | `/` |
+| 2 | Review queue with filters, saved views, bulk actions and CSV export | `/queue` |
+| 3 | Deal timeline replay, event by event | Deal → Timeline |
+| 4 | Version diff and forensics | Deal → Versions & diff |
+| 5 | Customer outcome (benefit) simulator | Deal → Benefit checks |
+| 6 | Rules engine with effective dates, versions and per-group toggles | `/rules` |
+| 7 | Blast radius: which deals a rule change would affect, before approval | `/rules/:id/blast-radius` |
+| 8 | Review assistant: streamed answers with tool steps and citations | Deal and finding pages |
+| 9 | What-if branches: change APR, term or an add-on and see the impact | Deal → What-if |
+| 10 | Dependency graph: what recalculates when a term changes | Deal → Dependency graph |
+| 11 | Pricing dispersion: add-on prices against peers, outliers flagged | `/insights/pricing` |
+| 12 | Synthetic data generator with a planted answer key | `/tools/synthetic` |
+| 13 | Accuracy metrics: precision, recall, F1, confusion matrix | `/insights/accuracy` |
+| 14 | Audit log with hash-chain verification (audit log and every deal) | `/audit` |
+| 15 | Live deal sandbox with scenario presets | `/tools/sandbox` |
+| 16 | Regulatory inbox: rule drafts from new law, with the cited text; approve, request changes or reject | `/inbox` |
+| 17 | Pre-sign guard | Deal → **Pre-sign check** |
+| 18 | Evidence pack export and verification | Deal → **Export evidence pack**, `/evidence/verify` |
+| 19 | Customer QR page | Deal → **Customer QR**, public `/t/:token` |
+
+Plus sign-in with roles, settings, notifications and a command palette (**Ctrl/Cmd+K**).
+
+## The hero deal: DT-10482
+
+One seeded deal shows the whole story. Three versions:
+
+| Version | Monthly payment | What changed |
+|---|---|---|
+| v1 | $566.40 | Price agreed, 60 months |
+| v2 | $633.15 | GAP ($900) and a service contract ($2,400) added after credit approval, no reason recorded |
+| v3 | $547.26 | Term stretched from 60 to 72 months: a lower payment, but $39,402.96 in total |
+
+DealTrace opens five findings on it (one CARS Act, four policy), with $27,324.88 refund exposure. The pre-sign guard
+shows the same deal would have been stopped before signing. The full click-through is in
+[docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
+
+## How it works
+
+```text
+          DMS events / sandbox / synthetic generator
+                           │
+                           ▼
+   ┌───────────────────────────────────────────────┐
+   │ Event store (append-only, SHA-256 hash chain) │──► Merkle checkpoints (15 min)
+   └───────────────────────────────────────────────┘
+                           │ projector
+                           ▼
+          deal versions ──► semantic diff ──► finance engine (Decimal)
+                           │
+                           ▼
+   ┌───────────────────────────────────────────────┐
+   │ Rule engine: rule cards with effective dates, │◄── Regulatory inbox ◄── RegWatch
+   │ law lane (CARS Act) + policy lane             │    (people approve)     (official law text)
+   └───────────────────────────────────────────────┘
+                           │
+                           ▼
+     findings ──► priority score (exposure) ──► review queue ──► human decision
+                           │                                          │
+            ML signals (Isolation Forest, XGBoost)        hash-chained audit log
 ```
 
-`docker compose up --build` works on its own too: every service reads `backend/.env` itself. An optional root `.env`
-(see [.env.example](.env.example)) sets the compose project name and the host ports.
+- **Rules are data.** Each rule is a versioned card with a citation, an exact quote, an effective date and test deals.
+  A new version is drafted (by a person or the language model from new law text), validated (every quote is checked
+  word for word against the official text; its test deals must pass; an impact replay runs over every deal), and only
+  then approved by someone other than its author. The model never activates a rule.
+- **Money is exact.** Every amount is a `Decimal`; payment and total-of-payments math lives in one finance engine.
+- **Tamper evidence.** Deal events and the audit log are append-only and hash-chained; deal chains roll up into
+  Merkle checkpoints, and the evidence pack carries an inclusion proof.
+- **Tenancy.** Every tenant table has row-level security; the assistant runs on a read-only database role.
 
-Then review and approve the rule cards as Priya Shah in the app's **Regulatory inbox** (a version cannot be approved by
-the person who loaded it). Approved cards evaluate every deal and open findings. Optional:
+## Tech stack
+
+| Layer | Tools |
+|---|---|
+| API | Python 3.11, FastAPI, Pydantic 2, SQLAlchemy 2, Alembic, server-sent events |
+| Data | PostgreSQL 16 + pgvector, Redis, MinIO (S3, object lock) |
+| Jobs | Celery worker and beat |
+| Rules and analysis | NetworkX (rule conflicts and dependency graph), DeepDiff, scikit-learn Isolation Forest, XGBoost |
+| Language model | Groq (`openai/gpt-oss-120b`) through LangGraph, with an answer cache for offline demos |
+| Documents | reportlab (evidence PDF and QR code) |
+| Observability | OpenTelemetry, Jaeger, structlog |
+| Web app | React 18, TypeScript (strict), Vite, Tailwind CSS v4, shadcn/ui, TanStack Query and Table, Recharts, React Flow |
+| Quality | ruff, mypy `--strict`, pytest with Testcontainers (real Postgres), Vitest, ESLint, GitHub Actions |
+
+## Run it locally
+
+Needs Docker Desktop (running), Node 20.19 or newer, and Python 3.11 (only for generating secrets).
+
+**Windows (PowerShell):**
+
+```powershell
+.\scripts\dev.ps1 secrets     # creates backend/.env with generated values
+# add GROQ_API_KEY (and optionally OPENSTATES_API_KEY) to backend/.env yourself
+.\scripts\dev.ps1 up          # builds and starts postgres, redis, minio, jaeger, api, worker, beat; runs migrations
+.\scripts\dev.ps1 seed        # tenant, demo users, the hero deal DT-10482 and 2,000 synthetic deals
+docker compose exec api dealtrace legal load-seed
+docker compose exec api dealtrace rules load-gold --by alex.morgan@harborline.example
+.\scripts\dev.ps1 web         # the app on http://localhost:5173
+```
+
+**Linux, macOS or WSL:** the Makefile has the same steps (`make secrets`, `make up`, `make seed`, ...), then
+`cd frontend && npm ci && npm run dev`.
+
+Then sign in as Priya Shah and approve the rule cards in the **Regulatory inbox** (a version cannot be approved by the
+person who loaded it). Approved cards evaluate every deal and open findings.
+
+Optional:
 
 ```powershell
 docker compose exec api dealtrace ml train-iforest   # pricing outliers
 docker compose exec api dealtrace ml train-xgb       # reviewer-confirm model
 docker compose exec api dealtrace ml benchmark       # Accuracy page
-.\scripts\dev.ps1 replay-demo   # offline RegWatch scenarios (CARS Act, FTC rule withdrawal)
-.\scripts\dev.ps1 tamper-demo   # change one stored event, show the broken hash, restore it
+.\scripts\dev.ps1 replay-demo    # new law arrives: drafts from the CARS Act text, then an FTC rule withdrawal
+.\scripts\dev.ps1 tamper-demo    # change one stored event, show the broken hash, restore it
+.\scripts\dev.ps1 tamper-pack    # change a stored evidence pack (Verify pack shows Mismatch); restore-pack undoes it
 ```
 
-Frontend:
+**Customer QR on a phone:** set `PUBLIC_BASE_URL` in `backend/.env` to `http://<this computer's Wi-Fi IP>:5173`,
+restart the API, and start the web app with `.\scripts\dev.ps1 web-lan`. The phone must be on the same Wi-Fi.
 
-```powershell
-.\scripts\dev.ps1 web          # http://localhost:5173 (proxies /api to the API port, 8000 by default)
-```
+### Demo sign-ins
 
-## Pre-sign guard, evidence packs and the customer QR page
+The password is `DEMO_PASSWORD` in `backend/.env`.
 
-Three actions on every deal page (DT-10482 shows all three; the walk-through is in
-[docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md)):
+| Email | Role |
+|---|---|
+| `priya.shah@harborline.example` | Compliance officer |
+| `marcus.reed@harborline.example` | Internal auditor |
+| `jordan.lee@harborline.example` | F&I manager (San Jose) |
+| `dana.brooks@harborline.example` | Legal reviewer |
+| `alex.morgan@harborline.example` | Admin (synthetic jobs, benchmark, demo reset) |
 
-- **Pre-sign check**: `POST /deals/{id}/precheck` dry-runs every active rule on a draft menu before the terms are
-  accepted. It opens no finding and writes no deal event. Each warning carries the section, the exact quote, the reason
-  and a suggested fix; red is the CARS Act, amber is Harborline policy, green is clear. The panel re-checks on every
-  menu change. Accepting over a red warning needs an override reason. PRECHECK_RUN, PRECHECK_RESOLVED and
-  PRECHECK_OVERRIDDEN go in the hash-chained audit log.
-- **Export evidence pack**: a ZIP with a PDF (reportlab), `manifest.json` and `SHA256SUMS`. The PDF holds the deal
-  summary, the findings with the law quoted and the rule versions, the pre-sign warnings and overrides, the event
-  timeline, and the hash chain with a Merkle proof. The ZIP is stored in the MinIO bucket `dealtrace-evidence` (object
-  lock, 2-year retention) and EVIDENCE_PACK_EXPORTED is logged. **Compliance → Verify pack** shows Verified, or Mismatch
-  after `.\scripts\dev.ps1 tamper-pack` (undo it with `restore-pack`).
-- **Customer QR**: a random link (30 days, revocable) to a public phone page, `/t/{token}`, with no sign-in. The page
-  shows the vehicle, each add-on marked "Optional – not required", the cash price, APR, term, monthly payment, total of
-  payments, the 3-day notice and the dealer contact. It never shows findings, the buy rate, markup, staff notes or full
-  names. Set `PUBLIC_BASE_URL` in `backend/.env` to `http://<this computer's Wi-Fi IP>:5173`, then run
-  `.\scripts\dev.ps1 web-lan` so a phone on the same Wi-Fi can open it.
+### Language model and offline demos
 
-Demo sign-ins (password: `DEMO_PASSWORD` in `backend/.env`): `priya.shah@harborline.example` (compliance officer),
-`marcus.reed@harborline.example` (auditor), `jordan.lee@harborline.example` (F&I manager, San Jose),
-`dana.brooks@harborline.example` (legal reviewer), `alex.morgan@harborline.example` (admin: synthetic jobs, benchmark,
-demo reset).
+The review assistant, rule drafting from new law and threshold rationales use Groq (`GROQ_CHAT_MODEL`). Extra keys
+from other Groq accounts can go in `GROQ_API_KEY_2` and `GROQ_API_KEY_3`; a rate-limited key rests while the next one
+answers. When the model cannot answer, the app shows the error with Retry and never invents a substitute.
 
-## Groq (the language model)
-
-The review assistant, rule drafting from new law and threshold rationales use Groq (`GROQ_CHAT_MODEL`, default
-`openai/gpt-oss-120b`). Groq has no embeddings API, so law sections are not embedded and law search uses keyword
-matching. When Groq cannot answer, the assistant shows the error with Retry; it never makes up a substitute answer.
-
-Keys from other Groq accounts can go in `GROQ_API_KEY_2` and `GROQ_API_KEY_3`: when a key hits its rate limit, the
-request moves to the next key at once and the limited key rests until Groq's retry-after. Limits belong to a Groq
-account, so a second key from the same account does not help. Settings shows how many keys are set and which is in use.
-
-Groq's free tier allows 8,000 tokens a minute (so also per request) and about 200,000 tokens a day. One assistant
-answer uses roughly 10,000 to 30,000 tokens, so it takes a few minutes (Groq's client waits out the per-minute limit)
-and a free key gives a few dozen answers a day. For a demo, ask the questions once with
-`LLM_CACHE_MODE=readwrite` (answers are saved under `backend/data/llm_cache`), then run with `LLM_CACHE_MODE=read`.
-`.\scripts\dev.ps1 demo-warm` does this for the questions in `backend/data/demo_questions.json` and the replay drafting,
-then asks them again in read mode, where no Groq client exists: every answer must come from the cache. The cache in
-the repository already holds the six demo questions and the whole CARS Act replay; the click-through, the exact
-questions and the expected output are in [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
+For a demo without network calls, set `LLM_CACHE_MODE=read`: answers come from `backend/data/llm_cache`, which already
+holds the demo questions and the whole CARS Act replay. `.\scripts\dev.ps1 demo-warm` refills it.
 
 ## Checks
 
 ```powershell
-.\scripts\dev.ps1 test   # backend ruff, mypy --strict, pytest (unit and Testcontainers integration) in a Linux
-                         # container, then frontend typecheck, lint, tests and build
+.\scripts\dev.ps1 test   # backend ruff, mypy --strict and pytest (unit + Testcontainers integration),
+                         # then frontend typecheck, lint, tests and build
 ```
 
-On Linux, macOS or WSL: `make check`, `make types` (regenerates frontend/src/types/api.gen.ts and type-checks), and
-`cd frontend && npm run typecheck && npm run lint && npm test && npm run build`.
+On Linux, macOS or WSL: `make check`, `make types` (regenerates `frontend/src/types/api.gen.ts`), and
+`cd frontend && npm run typecheck && npm run lint && npm test && npm run build`. CI runs the same checks on every push.
+
+Current state: 490 backend tests and 152 frontend tests pass.
+
+## Repository layout
+
+| Path | What it is |
+|---|---|
+| `backend/app/` | Modular monolith: `events`, `finance`, `diff`, `rules`, `benefit`, `review`, `regwatch`, `assistant`, `ml`, `eval`, `presign`, `evidence`, `customer`, `audit`, `auth`, `tenancy`, `dms_sim`, `ui` |
+| `backend/alembic/` | Database migrations (row-level security on every tenant table) |
+| `backend/data/` | Rule cards (law and policy), scenarios, calibration, scoring weights, law text seed, answer cache |
+| `backend/tests/` | Unit and integration tests |
+| `frontend/` | The web app ([frontend/README.md](frontend/README.md)) |
+| `docs/` | [Demo script](docs/DEMO_SCRIPT.md), [design decisions](docs/BACKEND_DECISIONS.md), [build status](docs/BACKEND_STATUS.md), [assistant prompt](docs/AGENT_PROMPT.md), [internal policy](docs/policies/DEALTRACE_POLICY_v1.md) |
+| `scripts/dev.ps1`, `Makefile` | Developer commands for Windows and for Linux/macOS/WSL |
 
 ## Security notes
 
 - `backend/.env` holds every secret and is git-ignored; `backend/.env.example` lists the names with empty values.
 - The browser keeps the access token in memory only; the refresh token is an httpOnly cookie.
-- Every tenant table has row-level security; the assistant runs on a read-only database role.
-- Findings say "Potential violation – human review required" (CARS Act) or "Policy check – review recommended"
-  (internal policy). A person makes every decision.
+- Row-level security on every tenant table; the assistant uses a read-only database role.
+- The public customer page stores only the SHA-256 of its token and shows initials, never full names.
+
+## Disclaimer
+
+DealTrace is a hackathon project. It flags deals for human review and does not give legal advice. The rule cards
+paraphrase and quote California law for illustration; check the official text before relying on any of it.

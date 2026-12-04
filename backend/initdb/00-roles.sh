@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Creates the five least-privilege roles (docs/BACKEND_SPEC.md section 4).
+# Creates the five least-privilege roles.
 # Runs once, as the Postgres superuser, when the data volume is first initialised.
 # Table-level grants, triggers and RLS policies are created by Alembic migrations (phase 1) as dealtrace_owner.
 set -euo pipefail
