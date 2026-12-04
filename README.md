@@ -73,7 +73,9 @@ answer uses roughly 10,000 to 30,000 tokens, so it takes a few minutes (Groq's c
 and a free key gives a few dozen answers a day. For a demo, ask the questions once with
 `LLM_CACHE_MODE=readwrite` (answers are saved under `backend/data/llm_cache`), then run with `LLM_CACHE_MODE=read`.
 `.\scripts\dev.ps1 demo-warm` does this for the questions in `backend/data/demo_questions.json` and the replay drafting,
-then asks them again in read mode, where no Groq client exists: every answer must come from the cache.
+then asks them again in read mode, where no Groq client exists: every answer must come from the cache. The cache in
+the repository already holds the six demo questions and the whole CARS Act replay; the click-through, the exact
+questions and the expected output are in [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
 
 ## Checks
 

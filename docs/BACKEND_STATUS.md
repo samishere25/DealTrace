@@ -46,16 +46,30 @@ test generation. Three of the four Groq drafts now carry 4 AI test deals each; t
 draft because their tests disagree with the cards (for example the card fires when the disclosure is present), which
 is the gate working: a reviewer fixes the card or its tests before review.
 
+## Demo readiness (2026-12-04)
+
+- Rule versions: 17 active (9 law, 8 policy), none in draft or in review, no `<<PASTE>>` left. The four once-<<PASTE>>
+  law cards were approved by Priya Shah; approving CA.CARS.LOWER_PAYMENT_WARNING added a fifth finding to the hero
+  DT-10482 (F-2584), whose refund exposure is now 27,324.88. Its payments stay 566.40 / 633.15 / 547.26 and its total
+  of payments 39,402.96.
+- Every AI draft was decided: the first four Groq drafts and the eight from the full CARS Act replay were rejected by a
+  reviewer with a reason (docs/AI_DRAFT_REVIEW.md has the first round); the rest were closed by the system
+  (auto:quote_mismatch, auto:needs_new_check). Fixed on the way: a reviewer can reject an AI draft that never reached
+  review (inbox type blocked_draft), activation closes older drafts of the same rule (auto:superseded), drafting
+  prompts leave the answer room under Groq's 8,000-token request cap, and an offline test-deal miss no longer stops
+  the replay.
+- Answer cache: the six demo questions and the whole CARS Act replay (45 draftable subdivisions with their test deals).
+  With LLM_CACHE_MODE=read and no Groq keys, `dealtrace demo warm --mode read` and `dealtrace demo replay` finish with
+  zero model calls. The click-through is in docs/DEMO_SCRIPT.md.
+- Checks: backend 467 passed (ruff, mypy, unit and integration), frontend 147 passed plus build; the audit log and all
+  2,050 deal chains verify; the tamper demo breaks seq 5 and restores it.
+
 Open:
-- The four Groq drafts wait for a reviewer to fix their logic or tests; AVAILABILITY_TOTAL_PRICE still needs its
-  tests (both keys were rate limited at that moment): run the replay again (LLM_CACHE_MODE=readwrite) once the limits
-  allow.
 - Groq has no embeddings, so law search and watchlist relevance use keyword matching (vector search stays empty).
-- The four once-<<PASTE>> law cards (quotes filled 2026-12-03, verified, tests pass) are in_review: a person approves
-  or rejects them in the Regulatory inbox. Approving CA.CARS.LOWER_PAYMENT_WARNING adds a fifth finding to the hero
-  DT-10482 (its menu compared a lower payment without the 1784.41(d) warning).
 - `make seed` took about 15 minutes on a 7 GB WSL (spec target 10). The Windows copy (D:\dealtrace) started from a
   pg_dump of that database instead of a new seed.
+- The running stack reads LLM_CACHE_MODE from backend/.env (it was `off` on 2026-12-04); set it to `read` or
+  `readwrite` before a demo (docs/DEMO_SCRIPT.md, step 2).
 
 ## Checklist used for the Docker pass
 
