@@ -73,3 +73,12 @@ function subscribe(listener: () => void): () => void {
 export function useSession(): SessionState {
   return useSyncExternalStore(subscribe, getSession, getSession)
 }
+
+/** Whether a signed-in session holds the role. The API still checks every action; this only shapes the screen. */
+export function hasRole(session: SessionState, role: string): boolean {
+  return session.status === 'signed_in' && session.user.roles.includes(role)
+}
+
+export function useHasRole(role: string): boolean {
+  return hasRole(useSession(), role)
+}

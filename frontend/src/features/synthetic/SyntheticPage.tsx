@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 
+import { useHasRole } from '@/app/session'
 import { EmptyState } from '@/components/common/EmptyState'
 import { PageHeader } from '@/components/common/PageHeader'
 import { SectionCard } from '@/components/common/SectionCard'
@@ -26,6 +27,8 @@ export function SyntheticPage() {
   const start = useStartSyntheticJob()
   const job = useSyntheticJob(jobId)
   const running = start.isPending || job.data?.status === 'running'
+  // Generating synthetic data is an admin action (the API answers 403 for any other role).
+  const isAdmin = useHasRole('admin')
   const set = <K extends keyof Settings>(key: K) => (value: Settings[K]) => setSettings((s) => ({ ...s, [key]: value }))
 
   function generate() {
@@ -69,12 +72,18 @@ export function SyntheticPage() {
             <ParamSlider id="gap-rate" label="GAP rate" value={settings.gap_rate} {...SYNTHETIC_LIMITS.rate} format={(n) => formatPercent(n)} onChange={set('gap_rate')} disabled={running} />
             <ParamSlider id="issue-rate" label="Issue rate" value={settings.issue_rate} {...SYNTHETIC_LIMITS.issue_rate} format={(n) => formatPercent(n)} onChange={set('issue_rate')} disabled={running} />
           </div>
+          {!isAdmin && (
+            <p className="mt-5 rounded-md border bg-surface px-3 py-2 text-xs leading-4 text-text-muted" role="note">
+              Only an admin can generate synthetic data. Sign in as Alex Morgan (admin) to run a job; you can still
+              open past jobs from their link.
+            </p>
+          )}
           <div className="mt-5 flex items-center gap-2">
-            <Button onClick={generate} disabled={running}>
+            <Button onClick={generate} disabled={running || !isAdmin} title={isAdmin ? undefined : 'Only an admin can generate synthetic data'}>
               {running ? <LoaderCircle className="animate-spin" /> : <Play />}
               {running ? 'Generating' : 'Generate'}
             </Button>
-            <Button variant="ghost" size="sm" disabled={running} onClick={() => {
+            <Button variant="ghost" size="sm" disabled={running || !isAdmin} onClick={() => {
                 setSettings(SYNTHETIC_DEFAULTS)
                 toast.success('Settings reset to the defaults')
               }}>

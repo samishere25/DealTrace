@@ -1,7 +1,8 @@
+import { Link } from 'react-router'
 import { Bar, BarChart, CartesianGrid, LabelList, XAxis, YAxis } from 'recharts'
 
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
-import { formatMoney, formatShortDate, rooftopShortName } from '@/lib/format'
+import { formatCount, formatMoney, formatShortDate, rooftopShortName } from '@/lib/format'
 import type { DashboardSummary } from '@/types'
 
 /* Severity colours only appear in the severity chart. The other charts use the brand colour. */
@@ -36,21 +37,33 @@ export function FindingsPerDayChart({ data }: { data: DashboardSummary['findings
   )
 }
 
-const TYPE_CONFIG = { count: { label: 'Open findings', color: 'var(--dt-brand)' } } satisfies ChartConfig
-
-/** Open findings by type, horizontal bars with the count at the end of each bar (no value axis). */
+/**
+ * Open findings by type: one row per type, the label on its own line above a bar scaled to the largest count, the
+ * count at the right. The labels are long sentences, so they get the full card width instead of a narrow axis column
+ * (where they wrapped and overlapped). Each row opens the review queue filtered to that type.
+ */
 export function FindingsByTypeChart({ data }: { data: DashboardSummary['findings_by_type'] }) {
-  const height = Math.max(120, data.length * 32 + 8)
+  const max = Math.max(1, ...data.map((d) => d.count))
   return (
-    <ChartContainer config={TYPE_CONFIG} className="aspect-auto w-full" style={{ height }} role="img" aria-label="Open findings by type">
-      <BarChart data={data} layout="vertical" margin={{ top: 0, right: 28, left: 0, bottom: 0 }} barCategoryGap={6}>
-        <XAxis type="number" hide />
-        <YAxis type="category" dataKey="label" width={132} tickLine={false} axisLine={false} />
-        <Bar dataKey="count" fill="var(--color-count)" radius={3} isAnimationActive={false}>
-          <LabelList dataKey="count" position="right" className="fill-foreground text-xs tabular-nums" />
-        </Bar>
-      </BarChart>
-    </ChartContainer>
+    <ul className="space-y-1" aria-label="Open findings by type">
+      {data.map((d) => (
+        <li key={d.type}>
+          <Link
+            to={`/queue?type=${encodeURIComponent(d.type)}`}
+            className="group block rounded-md px-1.5 py-1 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+            title={`${d.label}: ${formatCount(d.count)} open. Open in the review queue`}
+          >
+            <span className="flex items-baseline justify-between gap-3 text-xs">
+              <span className="truncate text-text-muted group-hover:text-foreground">{d.label}</span>
+              <span className="shrink-0 tabular-nums text-foreground">{formatCount(d.count)}</span>
+            </span>
+            <span className="mt-1 block h-2 rounded-sm bg-muted" aria-hidden="true">
+              <span className="block h-2 rounded-sm bg-[var(--dt-brand)]" style={{ width: `${(d.count / max) * 100}%` }} />
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
   )
 }
 
