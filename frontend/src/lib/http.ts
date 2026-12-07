@@ -113,14 +113,16 @@ export function withQuery(path: string, query?: Query): string {
 async function send(method: string, path: string, body: unknown, retry: boolean, signal?: AbortSignal): Promise<Response> {
   const headers: Record<string, string> = {}
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  // FormData sets its own Content-Type, boundary and all; setting it here would break the upload.
+  const isForm = typeof FormData !== 'undefined' && body instanceof FormData
+  if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json'
   let res: Response
   try {
     res = await fetch(`${BASE}${path}`, {
       method,
       headers,
       credentials: 'include',
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
       signal,
     })
   } catch (e) {
@@ -142,6 +144,8 @@ export const get = <T>(path: string, query?: Query) => http<T>('GET', withQuery(
 export const post = <T>(path: string, body?: unknown) => http<T>('POST', path, body ?? {})
 export const patch = <T>(path: string, body: unknown) => http<T>('PATCH', path, body)
 export const del = (path: string) => http<void>('DELETE', path)
+/** A multipart upload (the F&I conversation checker's audio), with the same sign-in and refresh. */
+export const postForm = <T>(path: string, form: FormData) => http<T>('POST', path, form)
 
 /** A file download (for example an evidence pack ZIP), with the same sign-in and refresh as every other call. */
 export async function getBlob(path: string): Promise<Blob> {

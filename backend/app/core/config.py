@@ -53,6 +53,8 @@ class Settings(BaseSettings):
     groq_api_key_2: SecretStr | None = None
     groq_api_key_3: SecretStr | None = None
     groq_chat_model: str = "openai/gpt-oss-120b"
+    # Speech to text for the F&I conversation checker.
+    groq_transcribe_model: str = "whisper-large-v3-turbo"
     openstates_api_key: SecretStr | None = None
 
     ingest_api_key: SecretStr = SecretStr("")

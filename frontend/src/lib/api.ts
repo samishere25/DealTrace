@@ -4,7 +4,7 @@
  */
 import { PRODUCT_CODE_OF_TYPE } from '@/lib/catalog'
 import { describeChange } from '@/lib/impact'
-import { ApiError, del, get, getBlob, getStream, patch, post, postStream, type Query } from '@/lib/http'
+import { ApiError, del, get, getBlob, getStream, patch, post, postForm, postStream, type Query } from '@/lib/http'
 import type * as G from '@/types/api.gen'
 import type {
   ActivityItem,
@@ -18,6 +18,8 @@ import type {
   BlastRadius,
   Branch,
   ChainVerification,
+  ConversationCheck,
+  ConversationSummary,
   DashboardRange,
   DashboardSummary,
   Deal,
@@ -51,6 +53,7 @@ import type {
   ProductCode,
   Provider,
   Rule,
+  RulebookTimeline,
   RuleFilters,
   RuleVersion,
   SandboxInput,
@@ -62,6 +65,8 @@ import type {
   SyntheticJob,
   SyntheticJobParams,
   SyntheticJobResult,
+  TimeMachineInput,
+  TimeMachineResult,
   User,
   VersionDiff,
   WhatIfParams,
@@ -888,6 +893,51 @@ export function customerSummary(token: string): Promise<G.CustomerSummary> {
   return get<G.CustomerSummary>(`/public/customer-links/${encodeURIComponent(token)}`)
 }
 
+/* ---------------- Law Time Machine ---------------- */
+
+/** The slider's range and the dates on which the rulebook changes. */
+export function rulebookTimeline(): Promise<RulebookTimeline> {
+  return get<RulebookTimeline>('/time-machine/timeline')
+}
+
+/**
+ * Replays stored deals against the rulebook of one date and compares with each deal's own-date verdict.
+ * A simulation: the API writes no findings, no deal events and no audit entries.
+ */
+export function replayRulebook(input: TimeMachineInput): Promise<TimeMachineResult> {
+  return post<TimeMachineResult>('/time-machine/replay', {
+    as_of: input.as_of,
+    include_pending: input.include_pending ?? true,
+    scope: input.scope ?? {},
+  })
+}
+
+/* ---------------- F&I conversation checker ---------------- */
+
+/** Checks a pasted transcript against one deal's record. */
+export function checkConversation(dealId: string, transcript: string, recordedAt?: string): Promise<ConversationCheck> {
+  return post<ConversationCheck>(`/deals/${encodeURIComponent(dealId)}/conversation`, {
+    transcript,
+    recorded_at: recordedAt ?? null,
+  })
+}
+
+/** Transcribes a recording and checks it. The audio is never stored: only its SHA-256 is kept. */
+export function checkConversationAudio(dealId: string, file: File, recordedAt?: string): Promise<ConversationCheck> {
+  const form = new FormData()
+  form.append('file', file)
+  if (recordedAt) form.append('recorded_at', recordedAt)
+  return postForm<ConversationCheck>(`/deals/${encodeURIComponent(dealId)}/conversation/audio`, form)
+}
+
+export function listConversations(dealId: string): Promise<ConversationSummary[]> {
+  return get<ConversationSummary[]>(`/deals/${encodeURIComponent(dealId)}/conversations`)
+}
+
+export function getConversation(recordingId: string): Promise<ConversationCheck> {
+  return get<ConversationCheck>(`/conversations/${encodeURIComponent(recordingId)}`)
+}
+
 export const api = {
   me,
   users,
@@ -953,4 +1003,10 @@ export const api = {
   listCustomerLinks,
   revokeCustomerLink,
   customerSummary,
+  rulebookTimeline,
+  replayRulebook,
+  checkConversation,
+  checkConversationAudio,
+  listConversations,
+  getConversation,
 }

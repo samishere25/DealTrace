@@ -71,8 +71,31 @@ review recommended"**. DealTrace flags; a reviewer decides.
 | 17 | Pre-sign guard | Deal → **Pre-sign check** |
 | 18 | Evidence pack export and verification | Deal → **Export evidence pack**, `/evidence/verify` |
 | 19 | Customer QR page | Deal → **Customer QR**, public `/t/:token` |
+| 20 | **Law time machine**: move the rulebook to any date and replay stored deals against it | `/tools/time-machine` |
+| 21 | **F&I conversation check**: what was said in the F&I room, against what the deal records | `/tools/conversation` |
 
 Plus sign-in with roles, settings, notifications and a command palette (**Ctrl/Cmd+K**).
+
+### The two newest features
+
+**Law time machine** (`/tools/time-machine`). Production judges each deal by the rules in force on its own date, so
+a rule that takes effect tomorrow says nothing about a deal closed last year. The time machine pins the whole
+rulebook to one chosen date and replays the stored deals against it, next to what each deal was actually judged by.
+That answers the question a dealer group has before a new law lands: *if this were in force, how many of our closed
+deals would fail, and what is the exposure?* Approved and scheduled versions count too, so a date in the future is a
+real answer rather than a blank. It is a simulation: no findings, no deal events, no audit entries and no impact
+rows are written, so dragging the slider cannot touch the record. Unlike the blast radius, which reads one rule's
+stored impact replay, the time machine evaluates every rule live against real deals.
+
+**F&I conversation check** (`/tools/conversation`). Most compliance tools read the contract. The money is often lost
+in what was *said*: an optional add-on described as required, a payment quoted below the one on the contract, a rate
+that is not the rate. Paste a transcript or upload a recording (transcribed with Groq Whisper, then dropped - only
+its SHA-256 is kept, because a voice recording is personal data the checker does not need). The language model's only
+job is to find statements and quote them word for word; a quote that is not in the transcript is thrown away. Every
+verdict is then decided **in code** against the projected deal state, so the same words and the same deal always give
+the same answer and a reviewer can see the number that disagreed: *the record disagrees*, *the record agrees*, or *a
+reviewer decides*. Findings use the same two lanes as the rest of DealTrace, and the transcript's SHA-256 goes into
+the hash-chained audit log.
 
 ## The hero deal: DT-10482
 
