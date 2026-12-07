@@ -74,6 +74,7 @@ def create_app() -> FastAPI:
     from app.assistant.router import router as assistant_router
     from app.audit.router import router as audit_router
     from app.auth.router import router as auth_router
+    from app.conversation.router import router as conversation_router
     from app.customer.router import router as customer_router
     from app.dms_sim.router import router as synthetic_router
     from app.events.router import router as events_router
@@ -88,6 +89,7 @@ def create_app() -> FastAPI:
     from app.rules.api import router as rules_router
     from app.rules.versions_api import router as versions_router
     from app.tenancy.router import router as tenancy_router
+    from app.timemachine.router import router as timemachine_router
     from app.ui.extras import router as ui_extras_router
     from app.ui.router import router as ui_router
     from app.ui.sandbox import router as ui_sandbox_router
@@ -115,6 +117,8 @@ def create_app() -> FastAPI:
     api.include_router(presign_router)
     api.include_router(evidence_router)
     api.include_router(customer_router)
+    api.include_router(timemachine_router)
+    api.include_router(conversation_router)
     app.include_router(api)
 
     app.add_middleware(

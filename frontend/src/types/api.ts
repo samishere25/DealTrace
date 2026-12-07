@@ -508,3 +508,157 @@ export interface SearchResult {
   href: string
 }
 
+
+/* ---------------- Law Time Machine ---------------- */
+
+/** One date on which the rulebook changes: a stop on the slider. */
+export interface RulebookStop {
+  on: string
+  label: string
+  rule_keys: string[]
+  kind: 'in_force' | 'retired' | 'scheduled'
+}
+
+export interface RulebookTimeline {
+  earliest_deal: string | null
+  latest_deal: string | null
+  today: string
+  stops: RulebookStop[]
+  min_date: string
+  max_date: string
+}
+
+export interface RuleInForce {
+  rule_key: string
+  title: string
+  lane: 'law' | 'policy'
+  version_no: number
+  status: string
+  effective_from: string
+  effective_to: string | null
+  enabled: boolean
+}
+
+export interface RuleDelta {
+  rule_key: string
+  title: string
+  lane: 'law' | 'policy'
+  severity: Severity
+  as_of_fires: number
+  baseline_fires: number
+  delta: number
+  as_of_exposure: number
+  version_no: number
+  in_force: boolean
+}
+
+/** How one deal's verdict moved between its own rulebook and the chosen date's. */
+export type Movement = 'newly_failing' | 'no_longer_failing' | 'unchanged_failing' | 'unchanged_clear'
+
+export interface TimeMachineDeal {
+  deal_id: string
+  deal_number: string
+  dealer_name: string
+  customer_display: string | null
+  contracted_on: string | null
+  movement: Movement
+  rule_keys: string[]
+  exposure: number
+}
+
+export interface TimeMachineScope {
+  dealer_id?: string | null
+  contracted_from?: string | null
+  contracted_to?: string | null
+  limit?: number
+}
+
+export interface TimeMachineInput {
+  as_of: string
+  include_pending?: boolean
+  scope?: TimeMachineScope
+}
+
+export interface TimeMachineResult {
+  as_of: string
+  baseline: 'deal_date'
+  rulebook: RuleInForce[]
+  scanned_deals: number
+  total_deals: number
+  as_of_failing_deals: number
+  baseline_failing_deals: number
+  newly_failing_deals: number
+  no_longer_failing_deals: number
+  as_of_exposure: number
+  baseline_exposure: number
+  exposure_delta: number
+  by_rule: RuleDelta[]
+  deals: TimeMachineDeal[]
+  truncated: boolean
+  elapsed_ms: number
+}
+
+/* ---------------- F&I conversation checker ---------------- */
+
+export type ClaimVerdict = 'contradicted' | 'supported' | 'unverifiable'
+export type ClaimSpeaker = 'fi_manager' | 'customer' | 'unknown'
+
+export interface SpokenClaim {
+  id: string
+  claim_type: string
+  speaker: ClaimSpeaker
+  quote: string
+  quote_start: number | null
+  subject: string | null
+  spoken_value: string | null
+  record_value: string | null
+  verdict: ClaimVerdict
+  severity: Severity
+  lane: 'law' | 'policy'
+  label: string
+  rule_key: string | null
+  citation: string | null
+  explanation: string
+  evidence: Record<string, unknown>
+}
+
+export interface ConversationRecording {
+  id: string
+  deal_number: string
+  source: 'audio' | 'transcript'
+  status: string
+  transcript: string
+  transcript_sha256: string
+  audio_sha256: string | null
+  audio_filename: string | null
+  duration_s: number | null
+  language: string | null
+  speaker_attribution: 'provided' | 'model'
+  transcribe_model: string | null
+  claims_model: string | null
+  recorded_at: string | null
+  created_at: string
+  created_by_name: string | null
+}
+
+export interface ConversationCheck {
+  recording: ConversationRecording
+  claims: SpokenClaim[]
+  contradicted: number
+  unverifiable: number
+  supported: number
+  law_lane: number
+  policy_lane: number
+}
+
+export interface ConversationSummary {
+  id: string
+  source: 'audio' | 'transcript'
+  status: string
+  created_at: string
+  recorded_at: string | null
+  duration_s: number | null
+  claims: number
+  contradicted: number
+  worst_severity: Severity | null
+}

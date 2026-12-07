@@ -107,6 +107,11 @@ export type BlastRadiusOut = {
   run_finished_at: string | null
 }
 
+export type Body_check_audio_api_v1_deals__deal_id__conversation_audio_post = {
+  file: string
+  recorded_at?: string | null
+}
+
 export type BranchIn = {
   name: string
   base_version: number
@@ -136,6 +141,21 @@ export type ChainVerification = {
   deals_broken: (string)[]
 }
 
+export type CheckIn = {
+  transcript: string
+  recorded_at?: string | null
+}
+
+export type CheckOut = {
+  recording: RecordingOut
+  claims: (ClaimOut)[]
+  contradicted: number
+  unverifiable: number
+  supported: number
+  law_lane: number
+  policy_lane: number
+}
+
 export type CheckResult = {
   status: "ok" | "error"
   latency_ms: number
@@ -152,6 +172,25 @@ export type CitationOut = {
   section_text?: string | null
   highlight_start?: number | null
   highlight_end?: number | null
+}
+
+export type ClaimOut = {
+  id: string
+  claim_type: string
+  speaker: "fi_manager" | "customer" | "unknown"
+  quote: string
+  quote_start: number | null
+  subject: string | null
+  spoken_value: string | null
+  record_value: string | null
+  verdict: "contradicted" | "supported" | "unverifiable"
+  severity: string
+  lane: "law" | "policy"
+  label: string
+  rule_key: string | null
+  citation: string | null
+  explanation: string
+  evidence: Record<string, unknown>
 }
 
 export type Comment = {
@@ -239,6 +278,17 @@ export type DealEventOut = {
   hash: string
   prev_hash: string
   payload: Record<string, unknown>
+}
+
+export type DealImpact = {
+  deal_id: string
+  deal_number: string
+  dealer_name: string
+  customer_display: string | null
+  contracted_on: string | null
+  movement: "newly_failing" | "no_longer_failing" | "unchanged_failing" | "unchanged_clear"
+  rule_keys: (string)[]
+  exposure: number
 }
 
 export type DealList = {
@@ -912,20 +962,48 @@ export type PublicVehicle = {
   condition: string | null
 }
 
+export type RecordingOut = {
+  id: string
+  deal_number: string
+  source: "audio" | "transcript"
+  status: string
+  transcript: string
+  transcript_sha256: string
+  audio_sha256: string | null
+  audio_filename: string | null
+  duration_s: number | null
+  language: string | null
+  speaker_attribution: "provided" | "model"
+  transcribe_model: string | null
+  claims_model: string | null
+  recorded_at: string | null
+  created_at: string
+  created_by_name: string | null
+}
+
+export type RecordingSummary = {
+  id: string
+  source: "audio" | "transcript"
+  status: string
+  created_at: string
+  recorded_at: string | null
+  duration_s: number | null
+  claims: number
+  contradicted: number
+  worst_severity: string | null
+}
+
 export type RemovedProduct = {
   code: string
   name: string
   price: number
 }
 
-export type ReplayIn = {
-  scenario: "ca_cars_act" | "ftc_cars_withdrawal"
-}
-
-export type ReplayOut = {
-  job_id: string
-  scenario: string
-  status: string
+export type ReplayScope = {
+  dealer_id?: string | null
+  contracted_from?: string | null
+  contracted_to?: string | null
+  limit?: number
 }
 
 export type ResetOut = {
@@ -942,6 +1020,30 @@ export type RetirementOut = {
   proposed_effective_to: string
   status: string
   created_at: string
+}
+
+export type RuleDelta = {
+  rule_key: string
+  title: string
+  lane: "law" | "policy"
+  severity: string
+  as_of_fires: number
+  baseline_fires: number
+  delta: number
+  as_of_exposure: number
+  version_no: number
+  in_force: boolean
+}
+
+export type RuleInForce = {
+  rule_key: string
+  title: string
+  lane: "law" | "policy"
+  version_no: number
+  status: string
+  effective_from: string
+  effective_to: string | null
+  enabled: boolean
 }
 
 export type RuleOut = {
@@ -993,6 +1095,13 @@ export type RuleVersionOut = {
   validation: (RunOut)[]
   conflicts?: (ConflictOut)[]
   activation_error?: string | null
+}
+
+export type RulebookStop = {
+  on: string
+  label: string
+  rule_keys: (string)[]
+  kind: "in_force" | "retired" | "scheduled"
 }
 
 export type RunOut = {
@@ -1141,6 +1250,15 @@ export type TestOut = {
   name: string
   expected: string
   given: string | null
+}
+
+export type TimelineOut = {
+  earliest_deal: string | null
+  latest_deal: string | null
+  today: string
+  stops: (RulebookStop)[]
+  min_date: string
+  max_date: string
 }
 
 export type TokenOut = {
@@ -1292,6 +1410,41 @@ export type app__auth__schemas__UserOut = {
   email: string
   initials: string
   roles: (string)[]
+}
+
+export type app__regwatch__inbox__ReplayIn = {
+  scenario: "ca_cars_act" | "ftc_cars_withdrawal"
+}
+
+export type app__regwatch__inbox__ReplayOut = {
+  job_id: string
+  scenario: string
+  status: string
+}
+
+export type app__timemachine__schemas__ReplayIn = {
+  as_of: string
+  include_pending?: boolean
+  scope?: ReplayScope
+}
+
+export type app__timemachine__schemas__ReplayOut = {
+  as_of: string
+  baseline?: "deal_date"
+  rulebook: (RuleInForce)[]
+  scanned_deals: number
+  total_deals: number
+  as_of_failing_deals: number
+  baseline_failing_deals: number
+  newly_failing_deals: number
+  no_longer_failing_deals: number
+  as_of_exposure: number
+  baseline_exposure: number
+  exposure_delta: number
+  by_rule: (RuleDelta)[]
+  deals: (DealImpact)[]
+  truncated: boolean
+  elapsed_ms: number
 }
 
 export type app__ui__router__UserOut = {
