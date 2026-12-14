@@ -6,6 +6,8 @@ requires-python = ">=3.11,<3.13"
 dependencies = [
     # API
     "fastapi>=0.115",
+    # Multipart uploads: the F&I conversation checker takes an audio file.
+    "python-multipart>=0.0.20",
     "uvicorn[standard]>=0.32",
     "sse-starlette>=2.1",
     # Schemas and settings

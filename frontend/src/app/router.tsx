@@ -5,6 +5,7 @@ import { NotFoundPage } from '@/app/NotFoundPage'
 import { RequireAuth } from '@/app/RequireAuth'
 import { RouteError } from '@/app/RouteError'
 import { AuditPage } from '@/features/audit/AuditPage'
+import { ConversationPage } from '@/features/conversation/ConversationPage'
 import { CustomerPage } from '@/features/customer/CustomerPage'
 import { VerifyPackPage } from '@/features/evidence/VerifyPackPage'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
@@ -21,6 +22,7 @@ import { RulesPage } from '@/features/rules/RulesPage'
 import { SandboxPage } from '@/features/sandbox/SandboxPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
 import { SyntheticPage } from '@/features/synthetic/SyntheticPage'
+import { TimeMachinePage } from '@/features/timemachine/TimeMachinePage'
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -46,6 +48,8 @@ export const router = createBrowserRouter([
           { path: 'insights/accuracy', element: <AccuracyPage /> },
           { path: 'tools/synthetic', element: <SyntheticPage /> },
           { path: 'tools/sandbox', element: <SandboxPage /> },
+          { path: 'tools/time-machine', element: <TimeMachinePage /> },
+          { path: 'tools/conversation', element: <ConversationPage /> },
           { path: 'audit', element: <AuditPage /> },
           { path: 'evidence/verify', element: <VerifyPackPage /> },
           { path: 'settings', element: <SettingsPage /> },
