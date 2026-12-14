@@ -17,6 +17,10 @@ class CheckIn(BaseModel):
 
     transcript: str = Field(min_length=20, max_length=200_000)
     recorded_at: datetime | None = None
+    consent_confirmed: bool = Field(
+        default=False,
+        description="Every party agreed to be recorded (California needs all-party consent); required",
+    )
 
 
 class ClaimOut(BaseModel):
@@ -25,6 +29,7 @@ class ClaimOut(BaseModel):
     speaker: Speaker
     quote: str
     quote_start: int | None
+    quote_time_s: float | None = Field(description="Seconds into the recording when it was said, when known")
     subject: str | None
     spoken_value: str | None
     record_value: str | None
@@ -55,6 +60,8 @@ class RecordingOut(BaseModel):
     recorded_at: datetime | None
     created_at: datetime
     created_by_name: str | None
+    consent_confirmed: bool = Field(description="The person who ran the check confirmed all-party consent")
+    timed: bool = Field(description="Statements carry times (Whisper segments or [mm:ss] stamps)")
 
 
 class CheckOut(BaseModel):

@@ -8,7 +8,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from app.events.catalog import ProductType
+from app.events.catalog import Coverage, ProductType
 from app.events.schemas import MoneyNum, OptMoneyNum
 
 DisclosureType = Literal["total_price", "addon_not_required", "total_of_payments", "lower_payment_warning"]
@@ -19,6 +19,10 @@ class MenuProduct(BaseModel):
     product_type: ProductType
     price: Decimal = Field(ge=0, le=100000, decimal_places=2)
     term_months: int | None = Field(default=None, gt=0, le=120)
+    coverage: Coverage | None = Field(
+        default=None,
+        description="What a new product covers (for example oil_changes); omit to use the deal's own",
+    )
 
 
 class DraftMenu(BaseModel):

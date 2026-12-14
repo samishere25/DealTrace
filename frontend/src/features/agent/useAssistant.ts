@@ -93,8 +93,10 @@ export function reducer(state: Message[], action: Action): Message[] {
 /**
  * The review assistant for one deal: the case summary streams when the panel opens, follow-up questions continue the
  * same saved thread, and every answer streams from the backend (tool steps, text, then done).
+ *
+ * With a null deal id it is Ask DealTrace, the group assistant: no case summary, only the questions the user asks.
  */
-export function useAssistant(dealId: string) {
+export function useAssistant(dealId: string | null) {
   const [messages, dispatch] = useReducer(reducer, [])
   const controllers = useRef(new Map<string, AbortController>())
   const thread = useRef<string | null>(null)
@@ -127,8 +129,10 @@ export function useAssistant(dealId: string) {
   useEffect(() => {
     thread.current = null
     dispatch({ type: 'clear' })
-    dispatch({ type: 'add', message: newAssistant('summary', 'summary', null) })
-    void run('summary', null)
+    if (dealId !== null) {
+      dispatch({ type: 'add', message: newAssistant('summary', 'summary', null) })
+      void run('summary', null)
+    }
     const live = controllers.current
     return () => {
       live.forEach((c) => c.abort())
@@ -160,6 +164,13 @@ export function useAssistant(dealId: string) {
 
   const giveFeedback = useCallback((id: string, value: 'up' | 'down') => dispatch({ type: 'feedback', id, value }), [])
 
+  const clear = useCallback(() => {
+    controllers.current.forEach((c) => c.abort())
+    controllers.current.clear()
+    thread.current = null
+    dispatch({ type: 'clear' })
+  }, [])
+
   const busy = messages.some((m) => m.role === 'assistant' && m.status === 'streaming')
-  return { messages, busy, ask, regenerate, giveFeedback }
+  return { messages, busy, ask, regenerate, giveFeedback, clear }
 }

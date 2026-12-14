@@ -6,6 +6,7 @@ import { RequireAuth } from '@/app/RequireAuth'
 import { RouteError } from '@/app/RouteError'
 import { AuditPage } from '@/features/audit/AuditPage'
 import { ConversationPage } from '@/features/conversation/ConversationPage'
+import { AgentGuardPage } from '@/features/agentguard/AgentGuardPage'
 import { CustomerPage } from '@/features/customer/CustomerPage'
 import { VerifyPackPage } from '@/features/evidence/VerifyPackPage'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
@@ -50,6 +51,7 @@ export const router = createBrowserRouter([
           { path: 'tools/sandbox', element: <SandboxPage /> },
           { path: 'tools/time-machine', element: <TimeMachinePage /> },
           { path: 'tools/conversation', element: <ConversationPage /> },
+          { path: 'tools/agent-guard', element: <AgentGuardPage /> },
           { path: 'audit', element: <AuditPage /> },
           { path: 'evidence/verify', element: <VerifyPackPage /> },
           { path: 'settings', element: <SettingsPage /> },

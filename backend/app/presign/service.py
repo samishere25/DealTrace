@@ -97,8 +97,11 @@ def current_menu(events: list[ProjectorEvent]) -> DraftMenu:
     )  # fmt: skip
 
 
-def simulate(events: list[ProjectorEvent], menu: DraftMenu) -> list[ProjectorEvent]:
-    """Pre-sign events, then the draft menu as catalog events, then a hypothetical TERMS_ACCEPTED."""
+def simulate(
+    events: list[ProjectorEvent], menu: DraftMenu, offered_at: datetime | None = None
+) -> list[ProjectorEvent]:
+    """Pre-sign events, then the draft menu as catalog events, then a hypothetical TERMS_ACCEPTED. With offered_at
+    (an agent's check: the menu is offered now) the draft events start then, so the rules in force then apply."""
     pre = pre_sign(events)
     if not pre:
         raise ValidationFailed("The deal has no events before its terms were accepted.")
@@ -108,6 +111,8 @@ def simulate(events: list[ProjectorEvent], menu: DraftMenu) -> list[ProjectorEve
     templates = {e.payload["product_type"]: e.payload for e in events if e.event_type == "PRODUCT_ADDED"}
     out = list(pre)
     seq, at = pre[-1].seq, pre[-1].occurred_at
+    if offered_at is not None and offered_at > at:
+        at = offered_at
 
     def add(event_type: str, payload: dict[str, Any]) -> None:
         nonlocal seq, at
@@ -146,7 +151,8 @@ def simulate(events: list[ProjectorEvent], menu: DraftMenu) -> list[ProjectorEve
             "product_id": tpl.get("product_id") or f"P-PRE-{ptype}", "product_type": ptype,
             "provider": tpl.get("provider") or PROVIDER.get(ptype, "DriveCare"), "price": price,
             "dealer_cost": tpl.get("dealer_cost"), "term_months": mp.term_months or tpl.get("term_months"),
-            "term_miles": tpl.get("term_miles"), "coverage": tpl.get("coverage"),
+            "term_miles": tpl.get("term_miles"),
+            "coverage": mp.coverage.model_dump(mode="json", exclude_none=True) if mp.coverage else tpl.get("coverage"),
             "consent": {"method": "e_signature", "captured_at": at.isoformat()},
         })  # fmt: skip
     fin = state["finance"]
@@ -179,13 +185,13 @@ def _num(v: str | None) -> Decimal | None:
     return Decimal(v) if v is not None else None
 
 
-def run(session: Session, deal: Deal, menu: DraftMenu | None) -> Result:
-    """Dry-run every active rule on the draft menu. Reads only."""
+def run(session: Session, deal: Deal, menu: DraftMenu | None, offered_at: datetime | None = None) -> Result:
+    """Dry-run every active rule on the draft menu. Reads only. offered_at: see simulate."""
     events = load_events(session, deal.id)
     if not events:
         raise ValidationFailed("This deal has no events yet.")
     menu = menu or current_menu(events)
-    simulated = simulate(events, menu)
+    simulated = simulate(events, menu, offered_at)
     dealer = session.get(Dealer, deal.dealer_id)
     tax = rates_by_dealer_name().get(dealer.name if dealer else "", Decimal("0"))
     ctx, facts = deal_context.build(
@@ -242,10 +248,26 @@ def _last_run(session: Session, deal_id: UUID) -> AuditLog | None:
 
 
 def _entry(
-    action: str, deal: Deal, actor_id: UUID, before: dict[str, Any] | None, after: dict[str, Any]
-) -> audit.AuditEntry:
-    return audit.AuditEntry(action=action, actor_type="user", actor_id=str(actor_id), dealer_group_id=deal.dealer_group_id,
+    action: str, deal: Deal, actor_id: UUID | str, before: dict[str, Any] | None, after: dict[str, Any],
+    actor_type: audit.ActorType = "user",
+) -> audit.AuditEntry:  # fmt: skip
+    return audit.AuditEntry(action=action, actor_type=actor_type, actor_id=str(actor_id), dealer_group_id=deal.dealer_group_id,
                             entity_type="deal", entity_id=deal.id, before=before, after=after)  # fmt: skip
+
+
+def record_agent_check(session: Session, deal: Deal, agent: str, result: Result) -> str:
+    """AGENT_PRECHECK for every check an AI agent asks for (actor type ai), repeated checks included: the chain shows
+    each time an agent was stopped or let through. Returns the row's hash."""
+    after = {"decision": decision(result), "status": result.status, "menu_sha256": menu_sha(result.menu),
+             "rule_keys": [w.rule_key for w in result.warnings], "red": result.red_keys,
+             "menu": result.menu.model_dump(mode="json")}  # fmt: skip
+    row = audit.append_sync(session, _entry("AGENT_PRECHECK", deal, agent, None, after, actor_type="ai"))
+    return row.hash
+
+
+def decision(result: Result) -> str:
+    """What an agent should do: block on a red (CARS Act) warning, allow with warnings on amber (policy), else allow."""
+    return {"red": "block", "amber": "allow_with_warnings"}.get(result.status, "allow")
 
 
 def record_run(session: Session, deal: Deal, actor_id: UUID, result: Result) -> list[str]:

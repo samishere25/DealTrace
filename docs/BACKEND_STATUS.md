@@ -78,6 +78,22 @@ is the gate working: a reviewer fixes the card or its tests before review.
 - Law time machine (`/tools/time-machine`) and F&I conversation check (`/tools/conversation`) merged from GitHub.
   The conversation tables are migration 0021 (after escalation's 0020). Running a conversation check needs the
   add_finding_notes right; the page greys out its buttons for other roles.
+- Ask DealTrace (2026-12-14): a group assistant next to the deal assistant. POST and GET /api/v1/assistant/messages
+  stream and list answers about everything the user can see, with eight read-only tools on the assistant role
+  (get_overview, search_findings, my_work, get_deal_summary, get_finding, plus the three rule and law tools) and its
+  own prompt (prompts/assistant_group_v1.md). Threads have no deal; cached answers are per user and role
+  (llm_cache/assistant-group-*.json). The web app opens it from an Ask DealTrace button in the top bar and a card on
+  the dashboard, with one-click questions for each role; [F-…] and [DT-…] in answers link to their pages. It cannot
+  act: no decisions, no edits.
+- Agent guardrail (2026-12-14): POST /api/v1/agent/precheck for AI agents (X-API-Key with the precheck:run scope,
+  `dealtrace agent key` creates one and shows it once) answers block / allow_with_warnings / allow with each fired
+  rule's cited text and fix; every check is an AGENT_PRECHECK audit row with actor type ai. `dealtrace agent mcp` serves
+  the same check as the MCP tool dealtrace_precheck (stdio JSON-RPC, stdlib only). POST /api/v1/agent/demo runs a
+  scripted agent (oil-change plan on EV deal DT-20009: blocked under §1784.42(a), removed, allowed); the web app shows
+  it at /tools/agent-guard. Draft menus can now carry product coverage (for example oil_changes).
+- Conversation check (migration 0022): a check needs consent_confirmed (all-party consent), refused with 422 before
+  any audio is read; recordings keep timed segments (Whisper verbose_json segments, or [mm:ss] stamps in a pasted
+  transcript) and each claim stores quote_time_s, shown as mm:ss on its card.
 - Checks: backend 536 passed (ruff, mypy, unit and integration), frontend 163 passed plus build; the audit log and all
   2,050 deal chains verify; the tamper demo breaks seq 5 and restores it.
 

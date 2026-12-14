@@ -444,6 +444,49 @@ def verify(deal: Annotated[str, typer.Option("--deal", help="Deal number, e.g. D
         raise typer.Exit(2)
 
 
+agent_app = typer.Typer(
+    help="The agent guardrail: keys for AI agents and the MCP server.", no_args_is_help=True
+)
+app.add_typer(agent_app, name="agent")
+
+
+@agent_app.command("key")
+def agent_key(
+    name: Annotated[
+        str, typer.Option(help="Which agent the key is for, shown in the audit log")
+    ] = "F&I menu agent",
+) -> None:
+    """Create an API key with the precheck:run scope (POST /api/v1/agent/precheck). Shown once; only its hash is kept."""
+    import secrets
+
+    from sqlalchemy import select
+
+    from app.auth.models import ApiClient
+    from app.core.db import new_id, sync_tenant_session
+    from app.core.security import sha256_token
+    from app.dms_sim.seed import GROUP_NAME
+    from app.tenancy.models import DealerGroup
+
+    raw = "dt_agent_" + secrets.token_urlsafe(32)
+    with sync_tenant_session(None, role="owner") as s:
+        group = s.execute(select(DealerGroup).where(DealerGroup.name == GROUP_NAME)).scalar_one_or_none()
+        if group is None:
+            typer.echo(f"No dealer group {GROUP_NAME}; run the seed first.", err=True)
+            raise typer.Exit(1)
+        s.add(ApiClient(id=new_id(), dealer_group_id=group.id, name=name, key_hash=sha256_token(raw),
+                        scopes=["precheck:run"]))  # fmt: skip
+    typer.echo(f"API key for {name} (scope precheck:run). It is shown once; keep it out of chat and git:")
+    typer.echo(raw)
+
+
+@agent_app.command("mcp")
+def agent_mcp() -> None:
+    """Run the MCP server on stdin/stdout (tool dealtrace_precheck). Reads DEALTRACE_API_URL and DEALTRACE_API_KEY."""
+    from app.agentguard.mcp_server import main as serve
+
+    serve()
+
+
 @app.callback()
 def main() -> None:
     """DealTrace backend commands."""

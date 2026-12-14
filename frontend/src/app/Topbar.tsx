@@ -4,8 +4,11 @@ import { NotificationsMenu } from '@/app/NotificationsMenu'
 import { RooftopSwitcher } from '@/app/RooftopSwitcher'
 import { UserMenu } from '@/app/UserMenu'
 import { PALETTE_KEY_LABEL } from '@/app/platform'
+import { useAskDealTrace } from '@/features/agent/askContext'
+import { AskDealTraceButton } from '@/features/agent/components/AskDealTrace'
 
 export function Topbar({ onOpenPalette }: { onOpenPalette: () => void }) {
+  const askDealTrace = useAskDealTrace()
   return (
     <div className="flex h-12 shrink-0 items-center gap-3 border-b border-chrome-border bg-chrome px-4">
       <RooftopSwitcher />
@@ -21,6 +24,7 @@ export function Topbar({ onOpenPalette }: { onOpenPalette: () => void }) {
         <kbd className="rounded-md border bg-app px-1.5 py-0.5 font-mono text-[11px] leading-none">{PALETTE_KEY_LABEL}</kbd>
       </button>
       <div className="ml-auto flex items-center gap-2">
+        <AskDealTraceButton onClick={() => askDealTrace.setOpen(true)} />
         <NotificationsMenu />
         <div className="mx-1 h-6 w-px bg-chrome-border" role="presentation" />
         <span className="hidden items-center gap-2 text-[13px] leading-[18px] font-medium text-white lg:flex">

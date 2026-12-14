@@ -24,8 +24,8 @@ export function useConversation(recordingId: string | null) {
 export function useCheckConversation() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ dealId, transcript, file }: { dealId: string; transcript?: string; file?: File }) =>
-      file ? api.checkConversationAudio(dealId, file) : api.checkConversation(dealId, transcript ?? ''),
+    mutationFn: ({ dealId, transcript, file, consent }: { dealId: string; transcript?: string; file?: File; consent: boolean }) =>
+      file ? api.checkConversationAudio(dealId, file, consent) : api.checkConversation(dealId, transcript ?? '', consent),
     onSuccess: (result) => {
       const bad = result.contradicted
       if (bad > 0) toast.warning(`${bad} statement${bad === 1 ? '' : 's'} the deal record disagrees with`)

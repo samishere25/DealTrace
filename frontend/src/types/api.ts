@@ -613,6 +613,8 @@ export interface SpokenClaim {
   speaker: ClaimSpeaker
   quote: string
   quote_start: number | null
+  /** Seconds into the recording when it was said (Whisper segments or [mm:ss] stamps), when known. */
+  quote_time_s: number | null
   subject: string | null
   spoken_value: string | null
   record_value: string | null
@@ -643,6 +645,10 @@ export interface ConversationRecording {
   recorded_at: string | null
   created_at: string
   created_by_name: string | null
+  /** The person who ran the check confirmed that every party agreed to be recorded. */
+  consent_confirmed: boolean
+  /** Statements carry times. */
+  timed: boolean
 }
 
 export interface ConversationCheck {

@@ -88,3 +88,20 @@ describe('bare finding ids', () => {
     expect(nodes.filter((n) => n.kind === 'cite')).toHaveLength(1)
   })
 })
+
+describe('deal citations (Ask DealTrace)', () => {
+  it('links [DT-10482] and a bare DT-10482 to the deal, and leaves short numbers alone', () => {
+    const nodes = parseInline('See [DT-10482] and DT-10511; DT-12 is not a deal.')
+    expect(nodes.filter((n) => n.kind === 'cite').map((n) => (n.kind === 'cite' ? n.cite : null))).toEqual([
+      { kind: 'deal', id: 'DT-10482' },
+      { kind: 'deal', id: 'DT-10511' },
+    ])
+    expect(citationHref({ kind: 'deal', id: 'DT-10482' }, null)).toBe('/deals/DT-10482')
+  })
+
+  it('gives no link for an event or a version cited without a deal', () => {
+    expect(citationHref({ kind: 'event', id: '7' }, null)).toBeNull()
+    expect(citationHref({ kind: 'version', version: 2 }, null)).toBeNull()
+    expect(citationHref({ kind: 'finding', id: 'F-2291' }, null)).toBe('/findings/F-2291')
+  })
+})

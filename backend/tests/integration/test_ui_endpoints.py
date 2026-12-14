@@ -369,3 +369,83 @@ def test_customer_link_shows_plain_terms_and_can_be_revoked(api: TestClient, pri
     gone = api.get(f"/api/v1/public/customer-links/{token}")
     assert gone.status_code == 404 and "expired or was turned off" in gone.text
     assert api.get("/api/v1/public/customer-links/" + "x" * 32).status_code == 404
+
+
+def _ev_deal(api: TestClient, headers: dict[str, str], number: str) -> None:
+    """The hero deal up to its terms, as an electric vehicle with no add-ons yet (the guardrail demo's starting point)."""
+    dealer = api.get("/api/v1/dealers", headers=headers).json()[0]["id"]
+    sc = scenarios.load("dt_10482", dealer_id=dealer)
+    pre = []
+    for e in sc.events:
+        if e.event_type == "TERMS_ACCEPTED":
+            break
+        payload = dict(e.payload)
+        if e.event_type == "DEAL_CREATED":
+            payload["deal_number"] = number
+        if e.event_type == "VEHICLE_SELECTED":
+            payload |= {
+                "fuel_type": "ev",
+                "has_catalytic_converter": False,
+                "vin": "SYNEV0000000" + number[-5:],
+            }
+        pre.append({"deal_number": number, "event_type": e.event_type, "payload": payload,
+                    "occurred_at": e.occurred_at.isoformat(), "actor_id": e.actor_id,
+                    "idempotency_key": f"{number}-{e.idempotency_key}", "source": sc.source})  # fmt: skip
+    r = api.post("/api/v1/ingest/events", json={"events": pre}, headers={"X-API-Key": KEY})
+    assert r.status_code == 200, r.text
+
+
+def test_agent_guardrail_blocks_an_oil_change_plan_on_an_ev_then_allows_the_fix(
+    api: TestClient, priya: dict[str, str], engines: Engines, active_cards: None
+) -> None:
+    """The pitch demo end to end: an agent with its own API key is blocked with the cited law, removes the plan and is
+    allowed; each check is an AGENT_PRECHECK row (actor type ai) in the audit chain; a key without the scope is refused."""
+    from app.auth.models import ApiClient
+    from app.core.security import sha256_token
+
+    _ev_deal(api, priya, "DT-19001")
+    raw = "dt_agent_integration_0123456789abcdef"
+    with Session(engines("owner")) as s, s.begin():
+        gid = s.execute(text("SELECT dealer_group_id FROM deals WHERE deal_number = 'DT-19001'")).scalar_one()
+        s.add(ApiClient(id=new_id(), dealer_group_id=gid, name="Test F&I agent", key_hash=sha256_token(raw),
+                        scopes=["precheck:run"]))  # fmt: skip
+
+    # The scripted demo, as a signed-in user.
+    demo = api.post("/api/v1/agent/demo", headers=priya, json={"deal_id": "DT-19001"})
+    assert demo.status_code == 200, demo.text
+    steps = demo.json()["steps"]
+    blocked, fixed = steps[1]["check"], steps[3]["check"]
+    assert blocked["decision"] == "block" and steps[1]["text"].startswith("BLOCK")
+    oil = next(x for x in blocked["reasons"] if x["rule_key"] == "CA.CARS.EV_OIL_CHANGE")
+    assert oil["section"] == "§1784.42(a)" and "would not benefit" in oil["quote"] and oil["suggested_fix"]
+    assert all(x["rule_key"] != "CA.CARS.EV_OIL_CHANGE" for x in fixed["reasons"])
+    assert (
+        fixed["decision"] in ("allow", "allow_with_warnings") and blocked["audit_hash"] != fixed["audit_hash"]
+    )
+
+    # The agent API with its own key.
+    r = api.post("/api/v1/agent/precheck", headers={"X-API-Key": raw},
+                 json={"deal_id": "dt-19001", "menu": blocked["menu"], "agent": "pytest agent"})  # fmt: skip
+    assert r.status_code == 200, r.text
+    assert r.json()["decision"] == "block" and r.json()["agent"] == "pytest agent via Test F&I agent"
+    assert (
+        api.post(
+            "/api/v1/agent/precheck", headers={"X-API-Key": KEY}, json={"deal_id": "DT-19001"}
+        ).status_code
+        == 403
+    )
+    assert api.post("/api/v1/agent/precheck", json={"deal_id": "DT-19001"}).status_code == 401
+    with Session(engines("owner")) as s:
+        rows = s.execute(text("SELECT actor_type FROM audit_log WHERE action = 'AGENT_PRECHECK' "
+                              "AND entity_id = (SELECT id FROM deals WHERE deal_number = 'DT-19001')")).all()  # fmt: skip
+    assert len(rows) == 3 and {r.actor_type for r in rows} == {"ai"}
+
+
+def test_conversation_check_needs_all_party_consent(api: TestClient, priya: dict[str, str]) -> None:
+    """No consent, no check: the transcript route refuses it, and the audio route refuses it before reading the file."""
+    body = {"transcript": "Jordan: The service contract is required for the loan. Customer: OK."}
+    r = api.post("/api/v1/deals/DT-10482/conversation", headers=priya, json=body)
+    assert r.status_code == 422 and "agreed to be recorded" in r.text
+    r = api.post("/api/v1/deals/DT-10482/conversation/audio", headers=priya,
+                 files={"file": ("room.mp3", b"not really audio", "audio/mpeg")})  # fmt: skip
+    assert r.status_code == 422 and "agreed to be recorded" in r.text

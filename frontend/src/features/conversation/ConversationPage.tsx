@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { FileAudio, Mic, ShieldCheck, Upload } from 'lucide-react'
+import { FileAudio, Mic, ShieldAlert, ShieldCheck, Upload } from 'lucide-react'
 
 import { useCan } from '@/app/permissions'
 import { EmptyState } from '@/components/common/EmptyState'
@@ -10,6 +10,7 @@ import { PageHeader } from '@/components/common/PageHeader'
 import { SectionCard } from '@/components/common/SectionCard'
 import { StatCard } from '@/components/common/StatCard'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -17,27 +18,28 @@ import { Textarea } from '@/components/ui/textarea'
 import { ClaimCard } from '@/features/conversation/ClaimCard'
 import { useCheckConversation } from '@/features/conversation/hooks'
 
-const SAMPLE = `F&I: Congratulations, you're approved. Let me walk you through the paperwork.
-Customer: What's the monthly payment going to be?
-F&I: Your payment lands at 499 a month, and we got you a great rate, 4.9 percent.
-Customer: And what about that GAP thing?
-F&I: The bank requires GAP on every loan, it's not optional, so that's already in there.
-Customer: Okay. And the service contract?
-F&I: The service contract is free, we throw it in at no charge.
-Customer: Can I change my mind later if I need to?
-F&I: Once you sign there's no cancelling, the deal is final.`
+const SAMPLE = `[00:04] F&I: Congratulations, you're approved. Let me walk you through the paperwork.
+[00:11] Customer: What's the monthly payment going to be?
+[00:15] F&I: Your payment lands at 499 a month, and we got you a great rate, 4.9 percent.
+[00:31] Customer: And what about that GAP thing?
+[00:35] F&I: The bank requires GAP on every loan, it's not optional, so that's already in there.
+[01:02] Customer: Okay. And the service contract?
+[01:06] F&I: The service contract is free, we throw it in at no charge.
+[01:40] Customer: Can I change my mind later if I need to?
+[01:44] F&I: Once you sign there's no cancelling, the deal is final.`
 
 export function ConversationPage() {
   const [dealId, setDealId] = useState('DT-10482')
   const [transcript, setTranscript] = useState('')
   const [file, setFile] = useState<File | null>(null)
+  const [consent, setConsent] = useState(false)
   const check = useCheckConversation()
   // Running a check records it on the deal, so it needs the same right as adding notes (the server checks again).
   const allowed = useCan('add_finding_notes')
   const result = check.data
 
-  const canRunText = allowed && dealId.trim().length > 0 && transcript.trim().length >= 20
-  const canRunAudio = allowed && dealId.trim().length > 0 && file !== null
+  const canRunText = allowed && consent && dealId.trim().length > 0 && transcript.trim().length >= 20
+  const canRunAudio = allowed && consent && dealId.trim().length > 0 && file !== null
 
   return (
     <>
@@ -59,6 +61,17 @@ export function ConversationPage() {
               <Input value={dealId} onChange={(e) => setDealId(e.target.value)} placeholder="DT-10482" className="max-w-[220px] font-mono" />
             </label>
 
+            <label className="flex max-w-[720px] items-start gap-2.5 rounded-md border bg-bg-subtle px-3 py-2.5">
+              <Checkbox checked={consent} onCheckedChange={(v) => setConsent(v === true)} className="mt-0.5" aria-describedby="consent-help" />
+              <span className="flex flex-col gap-0.5">
+                <span className="text-[13px] leading-[18px] font-medium">Everyone in this conversation agreed to be recorded</span>
+                <span id="consent-help" className="text-xs leading-4 text-text-muted">
+                  California needs the consent of every party before a confidential conversation is recorded. DealTrace checks only consented
+                  recordings and logs your confirmation with the check.
+                </span>
+              </span>
+            </label>
+
             <Tabs defaultValue="transcript">
               <TabsList>
                 <TabsTrigger value="transcript">Paste a transcript</TabsTrigger>
@@ -74,14 +87,15 @@ export function ConversationPage() {
                   className="font-mono text-[13px] leading-[18px]"
                 />
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button onClick={() => check.mutate({ dealId, transcript })} disabled={!canRunText || check.isPending}>
+                  <Button onClick={() => check.mutate({ dealId, transcript, consent })} disabled={!canRunText || check.isPending}>
                     {check.isPending ? 'Checking…' : 'Check the conversation'}
                   </Button>
                   <Button variant="outline" onClick={() => setTranscript(SAMPLE)} disabled={check.isPending}>
                     Use the sample
                   </Button>
                   <span className="text-[13px] leading-[18px] text-text-muted">
-                    Speaker labels like <code className="font-mono">F&amp;I:</code> are used when they are there.
+                    Speaker labels like <code className="font-mono">F&amp;I:</code> and times like <code className="font-mono">[01:06]</code> are used
+                    when they are there.
                   </span>
                 </div>
               </TabsContent>
@@ -104,7 +118,7 @@ export function ConversationPage() {
                   />
                 </label>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button onClick={() => file && check.mutate({ dealId, file })} disabled={!canRunAudio || check.isPending}>
+                  <Button onClick={() => file && check.mutate({ dealId, file, consent })} disabled={!canRunAudio || check.isPending}>
                     {check.isPending ? 'Transcribing…' : 'Transcribe and check'}
                   </Button>
                   <span className="text-[13px] leading-[18px] text-text-muted">
@@ -133,6 +147,20 @@ export function ConversationPage() {
 
         {result && (
           <>
+            {result.recording.consent_confirmed ? (
+              <p role="note" className="flex items-center gap-2 rounded-md border border-sev-low/30 bg-sev-low/10 px-3 py-2 text-[13px] leading-[18px] text-text">
+                <ShieldCheck className="size-4 shrink-0 text-sev-low" aria-hidden="true" />
+                <span>
+                  <span className="font-medium">Recorded with all-party consent</span>
+                  <span className="text-text-muted"> · confirmed by {result.recording.created_by_name ?? 'you'} when the check was run</span>
+                </span>
+              </p>
+            ) : (
+              <p role="note" className="flex items-center gap-2 rounded-md border border-sev-medium/30 bg-sev-medium/10 px-3 py-2 text-[13px] leading-[18px] text-text">
+                <ShieldAlert className="size-4 shrink-0 text-sev-medium" aria-hidden="true" />
+                This check was run before DealTrace asked for all-party consent; confirm consent before relying on it.
+              </p>
+            )}
             <div className="grid gap-4 md:grid-cols-3">
               <StatCard
                 label="The record disagrees"

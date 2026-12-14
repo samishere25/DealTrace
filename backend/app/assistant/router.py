@@ -1,5 +1,5 @@
-"""POST /deals/{id}/agent-summary, POST and GET /deals/{id}/assistant/messages, GET /integrations/status (spec 12.4,
-13.1). Answers stream as server-sent events; the tools run on the read-only assistant role, and every exchange is saved
+"""POST /deals/{id}/agent-summary, POST and GET /deals/{id}/assistant/messages, POST and GET /assistant/messages (the
+group assistant, "Ask DealTrace"), GET /integrations/status (spec 12.4, 13.1). Answers stream as server-sent events; the tools run on the read-only assistant role, and every exchange is saved
 to assistant_threads and assistant_messages (through the app role)."""
 
 from __future__ import annotations
@@ -62,9 +62,8 @@ async def _deal_uuid(db: TenantDb, user: CurrentUser, deal_number: str) -> UUID:
     return deal_id
 
 
-async def _stream(
-    user: CurrentUser, deal_number: str, deal_uuid: UUID, question: str, thread_id: UUID | None
-) -> AsyncIterator[str]:
+async def _stream(user: CurrentUser, deal_number: str, deal_uuid: UUID | None, question: str, thread_id: UUID | None,
+                  scope: graph.Scope = graph.DEAL) -> AsyncIterator[str]:  # fmt: skip
     if user.dealer_group_id is None:
         raise ValidationFailed("The assistant needs a user that belongs to a dealer group.")
     group = user.dealer_group_id
@@ -72,12 +71,15 @@ async def _stream(
     ex = graph.Exchange()
     async with tenant_session(group, role="assistant") as ro:
         async for event in graph.answer(question, Ctx(ro, user, deal_number), graph.backend_from_settings(),
-                                        mode=settings.llm_cache_mode, exchange=ex):  # fmt: skip
+                                        mode=settings.llm_cache_mode, exchange=ex, scope=scope):  # fmt: skip
             yield event.sse()
     if ex.error:  # nothing was answered, so nothing is saved
         return
     async with tenant_session(group) as s:
         thread = await s.get(AssistantThread, thread_id) if thread_id else None
+        # A thread id from another user or another assistant starts a new thread instead of joining it.
+        if thread is not None and (thread.user_id != user.id or thread.deal_id != deal_uuid):
+            thread = None
         if thread is None:
             thread = AssistantThread(
                 id=new_id(), dealer_group_id=group, user_id=user.id, deal_id=deal_uuid, title=question[:120]
@@ -113,16 +115,32 @@ async def ask(deal_id: str, body: MessageIn, user: User, db: TenantDb) -> Stream
     return _sse(_stream(user, deal_id, deal_uuid, body.message, body.thread_id))
 
 
-@router.get("/deals/{deal_id}/assistant/messages", response_model=list[MessageOut], responses=RESP)
-async def history(deal_id: str, user: User, db: TenantDb) -> list[MessageOut]:
-    deal_uuid = await _deal_uuid(db, user, deal_id)
+async def _history(db: TenantDb, user: CurrentUser, deal_uuid: UUID | None) -> list[MessageOut]:
+    on_deal = AssistantThread.deal_id.is_(None) if deal_uuid is None else AssistantThread.deal_id == deal_uuid
     rows = (await db.execute(select(AssistantMessage, AssistantThread).join(AssistantThread, AssistantThread.id == AssistantMessage.thread_id)
-                             .where(AssistantThread.deal_id == deal_uuid, AssistantThread.user_id == user.id)
+                             .where(on_deal, AssistantThread.user_id == user.id)
                              .order_by(AssistantMessage.created_at))).tuples().all()  # fmt: skip
     if rows is None:
         raise NotFound("No messages.")
     return [MessageOut(id=str(m.id), thread_id=str(t.id), role=m.role, content=m.content, tool_name=m.tool_name, model=m.model,
                        latency_ms=m.latency_ms, created_at=m.created_at) for m, t in rows]  # fmt: skip
+
+
+@router.get("/deals/{deal_id}/assistant/messages", response_model=list[MessageOut], responses=RESP)
+async def history(deal_id: str, user: User, db: TenantDb) -> list[MessageOut]:
+    return await _history(db, user, await _deal_uuid(db, user, deal_id))
+
+
+@router.post("/assistant/messages", responses=RESP)
+async def ask_group(body: MessageIn, user: User) -> StreamingResponse:
+    """A question about everything the user can see (Ask DealTrace): the queue, rooftops, deals, rules and the law.
+    Streams `tool`, `token`, then `done`, like the deal assistant; read-only, it never acts."""
+    return _sse(_stream(user, "", None, body.message, body.thread_id, graph.GROUP))
+
+
+@router.get("/assistant/messages", response_model=list[MessageOut], responses=RESP)
+async def group_history(user: User, db: TenantDb) -> list[MessageOut]:
+    return await _history(db, user, None)
 
 
 @router.get("/integrations/status", response_model=IntegrationsOut, responses=RESP)

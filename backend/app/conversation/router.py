@@ -33,8 +33,9 @@ async def check_transcript(deal_id: str, body: CheckIn, user: Checker, db: Tenan
     The model extracts the claims and quotes them; every verdict is decided in code against the stored deal.
     """
     return await service.run_check(
-        db, user, deal_id, transcript=body.transcript, source="transcript", recorded_at=body.recorded_at
-    )
+        db, user, deal_id, transcript=body.transcript, source="transcript", recorded_at=body.recorded_at,
+        consent_confirmed=body.consent_confirmed,
+    )  # fmt: skip
 
 
 @router.post("/deals/{deal_id}/conversation/audio", response_model=CheckOut, responses=RESP)
@@ -44,8 +45,13 @@ async def check_audio(
     db: TenantDb,
     file: Annotated[UploadFile, File(description="The F&I room recording")],
     recorded_at: Annotated[datetime | None, Form()] = None,
+    consent_confirmed: Annotated[
+        bool, Form(description="Every party agreed to be recorded; required")
+    ] = False,
 ) -> CheckOut:
-    """Transcribe a recording with Groq Whisper and check it. The audio is never stored: only its SHA-256 is kept."""
+    """Transcribe a recording with Groq Whisper and check it. The audio is never stored: only its SHA-256 is kept.
+    Without all-party consent confirmed the audio is refused before it is read or sent anywhere."""
+    service.require_consent(consent_confirmed)
     data = await file.read()
     name = file.filename or "recording.m4a"
     transcribe.check_upload(name, data)
@@ -55,6 +61,7 @@ async def check_audio(
         transcript=spoken.text, source="audio", recorded_at=recorded_at,
         audio_sha256=spoken.audio_sha256, audio_filename=name, duration_s=spoken.duration_s,
         language=spoken.language, transcribe_model=spoken.model,
+        consent_confirmed=consent_confirmed, audio_segments=spoken.segments,
     )  # fmt: skip
 
 

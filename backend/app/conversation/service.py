@@ -11,6 +11,7 @@ import hashlib
 import re
 from collections import defaultdict
 from datetime import datetime
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
@@ -22,6 +23,7 @@ from app.audit import service as audit
 from app.auth.deps import CurrentUser
 from app.auth.models import User
 from app.conversation import claims as claim_extraction
+from app.conversation import timing
 from app.conversation.checks import Checked, check
 from app.conversation.models import ConversationClaim, ConversationRecording
 from app.conversation.schemas import CheckOut, ClaimOut, RecordingOut, RecordingSummary
@@ -65,8 +67,20 @@ async def _deal_state(session: AsyncSession, deal_id: UUID) -> tuple[dict[str, A
     return ctx.state, dict(ctx.computed)
 
 
+CONSENT_NEEDED = (
+    "Confirm that every party in the conversation agreed to be recorded. California needs the consent of everyone "
+    "in a confidential conversation before it is recorded, so DealTrace checks only consented recordings."
+)
+
+
+def require_consent(confirmed: bool) -> None:
+    if not confirmed:
+        raise ValidationFailed(CONSENT_NEEDED)
+
+
 def _claim_row(recording: ConversationRecording, result: Checked) -> ConversationClaim:
     c = result.claim
+    at = timing.time_at(recording.segments, c.quote_start)
     return ConversationClaim(
         id=new_id(),
         recording_id=recording.id,
@@ -75,6 +89,7 @@ def _claim_row(recording: ConversationRecording, result: Checked) -> Conversatio
         speaker=c.speaker,
         quote=c.quote,
         quote_start=c.quote_start,
+        quote_time_s=Decimal(str(at)) if at is not None else None,
         subject=c.subject,
         spoken_value=c.spoken_value,
         record_value=result.record_value,
@@ -102,8 +117,11 @@ async def run_check(
     duration_s: float | None = None,
     language: str | None = None,
     transcribe_model: str | None = None,
+    consent_confirmed: bool = False,
+    audio_segments: list[dict[str, object]] | None = None,
 ) -> CheckOut:
-    """Check one conversation against one deal and store what was found."""
+    """Check one conversation against one deal and store what was found. Needs all-party consent confirmed."""
+    require_consent(consent_confirmed)
     _, deal = await visible_deal(session, user, deal_number)
     text = transcript.strip()
     if len(text) < 20:
@@ -132,6 +150,10 @@ async def run_check(
         transcribe_model=transcribe_model,
         claims_model=model_used,
         recorded_at=recorded_at,
+        consent_confirmed=True,
+        segments=timing.whisper_segments(audio_segments, text)
+        if source == "audio"
+        else timing.stamped_segments(text),
         created_by=user.id,
     )
     session.add(recording)
@@ -156,6 +178,7 @@ async def run_check(
                 "audio_sha256": audio_sha256,
                 "claims": len(rows),
                 "contradicted": contradicted,
+                "consent_confirmed": True,
             },
         ),
     )
@@ -171,6 +194,7 @@ def _claim_out(row: ConversationClaim) -> ClaimOut:
         speaker=row.speaker,
         quote=row.quote,
         quote_start=row.quote_start,
+        quote_time_s=float(row.quote_time_s) if row.quote_time_s is not None else None,
         subject=row.subject,
         spoken_value=row.spoken_value,
         record_value=row.record_value,
@@ -208,6 +232,8 @@ def _out(
             recorded_at=recording.recorded_at,
             created_at=recording.created_at,
             created_by_name=who,
+            consent_confirmed=recording.consent_confirmed,
+            timed=bool(recording.segments),
         ),
         claims=claims,
         contradicted=sum(1 for c in claims if c.verdict == "contradicted"),

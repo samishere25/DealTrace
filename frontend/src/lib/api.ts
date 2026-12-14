@@ -540,17 +540,23 @@ export type AssistantEvent =
  * backend with read-only tools; each exchange is saved to the deal's assistant thread. When the model cannot answer
  * the stream ends with an `error` event, which rejects with its message (there is no substitute answer).
  */
+/**
+ * Streams one assistant answer. With a deal id: the deal's case summary (question null) or a follow-up. With a null
+ * deal id: Ask DealTrace, the group assistant, which answers about everything the user can see.
+ */
 export async function streamAssistant(
-  dealId: string,
+  dealId: string | null,
   question: string | null,
   threadId: string | null,
   onEvent: (event: AssistantEvent) => void,
   signal?: AbortSignal,
 ): Promise<void> {
   const path =
-    question === null
-      ? `/deals/${encodeURIComponent(dealId)}/agent-summary`
-      : `/deals/${encodeURIComponent(dealId)}/assistant/messages`
+    dealId === null
+      ? '/assistant/messages'
+      : question === null
+        ? `/deals/${encodeURIComponent(dealId)}/agent-summary`
+        : `/deals/${encodeURIComponent(dealId)}/assistant/messages`
   const body = question === null ? {} : { message: question, thread_id: threadId }
   let failure: string | null = null
   await postStream(
@@ -923,17 +929,19 @@ export function replayRulebook(input: TimeMachineInput): Promise<TimeMachineResu
 /* ---------------- F&I conversation checker ---------------- */
 
 /** Checks a pasted transcript against one deal's record. */
-export function checkConversation(dealId: string, transcript: string, recordedAt?: string): Promise<ConversationCheck> {
+export function checkConversation(dealId: string, transcript: string, consent: boolean, recordedAt?: string): Promise<ConversationCheck> {
   return post<ConversationCheck>(`/deals/${encodeURIComponent(dealId)}/conversation`, {
     transcript,
     recorded_at: recordedAt ?? null,
+    consent_confirmed: consent,
   })
 }
 
 /** Transcribes a recording and checks it. The audio is never stored: only its SHA-256 is kept. */
-export function checkConversationAudio(dealId: string, file: File, recordedAt?: string): Promise<ConversationCheck> {
+export function checkConversationAudio(dealId: string, file: File, consent: boolean, recordedAt?: string): Promise<ConversationCheck> {
   const form = new FormData()
   form.append('file', file)
+  form.append('consent_confirmed', consent ? 'true' : 'false')
   if (recordedAt) form.append('recorded_at', recordedAt)
   return postForm<ConversationCheck>(`/deals/${encodeURIComponent(dealId)}/conversation/audio`, form)
 }
@@ -946,7 +954,15 @@ export function getConversation(recordingId: string): Promise<ConversationCheck>
   return get<ConversationCheck>(`/conversations/${encodeURIComponent(recordingId)}`)
 }
 
+/* ---------------- Agent guardrail ---------------- */
+
+/** The scripted F&I agent on one deal: it adds an oil-change plan, DealTrace blocks it, it removes it, DealTrace allows. */
+export function runAgentDemo(dealId: string): Promise<G.DemoOut> {
+  return post<G.DemoOut>('/agent/demo', { deal_id: dealId.trim() })
+}
+
 export const api = {
+  runAgentDemo,
   me,
   users,
   providers,

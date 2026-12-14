@@ -228,3 +228,40 @@ def test_the_transcript_hash_changes_when_a_word_changes() -> None:
     after = service.transcript_sha(TRANSCRIPT.replace("499", "549"))
     assert before != after
     assert len(before) == 64
+
+
+def test_stamps_in_a_pasted_transcript_give_each_line_its_time() -> None:
+    from app.conversation import timing
+
+    text = "[00:05] Jordan: Hello.\nCustomer (1:02:15): OK.\n02:40 - Jordan: the payment is 4:15 now.\nNo stamp 3:00 here."
+    segments = timing.stamped_segments(text)
+    assert segments is not None and [s["start"] for s in segments] == [5.0, 3735.0, 160.0]
+    assert timing.time_at(segments, text.find("payment")) == 160.0
+    assert timing.time_at(segments, text.find("Hello")) == 5.0
+    assert timing.stamped_segments("Jordan: no times at all.\nCustomer: none.") is None
+    assert (timing.clock(135), timing.clock(3735)) == ("02:15", "1:02:15")
+
+
+def test_whisper_segments_are_placed_in_the_transcript() -> None:
+    from app.conversation import timing
+
+    text = "Hello there. This warranty is required for the loan."
+    raw = [
+        {"start": 0, "end": 2.5, "text": " Hello there."},
+        {"start": 2.5, "end": 6, "text": " This warranty is required for the loan."},
+    ]
+    segments = timing.whisper_segments(raw, text)
+    assert segments == [
+        {"start": 0.0, "end": 2.5, "char_start": 0},
+        {"start": 2.5, "end": 6.0, "char_start": 13},
+    ]
+    assert timing.time_at(segments, text.find("required")) == 2.5
+    assert timing.whisper_segments(None, text) is None and timing.time_at(None, 4) is None
+
+
+def test_a_check_without_all_party_consent_is_refused() -> None:
+    from app.core.errors import ValidationFailed
+
+    with pytest.raises(ValidationFailed, match="agreed to be recorded"):
+        service.require_consent(False)
+    service.require_consent(True)

@@ -72,7 +72,9 @@ review recommended"**. DealTrace flags; a reviewer decides.
 | 18 | Evidence pack export and verification | Deal → **Export evidence pack**, `/evidence/verify` |
 | 19 | Customer QR page | Deal → **Customer QR**, public `/t/:token` |
 | 20 | **Law time machine**: move the rulebook to any date and replay stored deals against it | `/tools/time-machine` |
-| 21 | **F&I conversation check**: what was said in the F&I room, against what the deal records | `/tools/conversation` |
+| 21 | **F&I conversation check**: what was said in the F&I room, against what the deal records; all-party consent confirmed first, each statement timed (mm:ss) | `/tools/conversation` |
+| 22 | **Ask DealTrace**: a group-wide assistant with questions for each role; answers link every finding and deal it names | Top bar on every page, Dashboard card |
+| 23 | **Agent guardrail**: AI agents call the pre-sign check (API key or MCP tool `dealtrace_precheck`) before offering a menu; block with the cited law, every check in the audit chain | `/tools/agent-guard` |
 
 Plus sign-in with roles, settings, notifications and a command palette (**Ctrl/Cmd+K**).
 

@@ -6,10 +6,11 @@ recognised again. A voice recording is personal data and the checker does not ne
 
 from __future__ import annotations
 
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import CHAR, ForeignKey, Integer, Numeric, Text
+from sqlalchemy import CHAR, Boolean, ForeignKey, Integer, Numeric, Text, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -35,6 +36,12 @@ class ConversationRecording(Base):
     claims_model: Mapped[str | None] = mapped_column(Text)
     error: Mapped[str | None] = mapped_column(Text)
     recorded_at: Mapped[TZ | None]
+    consent_confirmed: Mapped[bool] = mapped_column(
+        Boolean, server_default=text("false")
+    )  # all parties agreed (0022)
+    segments: Mapped[list[dict[str, Any]] | None] = mapped_column(
+        JSONB
+    )  # timed segments (0022, app/conversation/timing.py)
     created_by: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
     created_at: Mapped[CreatedAt]
 
@@ -55,6 +62,7 @@ class ConversationClaim(Base):
     speaker: Mapped[str] = mapped_column(Text)  # fi_manager | customer | unknown
     quote: Mapped[str] = mapped_column(Text)
     quote_start: Mapped[int | None] = mapped_column(Integer)
+    quote_time_s: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))  # seconds into the recording (0022)
     subject: Mapped[str | None] = mapped_column(Text)  # the add-on or field the claim is about
     spoken_value: Mapped[str | None] = mapped_column(Text)
     record_value: Mapped[str | None] = mapped_column(Text)

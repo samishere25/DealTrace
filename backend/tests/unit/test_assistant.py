@@ -48,7 +48,9 @@ class StubBackend:
         self.texts = texts
         self.rephrased = 0
 
-    async def run(self, system: str, question: str, call_tool: graph.CallTool) -> graph.AgentResult:
+    async def run(
+        self, system: str, question: str, call_tool: graph.CallTool, tools: Any = ()
+    ) -> graph.AgentResult:
         assert "DT-10482" in system and "Policy check" in system
         await call_tool("get_timeline", {})
         await call_tool("get_findings", {})
@@ -108,7 +110,9 @@ def test_banned_words_are_rephrased_once_then_the_turn_fails() -> None:
 
 
 class FailingBackend(StubBackend):
-    async def run(self, system: str, question: str, call_tool: graph.CallTool) -> graph.AgentResult:
+    async def run(
+        self, system: str, question: str, call_tool: graph.CallTool, tools: Any = ()
+    ) -> graph.AgentResult:
         await call_tool("get_findings", {})
         raise graph.Unavailable("ClientError: 429 RESOURCE_EXHAUSTED")
 
@@ -172,7 +176,7 @@ def test_tools_expose_their_parameters_to_the_model() -> None:
     async def call_tool(name: str, args: dict[str, Any]) -> str:
         return "[]"
 
-    by_name = {t.name: t for t in backend._tools(call_tool)}
+    by_name = {t.name: t for t in backend._tools(call_tool, tools.TOOLS)}
     assert set(by_name["get_finding_evidence"].args) == {"finding_id"}
     assert set(by_name["lookup_rule"].args) == {"rule_key"} and set(by_name["search_law_sections"].args) == {
         "query"
@@ -202,7 +206,9 @@ def test_parallel_tool_calls_run_one_at_a_time(monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setitem(tools.BY_NAME, "get_deal", Tool("get_deal", "Reading deal", slow, ""))
 
     class Parallel(StubBackend):
-        async def run(self, system: str, question: str, call_tool: graph.CallTool) -> graph.AgentResult:
+        async def run(
+            self, system: str, question: str, call_tool: graph.CallTool, tools: Any = ()
+        ) -> graph.AgentResult:
             await asyncio.gather(*(call_tool("get_deal", {}) for _ in range(4)))
             return graph.AgentResult("Done.", self.model)
 
@@ -245,3 +251,70 @@ def test_demo_questions_match_the_panel() -> None:
         )
         chips = re.findall(r"'([^']+)'", line)
         assert chips and set(chips) <= {q.question for q in questions if q.deal == "DT-10482"}
+
+
+def test_group_assistant_has_its_own_prompt_tools_and_cache(tmp_path: Any) -> None:
+    """Ask DealTrace: the group prompt names the user and their roles, the model is offered the group tools only, a
+    deal-only tool is refused, and answers are cached per user under their own prefix."""
+    from dataclasses import replace
+    from types import SimpleNamespace
+    from uuid import uuid4
+
+    from app.assistant import group_tools
+
+    async def basis(ctx: Ctx) -> str:
+        return "[]"
+
+    async def overview(ctx: Ctx, **kwargs: Any) -> str:
+        return json.dumps({"now": {"open_findings": 3}})
+
+    by_name = dict(group_tools.GROUP_BY_NAME)
+    by_name["get_overview"] = Tool("get_overview", "Reading the dashboard", overview, "")
+    scope = replace(graph.GROUP, basis=basis, by_name=by_name)
+    seen: dict[str, Any] = {}
+
+    class Group(StubBackend):
+        async def run(
+            self, system: str, question: str, call_tool: graph.CallTool, tools: Any = ()
+        ) -> graph.AgentResult:
+            seen["system"], seen["tools"] = system, [t.name for t in tools]
+            seen["overview"] = await call_tool("get_overview", {})
+            seen["deal_only"] = await call_tool("get_timeline", {})
+            return graph.AgentResult("There are 3 open findings [F-2291] on [DT-10482].", self.model)
+
+    def ask(user: Any) -> tuple[list[graph.Event], graph.Exchange]:
+        ex = graph.Exchange()
+
+        async def go() -> list[graph.Event]:
+            ctx = Ctx(None, user, "")  # type: ignore[arg-type]
+            return [e async for e in graph.answer("How many open findings?", ctx, Group([]), mode="readwrite",
+                                                  exchange=ex, scope=scope)]  # fmt: skip
+
+        return asyncio.run(go()), ex
+
+    priya = SimpleNamespace(id=uuid4(), display_name="Priya Shah", roles={"compliance_officer"})
+    events, ex = ask(priya)
+    assert events[0].kind == "tool" and events[0].data["label"] == "Reading the dashboard"
+    assert events[-1].kind == "done" and ex.source == "live"
+    assert "Priya Shah (Compliance Officer)" in seen["system"] and "Ask DealTrace" in seen["system"]
+    assert seen["tools"] == [t.name for t in group_tools.GROUP_TOOLS] and "get_timeline" not in seen["tools"]
+    assert json.loads(seen["overview"])["now"]["open_findings"] == 3
+    assert json.loads(seen["deal_only"]) == {"error": "no tool get_timeline"}
+    assert len(list(tmp_path.glob("assistant-group-*.json"))) == 1
+    _, again = ask(priya)
+    assert again.source == "cached"
+    _, other = ask(SimpleNamespace(id=uuid4(), display_name="Marcus Reed", roles={"auditor"}))
+    assert other.source == "live" and len(list(tmp_path.glob("assistant-group-*.json"))) == 2
+
+
+def test_group_routes_and_labels() -> None:
+    from app.assistant import group_tools
+    from app.main import create_app
+
+    paths = create_app().openapi()["paths"]
+    assert {"get", "post"} <= set(paths["/api/v1/assistant/messages"])
+    assert group_tools.group_label("get_finding", {"finding_id": "F-2291"}) == "Reading F-2291"
+    assert group_tools.group_label("get_deal_summary", {"deal_number": "DT-10482"}) == "Reading DT-10482"
+    assert len(group_tools.GROUP_TOOLS) == 8
+    text = graph.group_system_prompt("Dana Kim", ["legal_reviewer"])
+    assert "Dana Kim (Legal Reviewer)" in text and 'Never say "fraud" or "illegal"' in text

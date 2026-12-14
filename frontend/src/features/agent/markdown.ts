@@ -8,12 +8,13 @@ export type Citation =
   | { kind: 'event'; id: string }
   | { kind: 'rule'; id: string }
   | { kind: 'version'; version: number }
+  | { kind: 'deal'; id: string }
 
 export type Inline = { kind: 'text'; text: string } | { kind: 'bold'; text: string } | { kind: 'cite'; cite: Citation; raw: string }
 
 export type Block = { kind: 'heading'; text: string } | { kind: 'paragraph'; inline: Inline[] } | { kind: 'list'; items: Inline[][] }
 
-const INLINE = /\*\*(.+?)\*\*|\[(F-\d+)\]|\[event (E-\d+|\d+)\]|\[rule ([A-Z0-9][A-Z0-9._-]*)(?: v\d+)?\]|\[v(\d+)\]|\b(F-\d{3,})\b/g
+const INLINE = /\*\*(.+?)\*\*|\[(F-\d+)\]|\[event (E-\d+|\d+)\]|\[rule ([A-Z0-9][A-Z0-9._-]*)(?: v\d+)?\]|\[v(\d+)\]|\b(F-\d{3,})\b|\[(DT-\d+)\]|\b(DT-\d{4,})\b/g
 
 export function parseInline(text: string): Inline[] {
   const out: Inline[] = []
@@ -27,6 +28,8 @@ export function parseInline(text: string): Inline[] {
     else if (m[4]) out.push({ kind: 'cite', cite: { kind: 'rule', id: m[4] }, raw: m[0] })
     else if (m[5]) out.push({ kind: 'cite', cite: { kind: 'version', version: Number(m[5]) }, raw: m[0] })
     else if (m[6]) out.push({ kind: 'cite', cite: { kind: 'finding', id: m[6] }, raw: m[0] })
+    else if (m[7]) out.push({ kind: 'cite', cite: { kind: 'deal', id: m[7] }, raw: m[0] })
+    else if (m[8]) out.push({ kind: 'cite', cite: { kind: 'deal', id: m[8] }, raw: m[0] })
     last = index + m[0].length
   }
   if (last < text.length) out.push({ kind: 'text', text: text.slice(last) })
@@ -58,16 +61,18 @@ export function parseBlocks(text: string): Block[] {
   return blocks
 }
 
-/** Where a citation points. */
-export function citationHref(cite: Citation, dealId: string): string {
+/** Where a citation points; null for an event or a version cited without a deal (Ask DealTrace, the group assistant). */
+export function citationHref(cite: Citation, dealId: string | null): string | null {
   switch (cite.kind) {
     case 'finding':
       return `/findings/${cite.id}`
+    case 'deal':
+      return `/deals/${cite.id}`
     case 'event':
-      return `/deals/${dealId}?tab=timeline#event-${/^\d+$/.test(cite.id) ? `seq-${cite.id}` : cite.id}`
+      return dealId ? `/deals/${dealId}?tab=timeline#event-${/^\d+$/.test(cite.id) ? `seq-${cite.id}` : cite.id}` : null
     case 'rule':
       return `/rules/${cite.id}/blast-radius`
     case 'version':
-      return `/deals/${dealId}?tab=timeline&v=${cite.version}`
+      return dealId ? `/deals/${dealId}?tab=timeline&v=${cite.version}` : null
   }
 }

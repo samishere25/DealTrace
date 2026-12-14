@@ -14,7 +14,8 @@ import type { DecisionAction } from '@/types'
 
 interface Props {
   message: AssistantMessage
-  dealId: string
+  /** Null in Ask DealTrace (the group assistant). */
+  dealId: string | null
   /** Suggested-action buttons, shown under the case summary once it has finished. */
   targets: SuggestedActionTarget[]
   onNavigate: () => void

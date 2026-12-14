@@ -1,8 +1,9 @@
-import { CircleHelp, Quote, TriangleAlert, Check } from 'lucide-react'
+import { CircleHelp, Clock, Quote, TriangleAlert, Check } from 'lucide-react'
 
 import { PolicyBadge } from '@/components/common/PolicyBadge'
 import { SeverityBadge } from '@/components/common/SeverityBadge'
 import { Link } from 'react-router'
+import { clockTime } from '@/features/conversation/time'
 import type { ClaimVerdict, SpokenClaim } from '@/types'
 
 const VERDICT: Record<ClaimVerdict, { label: string; icon: typeof Check; classes: string; border: string }> = {
@@ -37,7 +38,15 @@ export function ClaimCard({ claim }: { claim: SpokenClaim }) {
         {claim.verdict === 'contradicted' && <SeverityBadge severity={claim.severity} />}
         <PolicyBadge lane={claim.lane} />
         <span className="font-mono text-[11px] leading-4 text-text-muted">{claim.claim_type}</span>
-        <span className="ml-auto text-[13px] leading-[18px] text-text-muted">{SPEAKER[claim.speaker] ?? claim.speaker}</span>
+        <span className="ml-auto flex items-center gap-2 text-[13px] leading-[18px] text-text-muted">
+          {claim.quote_time_s !== null && (
+            <span className="inline-flex items-center gap-1 font-mono text-xs" title="When it was said, from the start of the recording">
+              <Clock className="size-3" aria-hidden="true" />
+              {clockTime(claim.quote_time_s)}
+            </span>
+          )}
+          {SPEAKER[claim.speaker] ?? claim.speaker}
+        </span>
       </div>
 
       <blockquote className="mt-3 flex gap-2 border-l-2 pl-3 text-[15px] leading-6">

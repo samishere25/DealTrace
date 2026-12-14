@@ -1,4 +1,5 @@
 import {
+  Bot,
   Car,
   ChartScatter,
   DatabaseZap,
@@ -60,6 +61,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: 'Live sandbox', to: '/tools/sandbox', icon: FlaskConical, match: ['/tools/sandbox'] },
       { label: 'Law time machine', to: '/tools/time-machine', icon: History, match: ['/tools/time-machine'] },
       { label: 'Conversation check', to: '/tools/conversation', icon: Mic, match: ['/tools/conversation'] },
+      { label: 'Agent guardrail', to: '/tools/agent-guard', icon: Bot, match: ['/tools/agent-guard'] },
       { label: 'Synthetic data', to: '/tools/synthetic', icon: DatabaseZap, match: ['/tools/synthetic'] },
     ],
   },

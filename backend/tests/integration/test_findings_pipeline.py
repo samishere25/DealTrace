@@ -268,7 +268,7 @@ def test_every_assistant_tool_runs_on_the_read_only_role(world: dict[str, Any]) 
                 model = "probe"
 
                 async def run(
-                    self, system: str, question: str, call_tool: graph.CallTool
+                    self, system: str, question: str, call_tool: graph.CallTool, tools: Any = ()
                 ) -> graph.AgentResult:
                     backend_calls.append(
                         await call_tool("get_finding_evidence", {"finding_id": "F-0", "bad": 1})
@@ -290,3 +290,53 @@ def test_every_assistant_tool_runs_on_the_read_only_role(world: dict[str, Any]) 
     errors = {name: r for name, r in out.items() if isinstance(r, dict) and "error" in r}
     assert errors == {}, errors
     assert out["get_deal"]["id"] == "DT-10482" and out["get_timeline"]
+
+
+def test_every_group_assistant_tool_runs_on_the_read_only_role(world: dict[str, Any]) -> None:
+    """Ask DealTrace's eight tools on the dealtrace_assistant role: no permission error, the hero deal's findings are
+    found group-wide, and an F&I manager of another rooftop sees none of them."""
+    import json
+
+    from app.assistant import group_tools, tools
+    from app.core.db import new_id, tenant_session
+
+    async def run() -> dict[str, Any]:
+        officer = _user(world, "officer", "compliance_officer")
+        out: dict[str, Any] = {}
+        async with tenant_session(world["group"], role="assistant") as ro:
+            ctx = tools.Ctx(ro, officer, "")
+            found = json.loads(await group_tools.search_findings(ctx, status="all"))
+            fid = found["findings"][0]["id"]
+            key = json.loads(await tools.get_findings(tools.Ctx(ro, officer, "DT-10482")))[0]["rule_key"]
+            args = {
+                "search_findings": {"status": "all", "rooftop": "San Jose (pipeline)"},
+                "get_deal_summary": {"deal_number": "dt-10482"},
+                "get_finding": {"finding_id": fid},
+                "lookup_rule": {"rule_key": key},
+                "get_rule_citations": {"rule_key": key},
+                "search_law_sections": {"query": "add-on"},
+            }
+            for t in group_tools.GROUP_TOOLS:
+                async with ro.begin_nested():
+                    out[t.name] = json.loads(await t.fn(ctx, **args.get(t.name, {})))
+            outsider = CurrentUser(id=new_id(), dealer_group_id=world["group"], email="fi@x", display_name="fi",
+                                   grants=(("fi_manager", new_id()),))  # fmt: skip
+            octx = tools.Ctx(ro, outsider, "")
+            out["outsider"] = json.loads(await group_tools.search_findings(octx, status="all"))
+            out["outsider_finding"] = json.loads(await group_tools.get_finding(octx, fid))
+            out["no_rooftop"] = json.loads(await group_tools.search_findings(ctx, rooftop="Nowhere Motors"))
+        return out
+
+    out = asyncio.run(run())
+    from app.assistant.group_tools import GROUP_TOOLS
+
+    named = {t.name for t in GROUP_TOOLS}
+    errors = {n: r for n, r in out.items() if n in named and isinstance(r, dict) and "error" in r}
+    assert errors == {}, errors
+    # The dashboard counts findings up to the deals' last day; here the findings are created after it, so only the shape.
+    assert {"open_findings", "refund_exposure"} <= set(out["get_overview"]["now"])
+    assert out["search_findings"]["total_matching"] >= 1
+    assert all(f["deal"] == "DT-10482" for f in out["search_findings"]["findings"])
+    assert out["get_deal_summary"]["id"] == "DT-10482" and out["get_finding"]["evidence"]
+    assert out["outsider"]["total_matching"] == 0 and "error" in out["outsider_finding"]
+    assert out["no_rooftop"] == {"error": "no rooftop named Nowhere Motors"}

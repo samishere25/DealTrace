@@ -17,19 +17,22 @@ import json
 import re
 import time
 import typing
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol
 
 import structlog
 from pydantic import BaseModel, create_model
 
-from app.assistant.tools import BY_NAME, TOOLS, Ctx, label_for
+from app.assistant.group_tools import GROUP_BY_NAME, GROUP_TOOLS, group_label, my_work
+from app.assistant.group_tools import get_overview as group_overview
+from app.assistant.tools import BY_NAME, TOOLS, Ctx, Tool, label_for
 from app.core.otel import span
 from app.regwatch import llm
 
 log = structlog.get_logger(__name__)
 PROMPT = "assistant_v1"
+GROUP_PROMPT = "assistant_group_v1"
 BANNED = re.compile(r"\b(fraud\w*|illegal\w*)\b", re.IGNORECASE)
 SUMMARY_QUESTION = "Write the case summary for this deal."
 RECURSION_LIMIT = 40  # model and tool steps in one turn
@@ -65,7 +68,9 @@ class AgentResult:
 class Backend(Protocol):
     model: str
 
-    async def run(self, system: str, question: str, call_tool: CallTool) -> AgentResult: ...
+    async def run(
+        self, system: str, question: str, call_tool: CallTool, tools: Sequence[Tool]
+    ) -> AgentResult: ...
 
     async def rephrase(self, system: str, text: str) -> AgentResult: ...
 
@@ -93,7 +98,7 @@ class LangGraphBackend:
             for k in keys
         ]
 
-    def _tools(self, call_tool: CallTool) -> list[Any]:
+    def _tools(self, call_tool: CallTool, tools: Sequence[Tool]) -> list[Any]:
         from langchain_core.tools import StructuredTool
 
         def make(t: Any) -> Any:
@@ -104,13 +109,15 @@ class LangGraphBackend:
                 coroutine=run, name=t.name, description=t.description, args_schema=args_model(t.name, t.fn)
             )
 
-        return [make(t) for t in TOOLS]
+        return [make(t) for t in tools]
 
-    async def run(self, system: str, question: str, call_tool: CallTool) -> AgentResult:
+    async def run(
+        self, system: str, question: str, call_tool: CallTool, tools: Sequence[Tool]
+    ) -> AgentResult:
         from langgraph.prebuilt import create_react_agent
 
         async def turn(i: int) -> Any:
-            agent = create_react_agent(self._llms[i], self._tools(call_tool), prompt=system)
+            agent = create_react_agent(self._llms[i], self._tools(call_tool, tools), prompt=system)
             for attempt in range(2):
                 try:
                     return await agent.ainvoke(
@@ -187,6 +194,47 @@ def system_prompt(deal_id: str) -> str:
     return text.replace("{{deal_id}}", deal_id)
 
 
+def roles_text(roles: Sequence[str]) -> str:
+    from app.auth.schemas import ROLE_LABELS
+
+    return ", ".join(ROLE_LABELS.get(r, r.replace("_", " ")) for r in sorted(roles)) or "no role"
+
+
+def group_system_prompt(name: str, roles: Sequence[str]) -> str:
+    text, _ = llm.prompt(GROUP_PROMPT)
+    return text.replace("{{user_name}}", name).replace("{{roles}}", roles_text(roles))
+
+
+@dataclass(frozen=True)
+class Scope:
+    """What one assistant can see: its prompt, its tools, and the facts whose change makes a cached answer stale."""
+
+    prompt: str
+    tools: Sequence[Tool]
+    by_name: dict[str, Tool]
+    label: Callable[[str, dict[str, Any] | None], str]
+    cache_prefix: str
+    system: Callable[[Ctx], str]
+    scope_id: Callable[[Ctx], str]
+    basis: Callable[[Ctx], Awaitable[str]]
+
+
+async def _deal_basis(ctx: Ctx) -> str:
+    return await BY_NAME["get_findings"].fn(ctx)
+
+
+async def _group_basis(ctx: Ctx) -> str:
+    return await group_overview(ctx) + await my_work(ctx)
+
+
+DEAL = Scope(PROMPT, TOOLS, BY_NAME, label_for, "assistant", lambda c: system_prompt(c.deal_id), lambda c: c.deal_id,
+             _deal_basis)  # fmt: skip
+# One user's answers are their own: the key names the user and their roles, and the basis is what they can see.
+GROUP = Scope(GROUP_PROMPT, GROUP_TOOLS, GROUP_BY_NAME, group_label, "assistant-group",
+              lambda c: group_system_prompt(c.user.display_name, sorted(c.user.roles)),
+              lambda c: f"group:{c.user.id}:{','.join(sorted(c.user.roles))}", _group_basis)  # fmt: skip
+
+
 def tidy(text: str) -> str:
     """Citations in the form the panel links: plain hyphens in F- and DT- ids, no zero-width characters, square
     brackets instead of 【】, no bold around an id, and "[F-2292; rule X]" written as "[F-2292] (rule X)"."""
@@ -227,15 +275,15 @@ class Exchange:
     latency_ms: int = 0
 
 
-def cache_key(model: str, deal_id: str, question: str, findings_json: str) -> str:
-    _, prompt_sha = llm.prompt(PROMPT)
+def cache_key(model: str, deal_id: str, question: str, findings_json: str, prompt: str = PROMPT) -> str:
+    _, prompt_sha = llm.prompt(prompt)
     return hashlib.sha256(
         json.dumps([model, prompt_sha, deal_id, question, findings_json]).encode()
     ).hexdigest()
 
 
 async def answer(question: str, ctx: Ctx, backend: Backend | None, *, mode: llm.CacheMode,
-                 exchange: Exchange | None = None) -> AsyncIterator[Event]:  # fmt: skip
+                 exchange: Exchange | None = None, scope: Scope = DEAL) -> AsyncIterator[Event]:  # fmt: skip
     """Stream one answer. `exchange` is filled for the caller to save."""
     ex = exchange or Exchange()
     t0 = time.monotonic()
@@ -244,10 +292,10 @@ async def answer(question: str, ctx: Ctx, backend: Backend | None, *, mode: llm.
     one_at_a_time = asyncio.Lock()
 
     async def call_tool(name: str, args: dict[str, Any]) -> str:
-        tool = BY_NAME.get(name)
+        tool = scope.by_name.get(name)
         if tool is None:
             return json.dumps({"error": f"no tool {name}"})
-        await queue.put(Event("tool", {"name": name, "label": label_for(name, args)}))
+        await queue.put(Event("tool", {"name": name, "label": scope.label(name, args)}))
         ex.tools_used.append(name)
         try:
             async with one_at_a_time:
@@ -262,13 +310,12 @@ async def answer(question: str, ctx: Ctx, backend: Backend | None, *, mode: llm.
         return result
 
     async def produce() -> None:
-        system = system_prompt(ctx.deal_id)
-        findings_json = await BY_NAME["get_findings"].fn(ctx)
+        system = scope.system(ctx)
+        basis = await scope.basis(ctx)
         # The configured model names the cache entry even without a key, so read mode needs no key and no client.
-        key = cache_key(
-            backend.model if backend else configured_model(), ctx.deal_id, question, findings_json
-        )
-        path = llm.CACHE_DIR / f"assistant-{key}.json"
+        key = cache_key(backend.model if backend else configured_model(), scope.scope_id(ctx), question, basis,
+                        scope.prompt)  # fmt: skip
+        path = llm.CACHE_DIR / f"{scope.cache_prefix}-{key}.json"
         if mode in ("read", "readwrite") and path.exists():
             cached = json.loads(path.read_text(encoding="utf-8"))
             ex.text, ex.source, ex.model = cached["text"], "cached", cached.get("model", "cached")
@@ -280,7 +327,7 @@ async def answer(question: str, ctx: Ctx, backend: Backend | None, *, mode: llm.
             ex.error = "The review assistant needs GROQ_API_KEY in backend/.env."
             return
         try:
-            res = await backend.run(system, question, call_tool)
+            res = await backend.run(system, question, call_tool, scope.tools)
             if res.text.strip() == OUT_OF_STEPS:
                 raise Unavailable(f"the model used all {RECURSION_LIMIT} steps without an answer")
             if has_banned(res.text):

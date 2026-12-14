@@ -8,6 +8,7 @@ import { PageHeader } from '@/components/common/PageHeader'
 import { SectionCard } from '@/components/common/SectionCard'
 import { StatCard } from '@/components/common/StatCard'
 import { ActivityFeed } from '@/features/dashboard/components/ActivityFeed'
+import { AskDealTraceCard } from '@/features/dashboard/components/AskDealTraceCard'
 import { ExposureByRooftopChart, FindingsByTypeChart, FindingsPerDayChart } from '@/features/dashboard/components/Charts'
 import { NeedsAttention } from '@/features/dashboard/components/NeedsAttention'
 import { DashboardSkeleton } from '@/features/dashboard/DashboardSkeleton'
@@ -56,6 +57,8 @@ export function DashboardPage() {
               />
             ))}
           </div>
+
+          <AskDealTraceCard />
 
           <div className="grid gap-4 xl:grid-cols-3">
             <SectionCard

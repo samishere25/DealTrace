@@ -33,10 +33,26 @@ class Transcript:
     duration_s: float | None
     audio_sha256: str
     cache_hit: bool = False
+    segments: list[dict[str, object]] | None = (
+        None  # Whisper's {start, end, text}; None for old cached transcripts
+    )
 
 
 def _as_float(value: object) -> float | None:
     return float(value) if isinstance(value, int | float | str) else None
+
+
+def _segments(raw: object) -> list[dict[str, object]] | None:
+    """Whisper's timed segments as plain {start, end, text} (the SDK gives dicts or objects)."""
+    if not isinstance(raw, list) or not raw:
+        return None
+    out: list[dict[str, object]] = []
+    for seg in raw:
+        get = seg.get if isinstance(seg, dict) else (lambda k, s=seg: getattr(s, k, None))
+        start = _as_float(get("start"))
+        if start is not None:
+            out.append({"start": start, "end": _as_float(get("end")), "text": str(get("text") or "")})
+    return out or None
 
 
 def audio_sha(data: bytes) -> str:
@@ -81,7 +97,7 @@ def transcribe(filename: str, data: bytes, *, mode: llm.CacheMode | None = None)
             text=str(hit.get("text", "")), model=str(hit.get("model", "")),
             language=str(hit["language"]) if hit.get("language") else None,
             duration_s=_as_float(hit.get("duration_s")),
-            audio_sha256=sha, cache_hit=True,
+            audio_sha256=sha, cache_hit=True, segments=_segments(hit.get("segments")),
         )  # fmt: skip
     if cache_mode == "read":
         raise llm.CacheMiss(
@@ -114,10 +130,12 @@ def transcribe(filename: str, data: bytes, *, mode: llm.CacheMode | None = None)
         )
     language = getattr(raw, "language", None)
     duration = getattr(raw, "duration", None)
+    segments = _segments(getattr(raw, "segments", None))
     payload: dict[str, object] = {
         "text": text, "model": model,
         "language": str(language) if language else None,
         "duration_s": float(duration) if duration is not None else None,
+        "segments": segments,
     }  # fmt: skip
     if cache_mode == "readwrite":
         _store(sha, payload)
@@ -126,7 +144,7 @@ def transcribe(filename: str, data: bytes, *, mode: llm.CacheMode | None = None)
         text=text, model=model,
         language=str(language) if language else None,
         duration_s=float(duration) if duration is not None else None,
-        audio_sha256=sha,
+        audio_sha256=sha, segments=segments,
     )  # fmt: skip
 
 

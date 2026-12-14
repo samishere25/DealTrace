@@ -32,6 +32,25 @@ export type ActivityItem = {
   href: string | null
 }
 
+export type AgentCheckIn = {
+  deal_id: string
+  menu?: DraftMenu_Input | null
+  agent?: string
+}
+
+export type AgentCheckOut = {
+  decision: "block" | "allow_with_warnings" | "allow"
+  deal_id: string
+  status: "red" | "amber" | "green"
+  reasons: (Reason)[]
+  figures: Figures
+  rules_checked: number
+  menu: DraftMenu_Output
+  audit_action?: string
+  audit_hash: string
+  agent: string
+}
+
 export type ApproveIn = {
   note?: string | null
 }
@@ -110,6 +129,7 @@ export type BlastRadiusOut = {
 export type Body_check_audio_api_v1_deals__deal_id__conversation_audio_post = {
   file: string
   recorded_at?: string | null
+  consent_confirmed?: boolean
 }
 
 export type BranchIn = {
@@ -144,6 +164,7 @@ export type ChainVerification = {
 export type CheckIn = {
   transcript: string
   recorded_at?: string | null
+  consent_confirmed?: boolean
 }
 
 export type CheckOut = {
@@ -180,6 +201,7 @@ export type ClaimOut = {
   speaker: "fi_manager" | "customer" | "unknown"
   quote: string
   quote_start: number | null
+  quote_time_s: number | null
   subject: string | null
   spoken_value: string | null
   record_value: string | null
@@ -202,6 +224,34 @@ export type ConflictOut = {
   other_version_no: number
   conflict_type: string
   explanation: string | null
+}
+
+export type Coverage_Input = {
+  max_benefit?: number | string | null
+  deductible?: number | string | null
+  description?: string | null
+  oil_changes?: boolean | null
+  vin_etching?: boolean | null
+  catalytic_converter_marking?: boolean | null
+  nitrogen_fill?: boolean | null
+  nitrogen_purity_pct?: number | string | null
+  voids_paint_warranty?: boolean | null
+  excludes_preexisting?: boolean | null
+  starts_after_months?: number | null
+}
+
+export type Coverage_Output = {
+  max_benefit?: string | null
+  deductible?: string | null
+  description?: string | null
+  oil_changes?: boolean | null
+  vin_etching?: boolean | null
+  catalytic_converter_marking?: boolean | null
+  nitrogen_fill?: boolean | null
+  nitrogen_purity_pct?: string | null
+  voids_paint_warranty?: boolean | null
+  excludes_preexisting?: boolean | null
+  starts_after_months?: number | null
 }
 
 export type CustomerLinkOut = {
@@ -381,6 +431,23 @@ export type DecisionOut = {
   actor_id: string
   timestamp: string
   escalated_to?: string | null
+}
+
+export type DemoIn = {
+  deal_id?: string
+}
+
+export type DemoOut = {
+  deal_id: string
+  agent: string
+  steps: (DemoStep)[]
+}
+
+export type DemoStep = {
+  step: number
+  actor: "agent" | "dealtrace"
+  text: string
+  check?: AgentCheckOut | null
 }
 
 export type DependencyGraphOut = {
@@ -773,12 +840,14 @@ export type MenuProduct_Input = {
   product_type: "GAP" | "VSC" | "MAINTENANCE" | "TIRE_WHEEL" | "THEFT" | "APPEARANCE"
   price: number | string
   term_months?: number | null
+  coverage?: Coverage_Input | null
 }
 
 export type MenuProduct_Output = {
   product_type: "GAP" | "VSC" | "MAINTENANCE" | "TIRE_WHEEL" | "THEFT" | "APPEARANCE"
   price: string
   term_months?: number | null
+  coverage?: Coverage_Output | null
 }
 
 export type MessageIn = {
@@ -965,6 +1034,17 @@ export type PublicVehicle = {
   condition: string | null
 }
 
+export type Reason = {
+  rule_key: string
+  level: "red" | "amber"
+  title: string
+  label: string
+  document: string
+  section: string
+  quote: string
+  suggested_fix: string
+}
+
 export type RecordingOut = {
   id: string
   deal_number: string
@@ -982,6 +1062,8 @@ export type RecordingOut = {
   recorded_at: string | null
   created_at: string
   created_by_name: string | null
+  consent_confirmed: boolean
+  timed: boolean
 }
 
 export type RecordingSummary = {
