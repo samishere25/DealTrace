@@ -32,7 +32,7 @@ function install(r: Record<string, Handler>) {
   )
 }
 
-const USERS = [{ id: 'u-priya', name: 'Priya Shah', role: 'Compliance Officer', email: 'priya.shah@harborline.example', initials: 'PS' }]
+const USERS = [{ id: 'u-priya', name: 'Priya Shah', role: 'Compliance Officer', email: 'compliance@harborline.example', initials: 'PS' }]
 const DEALERS: G.DealerOut[] = [{ id: 'd-sj', name: 'Harborline Motors San Jose', city: 'San Jose', state: 'CA', group: 'Harborline Auto Group' }]
 const LENDERS = [{ id: 'PCCU', name: 'Pacific Crest Credit Union' }]
 
@@ -121,7 +121,7 @@ afterEach(() => {
 
 describe('transport', () => {
   it('sends the access token and repeats array query values', async () => {
-    install({ 'GET /api/v1/findings': () => ({ items: [], total: 0, page: 1, page_size: 25, counts: { all: 0, open: 0, in_review: 0, resolved: 0, dismissed: 0 } }) })
+    install({ 'GET /api/v1/findings': () => ({ items: [], total: 0, page: 1, page_size: 25, counts: { all: 0, open: 0, in_review: 0, escalated: 0, resolved: 0, dismissed: 0 } }) })
     await api.listFindings({ status: 'open', type: ['LATE_ADD_ON', 'PAYMENT_MASKING'], q: '  DT-10482 ' }, { field: 'refund_exposure', direction: 'asc' }, 2, 50)
     const c = calls[0]!
     expect(c.auth).toBe('Bearer token-1')
@@ -239,6 +239,28 @@ describe('deals and findings', () => {
     install({})
     await expect(api.saveDecision({ finding_id: 'F-2291', action: 'dismiss', note: '  ' })).rejects.toMatchObject({ code: 'VALIDATION' })
     expect(calls).toHaveLength(0)
+  })
+
+  it('sends who an escalation goes to, and reads it back on the decision', async () => {
+    const decision = { finding_id: 'F-2291', action: 'escalate', decision: 'escalated', reason_code: null, note: 'Check the warning', actor_id: 'u-priya', timestamp: '2026-12-06T12:07:53Z', escalated_to: 'u-dana' }
+    install({
+      'POST /api/v1/findings/F-2291/decision': () => ({
+        finding: findingOut({ status: 'Escalated', backend_status: 'escalated', assignee_id: 'u-dana' }),
+        decision,
+        audit_event: { id: 'a1', timestamp: decision.timestamp, actor_id: 'u-priya', action: 'Decision recorded: escalate', entity: 'finding', entity_id: 'F-2291', hash: 'h1', prev_hash: 'h0' },
+      }),
+    })
+    const r = await api.saveDecision({ finding_id: 'F-2291', action: 'escalate', note: ' Check the warning ', escalate_to: 'u-dana' })
+    expect(calls[0]?.body).toEqual({ action: 'escalate', note: 'Check the warning', escalate_to: 'u-dana' })
+    expect(r.finding).toMatchObject({ status: 'Escalated', assignee_id: 'u-dana' })
+    expect(r.decision).toMatchObject({ action: 'escalate', note: 'Check the warning', escalated_to: 'u-dana' })
+  })
+
+  it('names a reviewer only on an escalation', async () => {
+    install({ 'POST /api/v1/findings/F-2291/decision': () => ({ finding: findingOut(), decision: { finding_id: 'F-2291', action: 'approve', decision: 'accepted', reason_code: null, note: 'ok', actor_id: 'u-priya', timestamp: '2026-12-06T12:07:53Z' }, audit_event: { id: 'a1', timestamp: '2026-12-06T12:07:53Z', actor_id: 'u-priya', action: 'x', entity: 'finding', entity_id: 'F-2291', hash: 'h1', prev_hash: 'h0' } }) })
+    const r = await api.saveDecision({ finding_id: 'F-2291', action: 'approve', note: 'ok', escalate_to: 'u-dana' })
+    expect(calls[0]?.body).toEqual({ action: 'approve', note: 'ok' })
+    expect(r.decision.escalated_to).toBeUndefined()
   })
 
   it('sends what-if parameters in the API names', async () => {

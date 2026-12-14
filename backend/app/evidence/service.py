@@ -1,7 +1,7 @@
 """Evidence packs: one ZIP per export with evidence.pdf, manifest.json and SHA256SUMS.
 
-The PDF holds the deal summary, findings with the law quoted and the rule version that fired, the pre-sign warnings and
-overrides (from the audit log), the event timeline, and the hash chain with a Merkle inclusion proof. The manifest
+The PDF holds the deal summary, findings with the law quoted and the rule version that fired, the reviewers' decisions
+(who, when, the note and who an escalation went to), the pre-sign warnings and overrides (from the audit log), the event timeline, and the hash chain with a Merkle inclusion proof. The manifest
 records every file's SHA-256, the chain head and the proof, so the pack can be checked without DealTrace. The ZIP is
 stored in the evidence bucket (object lock) with a retain-until date, and EVIDENCE_PACK_EXPORTED goes in the audit chain.
 
@@ -35,7 +35,8 @@ from app.events.checkpoints import ALGORITHM, deal_inclusion, root_from_proof
 from app.events.integrity import verify_events
 from app.events.models import Deal, DealCurrent, DealEvent, DealVersion
 from app.evidence.models import EvidencePack
-from app.review.models import Finding
+from app.review.models import Finding, FindingReview
+from app.review.views import shown_reviews
 from app.rules import card_schema as cs
 from app.rules.models import RuleVersion
 from app.tenancy.models import Dealer
@@ -74,6 +75,7 @@ class PackData:
     chain: dict[str, Any]
     merkle: dict[str, Any] | None
     rule_versions: list[str] = field(default_factory=list)
+    decisions: list[dict[str, Any]] = field(default_factory=list)
 
 
 def _money(v: Any) -> str | None:
@@ -91,6 +93,23 @@ def _names(session: Session, ids: set[str]) -> dict[str, str]:
         session.execute(select(User.id, User.display_name).where(User.id.in_(uuids))).all() if uuids else []
     )
     return {str(i): n for i, n in rows}
+
+
+def _decisions(session: Session, deal_findings: list[Finding]) -> list[dict[str, Any]]:
+    """Every reviewer decision on the deal's findings, oldest first, as the finding page's decision history shows them."""
+    public = {f.id: f.public_id for f in deal_findings}
+    reviews = shown_reviews(list(session.execute(
+        select(FindingReview).where(FindingReview.finding_id.in_(list(public)))
+        .order_by(FindingReview.created_at, FindingReview.id)).scalars())) if public else []  # fmt: skip
+    names = _names(
+        session,
+        {str(r.reviewer_id) for r in reviews} | {str(r.escalated_to) for r in reviews if r.escalated_to},
+    )
+    return [{
+        "finding": public[r.finding_id], "at": r.created_at.isoformat(), "decision": r.decision,
+        "by": names.get(str(r.reviewer_id), "a reviewer"), "note": r.note, "reason_code": r.reason_code,
+        "escalated_to": names.get(str(r.escalated_to)) if r.escalated_to else None,
+    } for r in reviews]  # fmt: skip
 
 
 def collect(session: Session, deal: Deal) -> PackData:
@@ -119,9 +138,12 @@ def collect(session: Session, deal: Deal) -> PackData:
                          "total_of_payments": v.computed.get("total_of_payments")})  # fmt: skip
     findings = []
     rule_versions: set[str] = set()
-    for f in session.execute(
-        select(Finding).where(Finding.deal_id == deal.id).order_by(Finding.public_id)
-    ).scalars():
+    deal_findings = list(
+        session.execute(
+            select(Finding).where(Finding.deal_id == deal.id).order_by(Finding.public_id)
+        ).scalars()
+    )
+    for f in deal_findings:
         rv = session.get(RuleVersion, f.rule_version_id)
         card = cs.RuleCard.model_validate(rv.definition) if rv else None
         ref = f"{f.rule_key} v{rv.version_no}" if rv else f.rule_key
@@ -142,6 +164,7 @@ def collect(session: Session, deal: Deal) -> PackData:
         "status": (a.after or {}).get("status"), "rule_keys": (a.after or {}).get("rule_keys") or (a.after or {}).get("red")
         or (a.after or {}).get("resolved") or [], "reason": (a.after or {}).get("reason"), "hash": a.hash,
     } for a in audits]  # fmt: skip
+    decisions = _decisions(session, deal_findings)
     proof = deal_inclusion(session, deal.dealer_group_id, deal.id)
     merkle = None
     if proof is not None:
@@ -160,6 +183,7 @@ def collect(session: Session, deal: Deal) -> PackData:
         customer_initials=(current.customer_initials if current else None) or "",
         status=current.status if current else "",
         rule_versions=sorted(rule_versions),
+        decisions=decisions,
         vehicle=" ".join(
             str(x) for x in (veh.get("year"), veh.get("make"), veh.get("model"), veh.get("trim")) if x
         )
@@ -225,6 +249,7 @@ def build(
         "files": [{"name": PDF, "sha256": sha256(pdf), "bytes": len(pdf)}],
         "chain": data.chain, "merkle": data.merkle, "rule_versions": data.rule_versions,
         "findings": [f["id"] for f in data.findings],
+        "decisions": [{"finding": d["finding"], "decision": d["decision"], "at": d["at"]} for d in data.decisions],
         "prechecks": [{"action": p["action"], "at": p["at"], "hash": p["hash"]} for p in data.prechecks],
     }  # fmt: skip
     manifest_bytes = (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode()

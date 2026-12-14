@@ -17,12 +17,13 @@ from sqlalchemy import Engine, select, text
 from sqlalchemy.orm import Session
 from testcontainers.community.postgres import PostgresContainer
 
+from app.audit.models import AuditLog
 from app.auth.deps import CurrentUser
 from app.core.config import get_settings
 from app.core.db import new_id
-from app.core.errors import Forbidden, InvalidTransition
+from app.core.errors import Forbidden, InvalidTransition, ValidationFailed
 from app.regwatch.replay import load_seed
-from app.review.models import FINDING_LABEL, POLICY_FINDING_LABEL, Finding
+from app.review.models import FINDING_LABEL, POLICY_FINDING_LABEL, Finding, Notification
 from app.review.pipeline import evaluate_deal
 from app.review.schemas import DecisionIn
 from app.rules import versioning
@@ -51,6 +52,7 @@ def world(engines: Engines, migrated: PostgresContainer) -> Iterator[dict[str, A
         "loader": new_id(),
         "officer": new_id(),
         "auditor": new_id(),
+        "legal": new_id(),
     }
     with engines("owner").begin() as c:
         c.execute(
@@ -63,6 +65,7 @@ def world(engines: Engines, migrated: PostgresContainer) -> Iterator[dict[str, A
             ("loader", "compliance_officer"),
             ("officer", "compliance_officer"),
             ("auditor", "auditor"),
+            ("legal", "legal_reviewer"),
         ):
             c.execute(text("INSERT INTO users (id, dealer_group_id, email, password_hash, display_name) "
                            "VALUES (:u, :g, :e, 'x', :n)"),
@@ -169,6 +172,65 @@ def test_hero_findings_and_decisions(world: dict[str, Any], engines: Engines) ->
             assert page.counts.resolved == 1 and page.total == len(HERO) - 1
 
     asyncio.run(decide())
+
+
+def test_escalation_goes_to_a_named_reviewer(world: dict[str, Any], engines: Engines) -> None:
+    """Escalating names who it goes to: they become the assignee and get a notification; the note, sender, time and
+    recipient are in the decision history and the audit row; the open finding's in_review step is not shown twice."""
+    with Session(engines("owner")) as s:
+        warning = s.execute(
+            select(Finding).where(Finding.rule_key == "CA.CARS.LOWER_PAYMENT_WARNING")
+        ).scalar_one()
+    note = "Check whether the customer saw the total-cost warning before signing."
+    legal = str(world["legal"])
+
+    async def run() -> None:
+        from app.core.db import tenant_session
+        from app.review import service
+
+        officer = _user(world, "officer", "compliance_officer")
+        for target, action in (
+            (str(world["auditor"]), "escalate"),
+            (str(world["officer"]), "escalate"),
+            (legal, "dismiss"),
+        ):
+            async with tenant_session(world["group"]) as s:
+                with pytest.raises(ValidationFailed):
+                    await service.decide(s, officer, warning.public_id,
+                                         DecisionIn(action=action, note=note, escalate_to=target, reason_code="other"))  # type: ignore[arg-type]  # fmt: skip
+        async with tenant_session(world["group"]) as s:
+            out = await service.decide(
+                s, officer, warning.public_id, DecisionIn(action="escalate", note=note, escalate_to=legal)
+            )
+            assert (out.finding.status, out.finding.backend_status, out.finding.assignee_id) == (
+                "Escalated",
+                "escalated",
+                legal,
+            )
+            assert (out.decision.note, out.decision.escalated_to) == (note, legal)
+        async with tenant_session(world["group"]) as s:
+            detail = await service.get_finding(s, officer, warning.public_id)
+            assert [(d.decision, d.note, d.escalated_to, d.actor_id) for d in detail.decisions] == [
+                ("escalated", note, legal, str(world["officer"]))
+            ]
+            page = await service.list_findings(s, officer, status=["Escalated"], severity=None, types=None, dealer_id=None,
+                                               deal_id="DT-10482", assignee_id=None, min_refund=None, q=None,
+                                               sort="priority", direction="desc", page=1, page_size=25)  # fmt: skip
+            assert page.counts.escalated == 1 and [f.id for f in page.items] == [warning.public_id]
+
+    asyncio.run(run())
+    with Session(engines("owner")) as s:
+        sent = s.execute(select(Notification).where(Notification.user_id == world["legal"])).scalars().all()
+        assert [(n.kind, n.link) for n in sent] == [("finding_escalated", f"/findings/{warning.public_id}")]
+        assert note in (sent[0].body or "")
+        row = s.execute(select(AuditLog).where(AuditLog.entity_id == warning.id)
+                        .order_by(AuditLog.at.desc()).limit(1)).scalar_one()  # fmt: skip
+        assert row.after is not None
+        assert (row.after["note"], row.after["escalated_to"], row.after["escalated_to_name"]) == (
+            note,
+            legal,
+            "Legal",
+        )
 
 
 def test_every_assistant_tool_runs_on_the_read_only_role(world: dict[str, Any]) -> None:

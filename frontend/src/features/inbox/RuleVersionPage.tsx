@@ -2,9 +2,11 @@ import { CircleAlert, GitCompareArrows } from 'lucide-react'
 import { useState } from 'react'
 import { useParams } from 'react-router'
 
+import { useCan } from '@/app/permissions'
 import { useUsers } from '@/app/queries'
 import { ErrorState } from '@/components/common/ErrorState'
 import { MonoId } from '@/components/common/MonoId'
+import { NoPermissionNote } from '@/components/common/NoPermissionNote'
 import { PageHeader } from '@/components/common/PageHeader'
 import { SectionCard } from '@/components/common/SectionCard'
 import { FieldsSkeleton, SkeletonCard } from '@/components/common/skeletons'
@@ -231,6 +233,7 @@ export function RuleVersionPage() {
   const { id = '' } = useParams()
   const version = useRuleVersion(id)
   const decide = useDecideVersion()
+  const canReview = useCan('review_rule_versions')
   const [request, setRequest] = useState<CommentRequest | null>(null)
   const v = version.data
 
@@ -263,23 +266,24 @@ export function RuleVersionPage() {
         actions={
           inReview ? (
             <div className="flex items-center gap-2">
-              <Button variant="secondary" size="sm" disabled={decide.isPending} onClick={() => ask('reject')}>
+              <Button variant="secondary" size="sm" disabled={decide.isPending || !canReview} onClick={() => ask('reject')}>
                 Reject
               </Button>
-              <Button variant="secondary" size="sm" disabled={decide.isPending} onClick={() => ask('request_changes')}>
+              <Button variant="secondary" size="sm" disabled={decide.isPending || !canReview} onClick={() => ask('request_changes')}>
                 Request changes
               </Button>
-              <Button size="sm" disabled={decide.isPending} onClick={() => ask('approve')}>
+              <Button size="sm" disabled={decide.isPending || !canReview} onClick={() => ask('approve')}>
                 Approve
               </Button>
             </div>
           ) : blockedAiDraft ? (
-            <Button variant="secondary" size="sm" disabled={decide.isPending} onClick={() => ask('reject')}>
+            <Button variant="secondary" size="sm" disabled={decide.isPending || !canReview} onClick={() => ask('reject')}>
               Reject draft
             </Button>
           ) : undefined
         }
       />
+      {(inReview || blockedAiDraft) && !canReview && <NoPermissionNote action="review_rule_versions" className="mb-4" />}
       {version.isPending && (
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]" role="status" aria-label="Loading the rule version">
           <SkeletonCard>

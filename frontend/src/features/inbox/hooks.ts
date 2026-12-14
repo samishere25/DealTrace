@@ -7,24 +7,28 @@ import type { WatchlistPatch } from '@/types/api.gen'
 
 export const INBOX_KEY = ['inbox'] as const
 
-/** The inbox, kept fresh by the server's feed: any event (a new draft, suggestion or watchlist item) refetches it. */
-export function useInbox() {
+/**
+ * The inbox, kept fresh by the server's feed: any event (a new draft, suggestion or watchlist item) refetches it.
+ * `enabled` is false for a role that cannot review, so nothing is requested.
+ */
+export function useInbox(enabled = true) {
   const queryClient = useQueryClient()
   useEffect(() => {
+    if (!enabled) return
     const ctrl = new AbortController()
     void api
       .followInbox(() => void queryClient.invalidateQueries({ queryKey: INBOX_KEY }), ctrl.signal)
       .catch(() => undefined) // the list still works without the live feed; Retry refetches it
     return () => ctrl.abort()
-  }, [queryClient])
-  return useQuery({ queryKey: [...INBOX_KEY, 'items'], queryFn: () => api.regulatoryInbox() })
+  }, [queryClient, enabled])
+  return useQuery({ queryKey: [...INBOX_KEY, 'items'], queryFn: () => api.regulatoryInbox(), enabled })
 }
 
 /** The details the inbox rows show for suggestions, retirements and watchlist items. */
-export function useInboxDetails() {
-  const suggestions = useQuery({ queryKey: [...INBOX_KEY, 'suggestions'], queryFn: () => api.thresholdSuggestions() })
-  const retirements = useQuery({ queryKey: [...INBOX_KEY, 'retirements'], queryFn: () => api.retirements() })
-  const watchlist = useQuery({ queryKey: [...INBOX_KEY, 'watchlist'], queryFn: () => api.watchlist() })
+export function useInboxDetails(enabled = true) {
+  const suggestions = useQuery({ queryKey: [...INBOX_KEY, 'suggestions'], queryFn: () => api.thresholdSuggestions(), enabled })
+  const retirements = useQuery({ queryKey: [...INBOX_KEY, 'retirements'], queryFn: () => api.retirements(), enabled })
+  const watchlist = useQuery({ queryKey: [...INBOX_KEY, 'watchlist'], queryFn: () => api.watchlist(), enabled })
   return { suggestions, retirements, watchlist }
 }
 

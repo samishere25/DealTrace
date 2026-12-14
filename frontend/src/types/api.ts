@@ -139,7 +139,9 @@ export interface FindingListItem extends Finding {
 export interface FindingCounts {
   all: number
   open: number
+  /** In review, including escalated findings. */
   in_review: number
+  escalated: number
   resolved: number
   dismissed: number
 }
@@ -161,6 +163,8 @@ export interface SaveDecisionInput {
   finding_id: string
   action: DecisionAction
   note: string
+  /** Escalations: the compliance officer or legal reviewer the finding goes to. */
+  escalate_to?: string
 }
 
 export interface SaveDecisionResult {

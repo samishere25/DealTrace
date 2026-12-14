@@ -32,7 +32,9 @@ log = structlog.get_logger(__name__)
 PROMPT = "assistant_v1"
 BANNED = re.compile(r"\b(fraud\w*|illegal\w*)\b", re.IGNORECASE)
 SUMMARY_QUESTION = "Write the case summary for this deal."
-RECURSION_LIMIT = 24  # model and tool steps in one turn
+RECURSION_LIMIT = 40  # model and tool steps in one turn
+# What LangGraph's agent says instead of an answer when it runs out of steps: a failed turn, never an answer to save.
+OUT_OF_STEPS = "Sorry, need more steps to process this request."
 _FINDING = re.compile(r"\bF-\d+\b")
 # Models sometimes write ids with typographic hyphens (U+2010 to U+2013) or zero-width spaces, which breaks citations.
 _ZERO_WIDTH = re.compile("[" + chr(0x200B) + chr(0x200C) + chr(0x200D) + chr(0xFEFF) + "]")
@@ -279,6 +281,8 @@ async def answer(question: str, ctx: Ctx, backend: Backend | None, *, mode: llm.
             return
         try:
             res = await backend.run(system, question, call_tool)
+            if res.text.strip() == OUT_OF_STEPS:
+                raise Unavailable(f"the model used all {RECURSION_LIMIT} steps without an answer")
             if has_banned(res.text):
                 res = await backend.rephrase(system, res.text)
             if has_banned(res.text):

@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 from app.events.schemas import DealOut, MoneyNum
 from app.tenancy.schemas import DealerOut
 
-FrontendStatus = Literal["Open", "In review", "Resolved", "Dismissed"]
+FrontendStatus = Literal["Open", "In review", "Escalated", "Resolved", "Dismissed"]
 FrontendAction = Literal["approve", "fix_before_funding", "escalate", "dismiss"]
 
 
@@ -58,7 +58,8 @@ class FindingListItem(FindingOut):
 class FindingCounts(BaseModel):
     all: int
     open: int
-    in_review: int
+    in_review: int = Field(description="In review, including escalated findings")
+    escalated: int
     resolved: int
     dismissed: int
 
@@ -97,6 +98,7 @@ class DecisionOut(BaseModel):
     note: str
     actor_id: str
     timestamp: datetime
+    escalated_to: str | None = Field(default=None, description="Escalations: id of the person it was sent to")
 
 
 class UserBrief(BaseModel):
@@ -127,6 +129,10 @@ class DecisionIn(BaseModel):
         | None
     ) = None
     note: str = Field(default="", max_length=1000)
+    escalate_to: str | None = Field(
+        default=None,
+        description="Escalations only: id of the compliance officer or legal reviewer it goes to",
+    )
 
 
 class AuditEventOut(BaseModel):

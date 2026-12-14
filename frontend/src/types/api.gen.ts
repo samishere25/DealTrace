@@ -319,6 +319,7 @@ export type DecisionIn = {
   decision?: "confirmed" | "dismissed" | "escalated" | "remediated" | "accepted" | "in_review" | null
   reason_code?: "documented_customer_request" | "data_error" | "rule_not_applicable" | "benefit_exists" | "other" | null
   note?: string
+  escalate_to?: string | null
 }
 
 export type DecisionOut = {
@@ -329,6 +330,7 @@ export type DecisionOut = {
   note: string
   actor_id: string
   timestamp: string
+  escalated_to?: string | null
 }
 
 export type DependencyGraphOut = {
@@ -474,6 +476,7 @@ export type FindingCounts = {
   all: number
   open: number
   in_review: number
+  escalated: number
   resolved: number
   dismissed: number
 }
@@ -504,7 +507,7 @@ export type FindingListItem = {
   title: string
   explanation: string | null
   severity: "low" | "medium" | "high" | "critical"
-  status: "Open" | "In review" | "Resolved" | "Dismissed"
+  status: "Open" | "In review" | "Escalated" | "Resolved" | "Dismissed"
   backend_status: string
   detected_at: string
   version_from: number
@@ -534,7 +537,7 @@ export type FindingOut = {
   title: string
   explanation: string | null
   severity: "low" | "medium" | "high" | "critical"
-  status: "Open" | "In review" | "Resolved" | "Dismissed"
+  status: "Open" | "In review" | "Escalated" | "Resolved" | "Dismissed"
   backend_status: string
   detected_at: string
   version_from: number

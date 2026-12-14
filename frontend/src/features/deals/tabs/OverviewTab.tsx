@@ -42,7 +42,7 @@ export function OverviewTab({ detail }: { detail: DealDetail }) {
   const v = deal.versions[deal.versions.length - 1]
   const findings = useDealFindings(deal.id)
   const providers = useProviders()
-  const open = findings.data?.items.filter((f) => f.status === 'Open' || f.status === 'In review') ?? []
+  const open = findings.data?.items.filter((f) => f.status === 'Open' || f.status === 'In review' || f.status === 'Escalated') ?? []
   const providerName = (id: string) => providers.data?.find((p) => p.id === id)?.name ?? id
 
   return (

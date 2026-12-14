@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
-const DEMO_EMAIL = 'priya.shah@harborline.example'
+const DEMO_EMAIL = 'compliance@harborline.example'
 
 export function LoginPage() {
   const session = useSession()

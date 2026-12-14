@@ -2,6 +2,7 @@ import { Target } from 'lucide-react'
 import { toast } from 'sonner'
 import { CartesianGrid, Line, LineChart, LabelList, XAxis, YAxis } from 'recharts'
 
+import { NOT_ALLOWED, useCan } from '@/app/permissions'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorState } from '@/components/common/ErrorState'
 import { LoadingTable } from '@/components/common/LoadingTable'
@@ -90,6 +91,7 @@ function AccuracySkeleton() {
 export function AccuracyPage() {
   const { data, isPending, isError, error, refetch } = useAccuracy()
   const noBenchmark = error instanceof ApiError && error.code === 'NOT_FOUND'
+  const isAdmin = useCan('administer')
 
   async function runBenchmark() {
     try {
@@ -113,8 +115,8 @@ export function AccuracyPage() {
         <div className="rounded-lg border bg-card">
           <EmptyState
             icon={Target}
-            title="No detector benchmark has run yet. Run one to score every active rule against the synthetic answer key."
-            action={{ label: 'Run benchmark', onClick: () => void runBenchmark() }}
+            title={`No detector benchmark has run yet. Run one to score every active rule against the synthetic answer key.${isAdmin ? '' : ` ${NOT_ALLOWED.administer}`}`}
+            action={isAdmin ? { label: 'Run benchmark', onClick: () => void runBenchmark() } : undefined}
           />
         </div>
       )}

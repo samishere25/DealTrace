@@ -1,6 +1,8 @@
 import { Link } from 'react-router'
 
+import { useCan } from '@/app/permissions'
 import { Money } from '@/components/common/Money'
+import { NoPermissionNote } from '@/components/common/NoPermissionNote'
 import { SectionCard } from '@/components/common/SectionCard'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { UserAvatar } from '@/components/common/UserAvatar'
@@ -21,6 +23,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 /** Status and the four decisions, then the facts: assignee, exposures, deal and dates. */
 export function FindingSidebar({ detail, onDecide }: { detail: FindingDetail; onDecide: (action: DecisionAction) => void }) {
   const { finding, deal, dealer, assignee } = detail
+  const canDecide = useCan('decide_finding')
   return (
     <div className="flex flex-col gap-4 lg:sticky lg:top-0 lg:self-start">
       <SectionCard title="Decision" description="Human review before the lender funds the deal">
@@ -32,13 +35,14 @@ export function FindingSidebar({ detail, onDecide }: { detail: FindingDetail; on
           {DECISION_CONFIG.map((d, i) => {
             const Icon = d.icon
             return (
-              <Button key={d.action} variant={i === 0 ? 'default' : 'secondary'} size="sm" onClick={() => onDecide(d.action)}>
+              <Button key={d.action} variant={i === 0 ? 'default' : 'secondary'} size="sm" disabled={!canDecide} onClick={() => onDecide(d.action)}>
                 <Icon />
                 {d.label}
               </Button>
             )
           })}
         </div>
+        {!canDecide && <NoPermissionNote action="decide_finding" className="mt-3" />}
       </SectionCard>
 
       <SectionCard title="Details">

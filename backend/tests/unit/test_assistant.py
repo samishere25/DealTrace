@@ -126,6 +126,12 @@ def test_no_substitute_answer_when_the_model_cannot_answer() -> None:
     assert events[-1].kind == "error" and "LLM_CACHE_MODE is read" in events[-1].data["message"]
 
 
+def test_running_out_of_steps_is_an_error_and_is_not_cached(tmp_path: Any) -> None:
+    events, ex = run("Why was F-2291 flagged?", StubBackend([graph.OUT_OF_STEPS]), mode="readwrite")
+    assert events[-1].kind == "error" and "steps" in events[-1].data["message"] and ex.text == ""
+    assert not any(e.kind == "token" for e in events) and not list(tmp_path.glob("assistant-*.json"))
+
+
 def test_cache_read_and_write(tmp_path: Any) -> None:
     _, first = run("Why was F-2291 flagged?", StubBackend(["Cached answer text."]), mode="readwrite")
     assert first.source == "live"

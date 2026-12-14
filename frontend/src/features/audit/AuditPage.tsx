@@ -1,7 +1,8 @@
-import { ScrollText } from 'lucide-react'
+import { Lock, ScrollText } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 
+import { NOT_ALLOWED, useCan } from '@/app/permissions'
 import { useUsers } from '@/app/queries'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorState } from '@/components/common/ErrorState'
@@ -19,8 +20,10 @@ import { formatCount } from '@/lib/format'
 
 export function AuditPage() {
   const { state, update, clearFilters } = useAuditParams()
-  const { data, isPending, isError, error, refetch, isPlaceholderData } = useAudit(state)
-  const { data: facets } = useAuditFacets()
+  // The audit log is for admins, compliance and auditors; other roles see who can read it.
+  const canRead = useCan('read_audit')
+  const { data, isPending, isError, error, refetch, isPlaceholderData } = useAudit(state, canRead)
+  const { data: facets } = useAuditFacets(canRead)
   const { data: users } = useUsers()
   const [exporting, setExporting] = useState(false)
 
@@ -44,13 +47,28 @@ export function AuditPage() {
     }
   }
 
+  const header = (
+    <PageHeader
+      breadcrumbs={[{ label: 'Compliance' }, { label: 'Audit log' }]}
+      title="Audit log"
+      subtitle="Every decision and rule change, linked in a SHA-256 hash chain."
+    />
+  )
+
+  if (!canRead) {
+    return (
+      <>
+        {header}
+        <div className="rounded-lg border bg-card">
+          <EmptyState icon={Lock} title={NOT_ALLOWED.read_audit} action={{ label: 'Open the review queue', to: '/queue' }} />
+        </div>
+      </>
+    )
+  }
+
   return (
     <>
-      <PageHeader
-        breadcrumbs={[{ label: 'Compliance' }, { label: 'Audit log' }]}
-        title="Audit log"
-        subtitle="Every decision and rule change, linked in a SHA-256 hash chain."
-      />
+      {header}
       <div className="flex flex-col gap-4">
         <VerifyPanel />
         <AuditToolbar state={state} update={update} clearFilters={clearFilters} facets={facets} exporting={exporting} onExport={runExport} />

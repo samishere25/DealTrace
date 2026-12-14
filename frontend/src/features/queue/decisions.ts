@@ -32,7 +32,7 @@ export const DECISION_CONFIG: readonly DecisionConfig[] = [
     action: 'escalate',
     label: 'Escalate',
     marked: 'Escalated',
-    description: 'Send this to a senior reviewer. The finding stays In review.',
+    description: 'Send this to another compliance officer or a legal reviewer. They become the assignee and get a notification.',
     icon: TriangleAlert,
   },
   {

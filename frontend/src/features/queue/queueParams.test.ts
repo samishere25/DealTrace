@@ -55,6 +55,7 @@ describe('toApiQuery', () => {
   it('maps tabs to statuses', () => {
     expect(toApiQuery(DEFAULT_QUEUE_STATE, null).filters.status).toBe('open')
     expect(toApiQuery({ ...DEFAULT_QUEUE_STATE, tab: 'in_review' }, null).filters.status).toEqual(['In review'])
+    expect(toApiQuery({ ...DEFAULT_QUEUE_STATE, tab: 'escalated' }, null).filters.status).toEqual(['Escalated'])
     expect(toApiQuery({ ...DEFAULT_QUEUE_STATE, tab: 'all' }, null).filters.status).toBeUndefined()
   })
 

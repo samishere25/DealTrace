@@ -95,10 +95,17 @@ def finding_out(f: Finding, deal_number: str, customer_exposure: Decimal) -> Fin
     )  # fmt: skip
 
 
+def shown_reviews(reviews: Sequence[FindingReview]) -> list[FindingReview]:
+    """Hides the in_review step a decision on an open finding records on its way (same reviewer, same moment), so the
+    history shows the decision once. A review someone started on its own is kept."""
+    final = {(r.reviewer_id, r.created_at) for r in reviews if r.decision != "in_review"}
+    return [r for r in reviews if r.decision != "in_review" or (r.reviewer_id, r.created_at) not in final]
+
+
 def decision_out(r: FindingReview, public_id: str) -> DecisionOut:
     return DecisionOut(finding_id=public_id, action=DECISION_TO_ACTION.get(r.decision, r.decision),
                        decision=r.decision, reason_code=r.reason_code, note=r.note or "", actor_id=str(r.reviewer_id),
-                       timestamp=r.created_at)  # fmt: skip
+                       timestamp=r.created_at, escalated_to=str(r.escalated_to) if r.escalated_to else None)  # fmt: skip
 
 
 def audit_out(row: AuditLog) -> AuditEventOut:

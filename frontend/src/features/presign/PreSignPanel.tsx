@@ -3,7 +3,9 @@ import { CircleAlert, CircleCheck, LoaderCircle, ShieldCheck, TriangleAlert } fr
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 
+import { useCan } from '@/app/permissions'
 import { ErrorState } from '@/components/common/ErrorState'
+import { NoPermissionNote } from '@/components/common/NoPermissionNote'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -213,6 +215,8 @@ export function PreSignPanel({ dealId, open, onOpenChange }: PreSignPanelProps) 
   // The user's edits; until the first edit the form is the deal's current menu from the first check.
   const [edited, setForm] = useState<MenuForm | null>(null)
   const [overrideOpen, setOverrideOpen] = useState(false)
+  // Anyone who can see the deal may run the check; accepting the terms is for compliance and this rooftop's F&I manager.
+  const canAccept = useCan('add_finding_notes')
   const [reason, setReason] = useState('')
 
   const initial = useQuery({ queryKey: ['precheck', dealId, 'current'], queryFn: () => api.precheck(dealId), enabled: open, staleTime: 0 })
@@ -334,12 +338,15 @@ export function PreSignPanel({ dealId, open, onOpenChange }: PreSignPanelProps) 
               </section>
             </div>
             <div className="flex items-center justify-between gap-3 border-t px-4 py-3">
-              <p className="text-xs leading-4 text-text-muted">
-                {result.warnings.length > 0
-                  ? `${result.warnings.length} warning${result.warnings.length === 1 ? '' : 's'} on ${form.products.length ? form.products.map((p) => productName(p.product_type)).join(', ') : 'no add-ons'}`
-                  : 'Clear to accept'}
-              </p>
-              <Button onClick={onAccept} disabled={accept.isPending || error !== null || pending}>
+              <div className="space-y-1">
+                <p className="text-xs leading-4 text-text-muted">
+                  {result.warnings.length > 0
+                    ? `${result.warnings.length} warning${result.warnings.length === 1 ? '' : 's'} on ${form.products.length ? form.products.map((p) => productName(p.product_type)).join(', ') : 'no add-ons'}`
+                    : 'Clear to accept'}
+                </p>
+                {!canAccept && <NoPermissionNote action="add_finding_notes" />}
+              </div>
+              <Button onClick={onAccept} disabled={accept.isPending || error !== null || pending || !canAccept}>
                 {accept.isPending && <LoaderCircle className="animate-spin" />}
                 Accept terms
               </Button>

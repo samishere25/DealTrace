@@ -72,7 +72,7 @@ def test_ingest_hero_and_read_it(api: TestClient) -> None:
     again = api.post("/api/v1/ingest/events", json={"events": events}, headers={"X-API-Key": KEY}).json()
     assert again["duplicates"] == 25 and again["created"] == 0
 
-    priya = _token(api, "priya.shah@harborline.example")
+    priya = _token(api, "compliance@harborline.example")
     deal = api.get("/api/v1/deals/DT-10482", headers=priya).json()
     assert [v["monthly_payment"] for v in deal["versions"]] == [566.40, 633.15, 547.26]
     assert deal["versions"][-1]["total_of_payments"] == 39402.96
@@ -94,7 +94,7 @@ def test_ingest_rejects_bad_events_individually(api: TestClient) -> None:
 
 
 def test_fi_manager_sees_only_their_rooftop(api: TestClient) -> None:
-    jordan = _token(api, "jordan.lee@harborline.example")
+    jordan = _token(api, "fimanager@harborline.example")
     assert api.get("/api/v1/deals/DT-10482", headers=jordan).status_code == 200  # San Jose deal
-    marcus = _token(api, "marcus.reed@harborline.example")
+    marcus = _token(api, "auditor@harborline.example")
     assert api.get("/api/v1/deals/DT-99999", headers=marcus).status_code == 404

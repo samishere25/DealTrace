@@ -4,7 +4,7 @@
  */
 
 export type Severity = 'critical' | 'high' | 'medium' | 'low'
-export type FindingStatus = 'Open' | 'In review' | 'Resolved' | 'Dismissed'
+export type FindingStatus = 'Open' | 'In review' | 'Escalated' | 'Resolved' | 'Dismissed'
 export type ProductCode = 'GAP' | 'VSC' | 'TIRE_WHEEL' | 'PAINT_FABRIC' | 'PREPAID_MAINT' | 'THEFT_ETCH'
 
 /** email: name@harborline.example */
@@ -238,6 +238,8 @@ export interface Decision {
   note: string
   actor_id: string
   timestamp: string
+  /** Escalations: the person it was sent to. */
+  escalated_to?: string
 }
 
 export interface AuditEvent {

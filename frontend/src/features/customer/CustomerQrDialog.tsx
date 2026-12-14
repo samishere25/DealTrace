@@ -2,7 +2,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Copy, ExternalLink, LoaderCircle, QrCode, Ban } from 'lucide-react'
 import { toast } from 'sonner'
 
+import { useCan } from '@/app/permissions'
 import { ErrorState } from '@/components/common/ErrorState'
+import { NoPermissionNote } from '@/components/common/NoPermissionNote'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -40,6 +42,8 @@ function qrDataUrl(svg: string): string {
 /** Customer QR: a random link to a plain-English page about this deal. 30 days, revocable, shown once. */
 export function CustomerQrDialog({ dealId, open, onOpenChange }: Props) {
   const queryClient = useQueryClient()
+  // Sharing a deal with the customer is for compliance and this rooftop's F&I manager; others can see the links.
+  const canShare = useCan('add_finding_notes')
   const links = useQuery({ queryKey: ['customer-links', dealId], queryFn: () => api.listCustomerLinks(dealId), enabled: open })
   const create = useMutation({
     mutationFn: () => api.createCustomerLink(dealId),
@@ -101,10 +105,13 @@ export function CustomerQrDialog({ dealId, open, onOpenChange }: Props) {
             </p>
           </div>
         ) : (
-          <Button onClick={() => create.mutate()} disabled={create.isPending} className="self-start">
-            {create.isPending ? <LoaderCircle className="animate-spin" /> : <QrCode />}
-            Create customer link
-          </Button>
+          <div className="flex flex-col gap-2">
+            <Button onClick={() => create.mutate()} disabled={create.isPending || !canShare} className="self-start">
+              {create.isPending ? <LoaderCircle className="animate-spin" /> : <QrCode />}
+              Create customer link
+            </Button>
+            {!canShare && <NoPermissionNote action="add_finding_notes" />}
+          </div>
         )}
 
         <section aria-label="Links for this deal" className="space-y-2">
@@ -129,7 +136,7 @@ export function CustomerQrDialog({ dealId, open, onOpenChange }: Props) {
                     Created {formatDateTime(l.created_at)} by {l.created_by} · {l.status === 'revoked' && l.revoked_at ? `turned off ${formatDateTime(l.revoked_at)}` : `expires ${formatDate(l.expires_at)}`}
                   </p>
                   {l.status === 'active' && (
-                    <Button variant="ghost" size="sm" disabled={revoke.isPending} onClick={() => revoke.mutate(l.id)}>
+                    <Button variant="ghost" size="sm" disabled={revoke.isPending || !canShare} onClick={() => revoke.mutate(l.id)}>
                       <Ban />
                       Turn off
                     </Button>

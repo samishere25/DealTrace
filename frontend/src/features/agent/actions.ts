@@ -29,7 +29,7 @@ export function actionFor(text: string): DecisionAction {
   return 'fix_before_funding'
 }
 
-const isOpen = (f: Finding) => f.status === 'Open' || f.status === 'In review'
+const isOpen = (f: Finding) => f.status === 'Open' || f.status === 'In review' || f.status === 'Escalated'
 
 /**
  * Turns the assistant's suggested steps into buttons that open the decision dialog.

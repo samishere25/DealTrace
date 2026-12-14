@@ -148,7 +148,7 @@ Needs Docker Desktop (running), Node 20.19 or newer, and Python 3.11 (only for g
 .\scripts\dev.ps1 up          # builds and starts postgres, redis, minio, jaeger, api, worker, beat; runs migrations
 .\scripts\dev.ps1 seed        # tenant, demo users, the hero deal DT-10482 and 2,000 synthetic deals
 docker compose exec api dealtrace legal load-seed
-docker compose exec api dealtrace rules load-gold --by alex.morgan@harborline.example
+docker compose exec api dealtrace rules load-gold --by admin@harborline.example
 .\scripts\dev.ps1 web         # the app on http://localhost:5173
 ```
 
@@ -176,13 +176,13 @@ restart the API, and start the web app with `.\scripts\dev.ps1 web-lan`. The pho
 
 The password is `DEMO_PASSWORD` in `backend/.env`.
 
-| Email | Role |
-|---|---|
-| `priya.shah@harborline.example` | Compliance officer |
-| `marcus.reed@harborline.example` | Internal auditor |
-| `jordan.lee@harborline.example` | F&I manager (San Jose) |
-| `dana.brooks@harborline.example` | Legal reviewer |
-| `alex.morgan@harborline.example` | Admin (synthetic jobs, benchmark, demo reset) |
+| Email | Person | Role |
+|---|---|---|
+| `compliance@harborline.example` | Priya Shah | Compliance officer: decides findings, reviews rule versions |
+| `fimanager@harborline.example` | Jordan Lee | F&I manager (San Jose only): pre-sign check, customer QR |
+| `auditor@harborline.example` | Marcus Reed | Internal auditor: reads everything, verifies the audit log |
+| `legal@harborline.example` | Dana Brooks | Legal reviewer: regulatory inbox, rule versions, legal status |
+| `admin@harborline.example` | Alex Morgan | Admin: synthetic jobs, benchmark, demo reset |
 
 ### Language model and offline demos
 
@@ -203,7 +203,7 @@ holds the demo questions and the whole CARS Act replay. `.\scripts\dev.ps1 demo-
 On Linux, macOS or WSL: `make check`, `make types` (regenerates `frontend/src/types/api.gen.ts`), and
 `cd frontend && npm run typecheck && npm run lint && npm test && npm run build`. CI runs the same checks on every push.
 
-Current state: 490 backend tests and 152 frontend tests pass.
+Current state: 493 backend tests and 163 frontend tests pass.
 
 ## Repository layout
 

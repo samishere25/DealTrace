@@ -6,13 +6,14 @@ import uuid
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
-from app.review.models import Finding
+from app.review.models import Finding, FindingReview
 from app.review.views import (
     evidence_items,
     finding_out,
     frontend_type,
     rule_keys_for_types,
     rule_out,
+    shown_reviews,
     uncertainty,
 )
 from app.rules import gold
@@ -95,3 +96,20 @@ def test_rule_out_uses_the_card() -> None:
         "Internal policy (not law)",
     )
     assert out.source == "DT-POLICY-v1 §7" and out.label.startswith("Policy check")
+
+
+def test_escalated_has_its_own_label() -> None:
+    assert finding_out(_finding(status="escalated"), "DT-1", Decimal("0")).status == "Escalated"
+
+
+def test_history_hides_the_in_review_step_a_decision_passes_through() -> None:
+    me, other = uuid.uuid4(), uuid.uuid4()
+    later = datetime(2026, 12, 6, 13, 0, tzinfo=UTC)
+
+    def review(decision: str, who: uuid.UUID, at: datetime) -> FindingReview:
+        return FindingReview(id=uuid.uuid4(), finding_id=uuid.uuid4(), dealer_group_id=uuid.uuid4(), reviewer_id=who,
+                             decision=decision, created_at=at)  # fmt: skip
+
+    implicit, escalated = review("in_review", me, NOW), review("escalated", me, NOW)
+    started = review("in_review", other, later)  # a review someone opened on its own stays
+    assert shown_reviews([implicit, escalated, started]) == [escalated, started]

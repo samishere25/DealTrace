@@ -22,7 +22,7 @@ from app.core.db import tenant_session
 from app.regwatch import llm
 
 QUESTIONS = Path(__file__).resolve().parents[2] / "data" / "demo_questions.json"
-DEMO_USER = "priya.shah@harborline.example"
+DEMO_USER = "compliance@harborline.example"
 
 
 @dataclass(frozen=True)

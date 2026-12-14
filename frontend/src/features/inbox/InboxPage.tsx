@@ -1,7 +1,8 @@
-import { Inbox } from 'lucide-react'
+import { Inbox, Lock } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 
+import { NOT_ALLOWED, useCan } from '@/app/permissions'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorState } from '@/components/common/ErrorState'
 import { LoadingTable } from '@/components/common/LoadingTable'
@@ -41,8 +42,10 @@ function humanize(code: string): string {
 export function InboxPage() {
   const [params, setParams] = useSearchParams()
   const tab = (TABS as readonly string[]).includes(params.get('type') ?? '') ? (params.get('type') as Tab) : 'all'
-  const inbox = useInbox()
-  const details = useInboxDetails()
+  // Reading and deciding the inbox are reviewer actions; other roles see who can, instead of a refused request.
+  const canReview = useCan('review_rule_versions')
+  const inbox = useInbox(canReview)
+  const details = useInboxDetails(canReview)
   const decide = useDecideItem()
   const [request, setRequest] = useState<CommentRequest | null>(null)
 
@@ -134,13 +137,28 @@ export function InboxPage() {
     }
   }
 
+  const header = (
+    <PageHeader
+      breadcrumbs={[{ label: 'Compliance' }, { label: 'Regulatory inbox' }]}
+      title="Regulatory inbox"
+      subtitle="Rule changes drafted from new law, suggestions and retirements. Nothing takes effect until a reviewer decides."
+    />
+  )
+
+  if (!canReview) {
+    return (
+      <>
+        {header}
+        <div className="rounded-lg border bg-card">
+          <EmptyState icon={Lock} title={NOT_ALLOWED.review_rule_versions} action={{ label: 'Open rules', to: '/rules' }} />
+        </div>
+      </>
+    )
+  }
+
   return (
     <>
-      <PageHeader
-        breadcrumbs={[{ label: 'Compliance' }, { label: 'Regulatory inbox' }]}
-        title="Regulatory inbox"
-        subtitle="Rule changes drafted from new law, suggestions and retirements. Nothing takes effect until a reviewer decides."
-      />
+      {header}
       <div className="flex flex-col gap-4">
         <Tabs
           value={tab}

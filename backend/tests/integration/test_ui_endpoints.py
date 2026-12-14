@@ -99,7 +99,7 @@ def api(migrated: PostgresContainer, engines: Engines) -> Iterator[TestClient]:
 
 @pytest.fixture(scope="module")
 def priya(api: TestClient) -> dict[str, str]:
-    r = api.post("/api/v1/auth/login", json={"email": "priya.shah@harborline.example", "password": PW})
+    r = api.post("/api/v1/auth/login", json={"email": "compliance@harborline.example", "password": PW})
     assert r.status_code == 200, r.text
     return {"Authorization": f"Bearer {r.json()['access_token']}"}
 
@@ -195,7 +195,7 @@ def active_cards(api: TestClient, engines: Engines) -> None:
     """The gold cards active (approved by someone other than the loader), as on the demo stack."""
     with Session(engines("owner")) as s, s.begin():
         priya_id = s.execute(
-            select(User.id).where(User.email == "priya.shah@harborline.example")
+            select(User.id).where(User.email == "compliance@harborline.example")
         ).scalar_one()
         # Only versions already in force on the demo date; other modules leave future-dated drafts in review.
         in_force = select(RuleVersion).where(

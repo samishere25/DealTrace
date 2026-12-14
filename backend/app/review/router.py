@@ -19,7 +19,7 @@ router = APIRouter()
 Reader = Annotated[CurrentUser, Depends(require(Action.READ))]
 Decider = Annotated[CurrentUser, Depends(require(Action.DECIDE_FINDING))]
 RESP: dict[int | str, dict[str, Any]] = {c: {"model": ErrorResponse} for c in (401, 403, 404, 409, 422)}
-FrontendStatus = Literal["Open", "In review", "Resolved", "Dismissed", "open", "closed"]
+FrontendStatus = Literal["Open", "In review", "Escalated", "Resolved", "Dismissed", "open", "closed"]
 
 
 @router.get("/findings", response_model=s.FindingList, tags=["findings"], responses=RESP)

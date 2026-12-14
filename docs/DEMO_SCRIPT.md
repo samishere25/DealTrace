@@ -24,7 +24,7 @@ data, so a new seed gives the same hero deal (DT-10482) and may differ elsewhere
    # expected: 6 questions: 6 from the cache, 0 from Groq, 0 failed (mode read)
    ```
 
-4. Sign in at http://localhost:5173 as `priya.shah@harborline.example` (Compliance Officer). The password is
+4. Sign in at http://localhost:5173 as `compliance@harborline.example` (Compliance Officer). The password is
    `DEMO_PASSWORD` in `backend/.env`.
 5. Keep a PowerShell window open in `D:\dealtrace` for the terminal moments (replay, tamper, tamper-pack).
 6. For the customer QR on a phone: the phone and this computer on the same Wi-Fi, `PUBLIC_BASE_URL` in

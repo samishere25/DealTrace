@@ -14,15 +14,17 @@ export function useAuditParams() {
   return { state, update, clearFilters }
 }
 
-export function useAudit(state: AuditState) {
+/** `enabled` is false for a role that cannot read the audit log, so nothing is requested. */
+export function useAudit(state: AuditState, enabled = true) {
   const filters = toAuditFilters(state)
   return useQuery({
     queryKey: ['audit', 'list', filters, state.page],
     queryFn: () => api.listAudit(filters, state.page),
     placeholderData: keepPreviousData,
+    enabled,
   })
 }
 
-export function useAuditFacets() {
-  return useQuery({ queryKey: ['audit', 'facets'], queryFn: () => api.getAuditFacets() })
+export function useAuditFacets(enabled = true) {
+  return useQuery({ queryKey: ['audit', 'facets'], queryFn: () => api.getAuditFacets(), enabled })
 }

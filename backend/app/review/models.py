@@ -91,6 +91,8 @@ class FindingReview(Base):
     decision: Mapped[str] = mapped_column(Text)
     reason_code: Mapped[str | None] = mapped_column(Text)
     note: Mapped[str | None] = mapped_column(Text)
+    # Escalations only: the compliance officer or legal reviewer the finding was sent to (migration 0020).
+    escalated_to: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
     created_at: Mapped[CreatedAt]
 
 

@@ -144,6 +144,8 @@ def pack_data() -> evidence.PackData:
         merkle={"algorithm": "sha256-merkle-v1", "checkpoint_id": None, "up_to_global_position": 3, "merkle_root": merkle_root(leaves),
                 "leaf": "b" * 64, "leaf_index": 1, "leaf_count": 3, "proof": [{"sibling": s, "side": d} for s, d in proof], "verified": True},
         rule_versions=["CA.CARS.LOWER_PAYMENT_WARNING v1"],
+        decisions=[{"finding": "F-2584", "at": "2026-12-06T12:07:53+00:00", "decision": "escalated", "by": "Priya Shah",
+                    "note": "Check the total-cost warning.", "reason_code": None, "escalated_to": "Dana Brooks"}],
     )  # fmt: skip
 
 
@@ -162,6 +164,9 @@ def test_pack_holds_pdf_manifest_and_sums_that_check_out() -> None:
     manifest = json.loads(z.read("manifest.json"))
     assert manifest == b.manifest and manifest["retain_until"].startswith("2028-12-04")
     assert manifest["files"][0]["sha256"] == evidence.sha256(pdf)
+    assert manifest["decisions"] == [
+        {"finding": "F-2584", "decision": "escalated", "at": "2026-12-06T12:07:53+00:00"}
+    ]
     assert all(c.ok for c in evidence.check_zip(b.zip_bytes, b.manifest))
 
 

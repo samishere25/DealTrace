@@ -30,6 +30,14 @@ INK, MUTED, RULE, SOFT = (
     colors.HexColor("#F6F8FA"),
 )
 SEVERITY = {"critical": "Critical", "high": "High", "medium": "Medium", "low": "Low"}
+DECISION = {
+    "in_review": "In review",
+    "confirmed": "Fix before funding",
+    "escalated": "Escalated",
+    "dismissed": "Dismissed",
+    "accepted": "Approved",
+    "remediated": "Fixed on the deal",
+}
 ACTION = {
     "PRECHECK_RUN": "Check run",
     "PRECHECK_RESOLVED": "Warnings resolved",
@@ -101,7 +109,7 @@ def render(
     story.append(p("Deal summary", H2))
     summary = [["Dealer", data.dealer], ["Customer", f"{data.customer_initials} (initials only)"],
                ["Vehicle", data.vehicle], ["Status", data.status.replace("_", " ")],
-               ["Findings", f"{len(data.findings)} ({sum(1 for f in data.findings if f['status'] in ('open', 'in_review'))} open)"]]  # fmt: skip
+               ["Findings", f"{len(data.findings)} ({sum(1 for f in data.findings if f['status'] in ('open', 'in_review', 'confirmed', 'escalated'))} open)"]]  # fmt: skip
     story.append(
         table([[p(k, SMALL), p(v)] for k, v in summary], [1.3 * inch, width - 1.3 * inch], header=False)
     )
@@ -130,6 +138,21 @@ def render(
             block.append(p(f"“{c['quote']}”", QUOTE))
         block.append(Spacer(1, 7))
         story.append(KeepTogether(block))
+
+    story.append(p("Review decisions", H2))
+    if not data.decisions:
+        story.append(p("No reviewer has decided on these findings yet.", SMALL))
+    else:
+        rows = [_head(["Time", "Finding", "Decision", "By", "Note"])]
+        for d in data.decisions:
+            decision = DECISION.get(d["decision"], d["decision"].replace("_", " "))
+            if d.get("escalated_to"):
+                decision = f"{decision} to {d['escalated_to']}"
+            note = d.get("note") or DASH
+            if d.get("reason_code"):
+                note = f"{note} (reason: {d['reason_code'].replace('_', ' ')})"
+            rows.append([p(when(d["at"]), SMALL), p(d["finding"]), p(decision), p(d["by"]), p(note)])
+        story.append(table(rows, [1.35 * inch, 0.6 * inch, 1.3 * inch, 0.95 * inch, width - 4.2 * inch]))
 
     story.append(p("Pre-sign warnings and overrides", H2))
     if not data.prechecks:

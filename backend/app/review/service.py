@@ -38,6 +38,7 @@ from app.review.views import (
     frontend_type,
     rule_keys_for_types,
     rule_out,
+    shown_reviews,
 )
 from app.rules.evaluator import PT
 from app.rules.models import Rule, RuleVersion
@@ -45,7 +46,7 @@ from app.tenancy.models import Dealer, DealerGroup
 from app.tenancy.schemas import DealerOut
 
 STATUS_GROUPS: dict[str, tuple[str, ...]] = {
-    "Open": ("open",), "In review": ("in_review", "confirmed", "escalated"),
+    "Open": ("open",), "In review": ("in_review", "confirmed", "escalated"), "Escalated": ("escalated",),
     "Resolved": ("remediated", "auto_resolved", "accepted"), "Dismissed": ("dismissed",),
 }  # fmt: skip
 TERMINAL = ("dismissed", "remediated", "accepted", "auto_resolved")
@@ -54,7 +55,7 @@ SORTS = {
     "severity": SEVERITY_RANK, "detected_at": Finding.created_at, "refund_exposure": Finding.exposure_usd,
     "customer_exposure": Finding.exposure_usd, "uncertainty": Finding.priority_score, "priority": Finding.priority_score,
 }  # fmt: skip
-NOTIFICATION_KIND = {"finding_new": "finding", "rule_in_review": "rule", "rule_activated": "rule", "watchlist_new": "rule",
+NOTIFICATION_KIND = {"finding_new": "finding", "finding_escalated": "finding", "rule_in_review": "rule", "rule_activated": "rule", "watchlist_new": "rule",
                      "job_done": "system"}  # fmt: skip
 
 
@@ -117,7 +118,7 @@ async def list_findings(
     counted = Counter((await session.execute(filtered.with_only_columns(Finding.status))).scalars().all())
     counts = s.FindingCounts(
         all=sum(counted.values()), open=sum(counted[x] for x in STATUS_GROUPS["Open"]),
-        in_review=sum(counted[x] for x in STATUS_GROUPS["In review"]),
+        in_review=sum(counted[x] for x in STATUS_GROUPS["In review"]), escalated=counted["escalated"],
         resolved=sum(counted[x] for x in STATUS_GROUPS["Resolved"]), dismissed=counted["dismissed"],
     )  # fmt: skip
     wanted = _statuses(status)
@@ -198,6 +199,7 @@ async def get_finding(
     group = await session.get(DealerGroup, deal.dealer_group_id)
     reviews = (await session.execute(select(FindingReview).where(FindingReview.finding_id == f.id)
                                      .order_by(FindingReview.created_at))).scalars().all()  # fmt: skip
+    reviews = shown_reviews(reviews)
     assert dealer is not None
     return s.FindingDetail(
         finding=finding_out(f, deal.deal_number, deal_out.customer_exposure), deal=deal_out,
@@ -217,6 +219,24 @@ async def refresh_deal_score(session: AsyncSession, deal_id: UUID) -> None:
         current.priority_score = scoring.deal_score([x for x in live if x is not None])
 
 
+ESCALATION_ROLES = frozenset({"compliance_officer", "legal_reviewer"})
+
+
+async def _escalation_target(session: AsyncSession, user: CurrentUser, target_id: str) -> User:
+    """The person an escalation goes to: someone else in the group who reviews findings or law."""
+    try:
+        target = await session.get(User, UUID(target_id))
+    except ValueError:
+        target = None
+    if target is None or target.dealer_group_id != user.dealer_group_id:
+        raise ValidationFailed("The reviewer to escalate to is not in your dealer group.")
+    if target.id == user.id:
+        raise ValidationFailed("Escalate to someone other than yourself.")
+    if not {r for r, _ in await grants_for(session, target.id)} & ESCALATION_ROLES:
+        raise ValidationFailed("Escalate to a compliance officer or a legal reviewer.")
+    return target
+
+
 async def decide(
     session: AsyncSession, user: CurrentUser, public_id: str, body: s.DecisionIn
 ) -> s.SaveDecisionResult:
@@ -226,6 +246,9 @@ async def decide(
     decision = body.decision or (lifecycle.ACTION_TO_DECISION[body.action] if body.action else None)
     if decision is None:
         raise ValidationFailed("Send an action or a decision.")
+    if body.escalate_to and decision != "escalated":
+        raise ValidationFailed("Only an escalation names a reviewer to send the finding to.")
+    target = await _escalation_target(session, user, body.escalate_to) if body.escalate_to else None
     reason = body.reason_code or ("other" if decision == "dismissed" and body.note.strip() else None)
     path = lifecycle.plan(
         f.status,
@@ -236,19 +259,34 @@ async def decide(
     )
     before, now = f.status, clock.now()
     last: FindingReview | None = None
-    for step in path:
+    note = body.note.strip() or None
+    for i, step in enumerate(path):
+        final = (
+            i == len(path) - 1
+        )  # an open finding passes through in_review first; the note belongs to the decision
         last = FindingReview(id=new_id(), finding_id=f.id, dealer_group_id=f.dealer_group_id, reviewer_id=user.id,
                              decision=step, reason_code=reason if step == "dismissed" else None,
-                             note=body.note.strip() or None, created_at=now)  # fmt: skip
+                             note=note if final else None, escalated_to=target.id if target and final else None,
+                             created_at=now)  # fmt: skip
         session.add(last)
     f.status, f.updated_at = path[-1], now
-    f.assigned_to = f.assigned_to or user.id
+    before_assignee = f.assigned_to
+    f.assigned_to = target.id if target else (f.assigned_to or user.id)
     if f.status in TERMINAL:
         f.resolved_at = now
+    after: dict[str, Any] = {"status": f.status, "decision": decision, "reason_code": reason, "note": note}
+    if target is not None:
+        after["escalated_to"] = str(target.id)
+        after["escalated_to_name"] = target.display_name
     row = await audit.append(session, audit.AuditEntry(
         action=f"Decision recorded: {body.action or decision}", actor_type="user", actor_id=str(user.id),
         dealer_group_id=f.dealer_group_id, entity_type="finding", entity_id=f.id,
-        before={"status": before}, after={"status": f.status, "decision": decision, "reason_code": reason}))  # fmt: skip
+        before={"status": before, "assigned_to": str(before_assignee) if before_assignee else None}, after=after))  # fmt: skip
+    if target is not None:
+        session.add(Notification(
+            id=new_id(), dealer_group_id=f.dealer_group_id, user_id=target.id, kind="finding_escalated",
+            title=f"{f.public_id} escalated to you by {user.display_name}",
+            body=f"{deal.deal_number} · {f.title}. Note: {note}", link=f"/findings/{f.public_id}", created_at=now))  # fmt: skip
     await session.flush()
     await refresh_deal_score(session, deal.id)
     deal_out = (await _deal_map(session, {deal.id}))[deal.id]

@@ -3,11 +3,13 @@ import { Download, Inbox, UserPlus, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 
+import { useCan } from '@/app/permissions'
 import { useDealers, useMe, useUsers } from '@/app/queries'
 import { useDealerParam } from '@/app/useDealerParam'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorState } from '@/components/common/ErrorState'
 import { LoadingTable } from '@/components/common/LoadingTable'
+import { NoPermissionNote } from '@/components/common/NoPermissionNote'
 import { PageHeader } from '@/components/common/PageHeader'
 import { Pagination } from '@/components/common/Pagination'
 import { FilterBarSkeleton, PaginationSkeleton } from '@/components/common/skeletons'
@@ -46,6 +48,8 @@ export function QueuePage() {
 
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({})
   const [assignOpen, setAssignOpen] = useState(false)
+  // Assigning findings is a compliance officer action, like deciding them.
+  const canAssign = useCan('decide_finding')
   const [exporting, setExporting] = useState(false)
 
   const apiQuery = useMemo(() => toApiQuery(state, dealerId), [state, dealerId])
@@ -149,7 +153,7 @@ export function QueuePage() {
           <div role="region" aria-label="Bulk actions" className="flex items-center gap-2 rounded-lg border bg-brand-subtle px-3 py-2 text-[13px] text-text">
             <span className="font-medium tabular-nums">{selectedIds.length} selected</span>
             <span className="mx-1 h-4 w-px bg-border" aria-hidden="true" />
-            <Button variant="secondary" size="sm" onClick={() => setAssignOpen(true)}>
+            <Button variant="secondary" size="sm" disabled={!canAssign} onClick={() => setAssignOpen(true)}>
               <UserPlus />
               Assign
             </Button>
@@ -157,6 +161,7 @@ export function QueuePage() {
               <Download />
               Export selected
             </Button>
+            {!canAssign && <NoPermissionNote action="decide_finding" />}
             <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setRowSelection({})}>
               <X />
               Clear selection

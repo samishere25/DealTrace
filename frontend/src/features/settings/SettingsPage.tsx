@@ -3,7 +3,9 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 
+import { useCan } from '@/app/permissions'
 import { useDealers, useMe, useUsers } from '@/app/queries'
+import { NoPermissionNote } from '@/components/common/NoPermissionNote'
 import { ErrorState } from '@/components/common/ErrorState'
 import { PageHeader } from '@/components/common/PageHeader'
 import { SectionCard } from '@/components/common/SectionCard'
@@ -184,6 +186,7 @@ function SettingsForms({ me, dealers, users }: { me: User; dealers: Dealer[]; us
   const [addOpen, setAddOpen] = useState(false)
   const [resetOpen, setResetOpen] = useState(false)
   const [resetting, setResetting] = useState(false)
+  const isAdmin = useCan('administer')
 
   const dirty = JSON.stringify(saved) !== JSON.stringify(draft)
   const nameError = draft.displayName.trim().length === 0 ? 'Enter a display name.' : null
@@ -320,8 +323,11 @@ function SettingsForms({ me, dealers, users }: { me: User; dealers: Dealer[]; us
 
         <SectionCard title="Demo data" description="Reseeds the synthetic deals on the server (admins only)">
           <div className="flex items-center justify-between gap-6">
-            <p className="text-[13px] leading-[18px] text-text-muted">Use this to start a demo from the original data.</p>
-            <Button variant="secondary" onClick={() => setResetOpen(true)}>
+            <div className="space-y-1">
+              <p className="text-[13px] leading-[18px] text-text-muted">Use this to start a demo from the original data.</p>
+              {!isAdmin && <NoPermissionNote action="administer" />}
+            </div>
+            <Button variant="secondary" disabled={!isAdmin} onClick={() => setResetOpen(true)}>
               <RotateCcw />
               Reset demo data
             </Button>

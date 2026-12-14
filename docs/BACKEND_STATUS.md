@@ -66,7 +66,16 @@ is the gate working: a reviewer fixes the card or its tests before review.
   the lower-payment disclosure resolves the red one. An exported pack verifies (6 checks), `demo tamper-pack` turns it
   to Mismatch and `--restore` back to Verified; object lock refuses deleting the original. The customer page shows
   547.26 / 39,402.96 / 7.90% / 72 months and returns 404 once the link is turned off. None of this writes a deal event.
-- Checks: backend 490 passed (ruff, mypy, unit and integration), frontend 152 passed plus build; the audit log and all
+- Role-aware screens and role sign-ins. The demo users sign in as compliance@, fimanager@, auditor@, legal@ and
+  admin@harborline.example (seed moves the old name addresses on an existing database, keeping user ids). The web app
+  greys out what the signed-in role cannot do and says who can (src/app/permissions.ts mirrors app/auth/permissions.py);
+  the inbox and audit log show a locked state instead of a refused request. The API still checks every action.
+- Escalations name who they go to (migration 0020: finding_reviews.escalated_to, notification kind finding_escalated).
+  Escalate asks for a compliance officer or legal reviewer other than yourself; they become the assignee and get a
+  notification. The audit row now carries the note and the recipient. Findings show an Escalated status with its own
+  queue tab; the decision history shows a decision once (the in_review step it passes through is hidden) and names the
+  recipient; evidence packs gain a Review decisions table (time, finding, decision, by, note).
+- Checks: backend 493 passed (ruff, mypy, unit and integration), frontend 163 passed plus build; the audit log and all
   2,050 deal chains verify; the tamper demo breaks seq 5 and restores it.
 
 Open:
@@ -125,7 +134,7 @@ Phase 6 items to confirm:
 - `tests/integration/test_load_gold.py`: migration 0014 on Postgres, then `rules load-gold`: 13 cards reach in_review (5 law, 8 policy),
   the four <<PASTE>> cards stay in draft with 5 quote mismatches, the policy document is adopted, nothing is approved,
   and a second load changes nothing.
-- `make up && make seed`, then inside the api container: `dealtrace rules load-gold --by priya.shah@harborline.example`
+- `make up && make seed`, then inside the api container: `dealtrace rules load-gold --by compliance@harborline.example`
   (impact replay over the seeded deals).
 
 Team tasks (phase 6): ~~paste the official text into the five <<PASTE>> quotes (§1784.41(b), (c)(1), (d), §1784.43(a)(1)(A),

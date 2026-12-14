@@ -1,6 +1,8 @@
 import { Check, LoaderCircle, RotateCcw, ThumbsDown, ThumbsUp } from 'lucide-react'
 import { toast } from 'sonner'
 
+import { useCan } from '@/app/permissions'
+import { NoPermissionNote } from '@/components/common/NoPermissionNote'
 import { Button } from '@/components/ui/button'
 import { AssistantMarkdown } from '@/features/agent/components/AssistantMarkdown'
 import { formatLatency, toolLabel } from '@/features/agent/toolLabels'
@@ -24,6 +26,7 @@ interface Props {
 /** One assistant answer: live tool steps, streamed text, then tools used, response time, feedback and actions. */
 export function AssistantMessageView({ message, dealId, targets, onNavigate, onRegenerate, onFeedback, onDecide }: Props) {
   const done = message.status === 'done'
+  const canDecide = useCan('decide_finding')
   return (
     <article className="space-y-2" aria-label={message.kind === 'summary' ? 'Case summary' : 'Assistant answer'} aria-busy={!done}>
       {message.steps.length > 0 && (
@@ -59,13 +62,14 @@ export function AssistantMessageView({ message, dealId, targets, onNavigate, onR
                   const cfg = decisionConfig(t.action)
                   const Icon = cfg.icon
                   return (
-                    <Button key={`${t.finding.id}-${t.action}`} variant="secondary" size="sm" title={t.text} onClick={() => onDecide(t.finding.id, t.action)}>
+                    <Button key={`${t.finding.id}-${t.action}`} variant="secondary" size="sm" title={t.text} disabled={!canDecide} onClick={() => onDecide(t.finding.id, t.action)}>
                       <Icon />
                       {cfg.label} · {t.finding.id}
                     </Button>
                   )
                 })}
               </div>
+              {!canDecide && <NoPermissionNote action="decide_finding" className="mt-2" />}
             </div>
           )}
 

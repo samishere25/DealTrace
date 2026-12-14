@@ -23,7 +23,7 @@ import structlog
 from sqlalchemy import select, text
 
 from app.auth.admin import create_or_grant
-from app.auth.models import ApiClient
+from app.auth.models import ApiClient, User
 from app.core.config import Settings
 from app.core.db import new_id, sync_tenant_session
 from app.core.security import sha256_token
@@ -33,13 +33,23 @@ log = structlog.get_logger(__name__)
 BACKEND = Path(__file__).resolve().parents[2]
 GROUP_NAME = "Harborline Auto Group"
 GENERATOR_VERSION = "2.0.0"
+# Each demo sign-in is named after its role, so the address says what the person may do.
 DEMO_USERS = (
-    ("priya.shah@harborline.example", "Priya Shah", "compliance_officer", None),
-    ("marcus.reed@harborline.example", "Marcus Reed", "auditor", None),
-    ("jordan.lee@harborline.example", "Jordan Lee", "fi_manager", "Harborline Motors San Jose"),
-    ("dana.brooks@harborline.example", "Dana Brooks", "legal_reviewer", None),
-    ("alex.morgan@harborline.example", "Alex Morgan", "admin", None),
+    ("compliance@harborline.example", "Priya Shah", "compliance_officer", None),
+    ("auditor@harborline.example", "Marcus Reed", "auditor", None),
+    ("fimanager@harborline.example", "Jordan Lee", "fi_manager", "Harborline Motors San Jose"),
+    ("legal@harborline.example", "Dana Brooks", "legal_reviewer", None),
+    ("admin@harborline.example", "Alex Morgan", "admin", None),
 )
+# Addresses the demo users had before. An existing database moves them to the role addresses, keeping each user's
+# id and so their decisions and audit history.
+FORMER_EMAILS = {
+    "priya.shah@harborline.example": "compliance@harborline.example",
+    "marcus.reed@harborline.example": "auditor@harborline.example",
+    "jordan.lee@harborline.example": "fimanager@harborline.example",
+    "dana.brooks@harborline.example": "legal@harborline.example",
+    "alex.morgan@harborline.example": "admin@harborline.example",
+}
 SIM_CLIENT_NAME = "dms_simulator"
 POST_CHUNK = 100
 POST_THREADS = 6
@@ -89,6 +99,11 @@ def ensure_tenant(settings: Settings) -> Tenant:
                 s.add(d)
                 s.flush()
             dealer_ids[row["dealer_code"]] = str(d.id)
+        for former, email in FORMER_EMAILS.items():
+            user = s.execute(select(User).where(User.email == former)).scalar_one_or_none()
+            if user is not None and s.execute(select(User.id).where(User.email == email)).first() is None:
+                user.email = email
+                s.flush()
         for email, name, role, dealer in DEMO_USERS:
             create_or_grant(s, email=email, display_name=name, password=password, role=role,
                             dealer_name=dealer, group_name=None if dealer else GROUP_NAME)  # fmt: skip

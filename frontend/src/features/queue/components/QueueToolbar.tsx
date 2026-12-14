@@ -42,6 +42,7 @@ interface QueueToolbarProps {
 const COUNT_KEY: Record<QueueTab, keyof FindingCounts> = {
   open: 'open',
   in_review: 'in_review',
+  escalated: 'escalated',
   resolved: 'resolved',
   dismissed: 'dismissed',
   all: 'all',
@@ -53,6 +54,7 @@ const ANY = '__any__'
 const TAB_COUNT_STYLE: Record<QueueTab, string> = {
   open: 'border-sev-high/15 bg-sev-high/10 text-sev-high',
   in_review: 'border-sev-medium/15 bg-sev-medium/10 text-sev-medium',
+  escalated: 'border-sev-critical/15 bg-sev-critical/10 text-sev-critical',
   resolved: 'border-success/15 bg-success/10 text-success',
   dismissed: 'bg-app text-text-muted',
   all: 'bg-app text-text-muted',

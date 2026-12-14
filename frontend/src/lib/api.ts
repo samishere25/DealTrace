@@ -227,7 +227,14 @@ function toRule(r: G.RuleOut): Rule {
 }
 
 function toDecision(d: G.DecisionOut): Decision {
-  return { finding_id: d.finding_id, action: d.action, note: d.note, actor_id: d.actor_id, timestamp: d.timestamp }
+  return {
+    finding_id: d.finding_id,
+    action: d.action,
+    note: d.note,
+    actor_id: d.actor_id,
+    timestamp: d.timestamp,
+    ...(d.escalated_to ? { escalated_to: d.escalated_to } : {}),
+  }
 }
 
 const KNOWN_EVENT_TYPES: ReadonlySet<string> = new Set<EventType>([
@@ -402,7 +409,8 @@ export async function saveDecision(input: SaveDecisionInput): Promise<SaveDecisi
   if ((input.action === 'dismiss' || input.action === 'escalate') && note.length === 0) {
     throw new ApiError({ code: 'VALIDATION', message: `Add a note to ${DECISION_LABELS[input.action].toLowerCase()} ${input.finding_id}.`, status: 422 })
   }
-  const r = await post<G.SaveDecisionResult>(`/findings/${encodeURIComponent(input.finding_id)}/decision`, { action: input.action, note })
+  const body = { action: input.action, note, ...(input.action === 'escalate' && input.escalate_to ? { escalate_to: input.escalate_to } : {}) }
+  const r = await post<G.SaveDecisionResult>(`/findings/${encodeURIComponent(input.finding_id)}/decision`, body)
   return { finding: toFinding(r.finding), decision: toDecision(r.decision), audit_event: r.audit_event }
 }
 

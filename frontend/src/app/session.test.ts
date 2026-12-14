@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { hasRole, type SessionState, type SessionUser } from '@/app/session'
 
 function signedIn(roles: string[]): SessionState {
-  const user = { id: 'u-1', name: 'Alex Morgan', email: 'alex.morgan@harborline.example', roles } as unknown as SessionUser
+  const user = { id: 'u-1', name: 'Alex Morgan', email: 'admin@harborline.example', roles } as unknown as SessionUser
   return { status: 'signed_in', user, signed_in_at: '2026-12-04T10:00:00Z' }
 }
 

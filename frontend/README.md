@@ -67,7 +67,7 @@ Plus sign-in, settings, notifications and a command palette (**Ctrl/Cmd+K**) tha
 ## Try it in two minutes
 
 1. Start the backend (`make up`, `make migrate`, `make seed` from the repo root; see the root README), then `npm run dev`.
-2. Sign in as **Priya Shah, Compliance Officer** (`priya.shah@harborline.example`; the password is `DEMO_PASSWORD` in `backend/.env`).
+2. Sign in as **Priya Shah, Compliance Officer** (`compliance@harborline.example`; the password is `DEMO_PASSWORD` in `backend/.env`).
 3. Open the **Review queue**, then a finding on the hero deal **DT-10482**, and walk its **Timeline**, **Versions & diff** and **Benefit checks** tabs.
 4. Open **Ask the assistant** on the deal: tool steps, then the streamed summary with citations.
 5. Open **Regulatory inbox** and review a rule version: the cited law text is highlighted.

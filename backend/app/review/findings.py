@@ -33,7 +33,7 @@ ACTION_TO_DECISION: dict[str, Decision] = {
 }  # fmt: skip
 # Backend status -> frontend FindingStatus.
 FRONTEND_STATUS = {
-    "open": "Open", "in_review": "In review", "confirmed": "In review", "escalated": "In review",
+    "open": "Open", "in_review": "In review", "confirmed": "In review", "escalated": "Escalated",
     "remediated": "Resolved", "auto_resolved": "Resolved", "accepted": "Resolved", "dismissed": "Dismissed",
 }  # fmt: skip
 LIVE = ("open", "in_review", "confirmed", "escalated")

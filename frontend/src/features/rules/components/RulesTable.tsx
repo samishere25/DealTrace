@@ -10,12 +10,14 @@ interface RulesTableProps {
   rules: Rule[]
   onOpen: (id: string) => void
   onToggle: (id: string, enabled: boolean) => void
+  /** False for a role that cannot turn rules on or off: the switches show the state but do not move. */
+  canToggle?: boolean
   /** Dim the rows while a new filter loads. */
   stale: boolean
 }
 
 /** California rules are Active. Rules for other states are drafts: greyed out, "Coming soon", switch disabled. */
-export function RulesTable({ rules, onOpen, onToggle, stale }: RulesTableProps) {
+export function RulesTable({ rules, onOpen, onToggle, stale, canToggle = true }: RulesTableProps) {
   return (
     <div className="overflow-hidden rounded-lg border bg-card">
       <Table aria-label="Rules" className={cn(stale && 'opacity-60 transition-opacity')}>
@@ -70,7 +72,7 @@ export function RulesTable({ rules, onOpen, onToggle, stale }: RulesTableProps) 
                 <TableCell className="px-4 text-right" onClick={(e) => e.stopPropagation()}>
                   <Switch
                     checked={r.enabled}
-                    disabled={draft}
+                    disabled={draft || !canToggle}
                     onCheckedChange={(on) => onToggle(r.id, on)}
                     aria-label={draft ? `${r.id} is a draft and cannot be enabled` : `${r.enabled ? 'Disable' : 'Enable'} ${r.id}`}
                   />

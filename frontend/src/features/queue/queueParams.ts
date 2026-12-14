@@ -6,11 +6,12 @@ import type { FindingFilters, FindingSortField, FindingStatus, FindingType, Seve
  * The rooftop is the global ?dealer= parameter owned by the top bar.
  */
 
-export type QueueTab = 'open' | 'in_review' | 'resolved' | 'dismissed' | 'all'
+export type QueueTab = 'open' | 'in_review' | 'escalated' | 'resolved' | 'dismissed' | 'all'
 
 export const QUEUE_TABS: readonly { key: QueueTab; label: string }[] = [
   { key: 'open', label: 'Open' },
   { key: 'in_review', label: 'In review' },
+  { key: 'escalated', label: 'Escalated' },
   { key: 'resolved', label: 'Resolved' },
   { key: 'dismissed', label: 'Dismissed' },
   { key: 'all', label: 'All' },
@@ -96,6 +97,7 @@ export function applyQueuePatch(prev: URLSearchParams, patch: Partial<QueueState
 
 const STATUS_BY_TAB: Record<Exclude<QueueTab, 'open' | 'all'>, FindingStatus[]> = {
   in_review: ['In review'],
+  escalated: ['Escalated'],
   resolved: ['Resolved'],
   dismissed: ['Dismissed'],
 }

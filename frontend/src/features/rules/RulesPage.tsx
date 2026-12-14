@@ -2,9 +2,11 @@ import { Scale } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 
+import { useCan } from '@/app/permissions'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorState } from '@/components/common/ErrorState'
 import { LoadingTable } from '@/components/common/LoadingTable'
+import { NoPermissionNote } from '@/components/common/NoPermissionNote'
 import { PageHeader } from '@/components/common/PageHeader'
 import { FilterBarSkeleton } from '@/components/common/skeletons'
 import { Button } from '@/components/ui/button'
@@ -23,6 +25,7 @@ export function RulesPage() {
   const all = useRules(null)
   const filtered = useRules(jurisdiction)
   const toggle = useToggleRule()
+  const canToggle = useCan('pause_rule')
   const [change, setChange] = useState<{ id: string; enabled: boolean } | null>(null)
   const query = jurisdiction ? filtered : all
 
@@ -103,8 +106,10 @@ export function RulesPage() {
             <EmptyState icon={Scale} title="No rules match this jurisdiction." action={{ label: 'Show all rules', onClick: () => setParam('jurisdiction', null) }} />
           </div>
         )}
+        {!query.isError && rules.length > 0 && !canToggle && <NoPermissionNote action="pause_rule" />}
         {!query.isError && rules.length > 0 && (
           <RulesTable
+            canToggle={canToggle}
             rules={rules}
             stale={query.isPlaceholderData}
             onOpen={(id) => setParam('rule', id)}
