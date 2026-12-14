@@ -226,7 +226,7 @@ holds the demo questions and the whole CARS Act replay. `.\scripts\dev.ps1 demo-
 On Linux, macOS or WSL: `make check`, `make types` (regenerates `frontend/src/types/api.gen.ts`), and
 `cd frontend && npm run typecheck && npm run lint && npm test && npm run build`. CI runs the same checks on every push.
 
-Current state: 493 backend tests and 163 frontend tests pass.
+Current state: 536 backend tests and 163 frontend tests pass.
 
 ## Repository layout
 

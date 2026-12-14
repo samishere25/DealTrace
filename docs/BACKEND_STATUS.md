@@ -75,7 +75,7 @@ is the gate working: a reviewer fixes the card or its tests before review.
   notification. The audit row now carries the note and the recipient. Findings show an Escalated status with its own
   queue tab; the decision history shows a decision once (the in_review step it passes through is hidden) and names the
   recipient; evidence packs gain a Review decisions table (time, finding, decision, by, note).
-- Checks: backend 493 passed (ruff, mypy, unit and integration), frontend 163 passed plus build; the audit log and all
+- Checks: backend 536 passed (ruff, mypy, unit and integration), frontend 163 passed plus build; the audit log and all
   2,050 deal chains verify; the tamper demo breaks seq 5 and restores it.
 
 Open:

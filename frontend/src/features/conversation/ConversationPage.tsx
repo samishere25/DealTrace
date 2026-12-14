@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { FileAudio, Mic, ShieldCheck, Upload } from 'lucide-react'
 
+import { useCan } from '@/app/permissions'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorState } from '@/components/common/ErrorState'
 import { MonoId } from '@/components/common/MonoId'
+import { NoPermissionNote } from '@/components/common/NoPermissionNote'
 import { PageHeader } from '@/components/common/PageHeader'
 import { SectionCard } from '@/components/common/SectionCard'
 import { StatCard } from '@/components/common/StatCard'
@@ -30,10 +32,12 @@ export function ConversationPage() {
   const [transcript, setTranscript] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const check = useCheckConversation()
+  // Running a check records it on the deal, so it needs the same right as adding notes (the server checks again).
+  const allowed = useCan('add_finding_notes')
   const result = check.data
 
-  const canRunText = dealId.trim().length > 0 && transcript.trim().length >= 20
-  const canRunAudio = dealId.trim().length > 0 && file !== null
+  const canRunText = allowed && dealId.trim().length > 0 && transcript.trim().length >= 20
+  const canRunAudio = allowed && dealId.trim().length > 0 && file !== null
 
   return (
     <>
@@ -109,6 +113,7 @@ export function ConversationPage() {
                 </div>
               </TabsContent>
             </Tabs>
+            {!allowed && <NoPermissionNote action="add_finding_notes" />}
           </div>
         </SectionCard>
 
