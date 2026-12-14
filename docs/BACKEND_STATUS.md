@@ -75,6 +75,9 @@ is the gate working: a reviewer fixes the card or its tests before review.
   notification. The audit row now carries the note and the recipient. Findings show an Escalated status with its own
   queue tab; the decision history shows a decision once (the in_review step it passes through is hidden) and names the
   recipient; evidence packs gain a Review decisions table (time, finding, decision, by, note).
+- Law time machine (`/tools/time-machine`) and F&I conversation check (`/tools/conversation`) merged from GitHub.
+  The conversation tables are migration 0021 (after escalation's 0020). Running a conversation check needs the
+  add_finding_notes right; the page greys out its buttons for other roles.
 - Checks: backend 536 passed (ruff, mypy, unit and integration), frontend 163 passed plus build; the audit log and all
   2,050 deal chains verify; the tamper demo breaks seq 5 and restores it.
 
