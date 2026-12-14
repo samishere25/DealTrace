@@ -7,6 +7,7 @@ were declined, and the deal carries no 3-Day Right to Cancel notice.
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -120,6 +121,19 @@ def test_the_rate_and_the_term_are_compared_with_the_contract() -> None:
     assert verdict("apr", spoken_value="4.9") == "contradicted"
     assert verdict("term_months", spoken_value="72") == "supported"
     assert verdict("term_months", spoken_value="60") == "contradicted"
+
+
+def test_the_recorded_rate_is_shown_without_trailing_zeros() -> None:
+    result = check(claim("apr", spoken_value="4.9"), STATE, COMPUTED)
+    assert result.record_value == "7.9%"
+    assert "records 7.9%." in result.explanation
+
+
+def test_the_prompt_keeps_decimal_points_in_spoken_numbers() -> None:
+    # "547 dollars and 26 cents" once came back as 54726, which turned a correct statement into a contradiction.
+    text = (Path(__file__).resolve().parents[2] / "prompts" / "conversation_claims_v1.md").read_text()
+    assert "Never drop a decimal point" in text
+    assert '"547 dollars and 26 cents" is\n  `547.26`' in text
 
 
 def test_the_total_of_payments_is_the_figure_that_answers_a_total_claim() -> None:

@@ -36,9 +36,10 @@ For each claim return:
   most 300 characters. Do not paraphrase, correct grammar or change numbers.
 - `subject` - for the four add-on types, the product in capitals: `GAP`, `VSC`, `MAINTENANCE`, `TIRE_WHEEL`,
   `THEFT` or `APPEARANCE`. `VSC` covers service contracts and extended warranties. Otherwise `null`.
-- `spoken_value` - the bare number said, digits only, no currency sign, no words, no units. Write words said as
-  numbers: "five fifty a month" is `550`, "three ninety nine" for a price is `399`, "seventy two months" is `72`.
-  If no number is said, `null`.
+- `spoken_value` - the bare number said, as digits with a decimal point where the number has one: no currency
+  sign, no commas, no words, no units. Never drop a decimal point. Write words said as numbers: "five fifty a month"
+  is `550`, "three ninety nine" for a price is `399`, "seventy two months" is `72`, "547 dollars and 26 cents" is
+  `547.26`, "7.9 percent" is `7.9`, "four point nine percent" is `4.9`. If no number is said, `null`.
 
 Return one JSON object and nothing else:
 

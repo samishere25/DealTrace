@@ -14,7 +14,16 @@ interface AuditTableProps {
   stale: boolean
 }
 
-const ENTITY_LABELS: Record<string, string> = { deal: 'Deal', finding: 'Finding', rule: 'Rule', user: 'User', report: 'Report' }
+const ENTITY_LABELS: Record<string, string> = {
+  deal: 'Deal',
+  finding: 'Finding',
+  rule: 'Rule',
+  rule_version: 'Rule version',
+  user: 'User',
+  report: 'Report',
+  legal_document: 'Law document',
+  conversation_recording: 'Conversation',
+}
 
 export function AuditTable({ rows, users, stale }: AuditTableProps) {
   const actorName = (id: string) => (id === 'system' ? 'DealTrace' : (users.find((u) => u.id === id)?.name ?? id))

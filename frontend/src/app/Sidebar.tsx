@@ -14,7 +14,7 @@ interface SidebarProps {
 }
 
 const ITEM_BASE =
-  'relative flex h-8 w-full items-center gap-2.5 rounded-md px-3 text-[13px] leading-[18px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent-teal'
+  'relative flex h-7 w-full items-center gap-2.5 rounded-md px-3 text-[13px] leading-[18px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent-teal'
 
 function WithTooltip({ label, show, children }: { label: string; show: boolean; children: React.ReactElement }) {
   if (!show) return children
@@ -87,11 +87,12 @@ export function Sidebar({ collapsed, onToggle, onOpenHelp }: SidebarProps) {
 
       <nav aria-label="Main" className="flex-1 overflow-y-auto overflow-x-hidden px-2 pb-3">
         {NAV_GROUPS.map((group, gi) => (
-          <div key={group.label} className={cn(gi === 0 ? 'pt-3' : collapsed ? 'pt-2' : 'pt-4')}>
+          <div key={group.label} className={cn(gi === 0 ? 'pt-3' : collapsed ? 'pt-2' : 'pt-3')}>
             {collapsed ? (
               gi > 0 && <div className="mx-3 mb-2 border-t border-chrome-border" role="presentation" />
             ) : (
-              <p className="px-3 pb-1 text-[11px] leading-4 font-medium tracking-wide text-chrome-muted">{group.label}</p>
+              // The first group (Dashboard alone) needs no heading; leaving it out keeps every item on a 720px screen.
+              gi > 0 && <p className="px-3 pb-1 text-[11px] leading-4 font-medium tracking-wide text-chrome-muted">{group.label}</p>
             )}
             <ul className="space-y-0.5">
               {group.items.map((item) => (

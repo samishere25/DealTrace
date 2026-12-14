@@ -147,6 +147,44 @@ def test_cache_read_and_write(tmp_path: Any) -> None:
     )
 
 
+class BrokenToolBackend(StubBackend):
+    async def run(
+        self, system: str, question: str, call_tool: graph.CallTool, tools: Any = ()
+    ) -> graph.AgentResult:
+        await call_tool("no_such_tool", {})
+        return graph.AgentResult(self.texts.pop(0), self.model)
+
+
+class NoToolBackend(StubBackend):
+    async def run(
+        self, system: str, question: str, call_tool: graph.CallTool, tools: Any = ()
+    ) -> graph.AgentResult:
+        return graph.AgentResult(self.texts.pop(0), self.model)
+
+
+def test_an_answer_after_a_failed_tool_or_without_records_is_shown_but_not_cached(tmp_path: Any) -> None:
+    # Once a "the timeline could not be found" answer was cached and replayed on the hero deal in every demo.
+    for backend in (
+        BrokenToolBackend(["The records could not be found."]),
+        NoToolBackend(["A guess."]),
+        StubBackend(["`get_timeline` returned nothing."]),
+    ):
+        events, ex = run("Write the case summary for this deal.", backend, mode="readwrite")
+        assert events[-1].kind == "done" and ex.source == "live" and ex.text
+        assert not list(tmp_path.glob("assistant-*.json"))
+    run(
+        "Write the case summary for this deal.",
+        StubBackend(["A summary from the records."]),
+        mode="readwrite",
+    )
+    assert len(list(tmp_path.glob("assistant-*.json"))) == 1
+
+
+def test_ids_the_model_passes_are_made_plain() -> None:
+    assert tools.plain_id(" f" + chr(0x2011) + "2292 ") == "F-2292"
+    assert tools.plain_id("DT" + chr(0x2013) + "10482") == "DT-10482"
+
+
 def test_tool_output_limits() -> None:
     big = tools.compact([{"i": i, "text": "x" * 100} for i in range(120)])
     assert len(big) <= tools.MAX_CHARS
@@ -279,7 +317,9 @@ def test_group_assistant_has_its_own_prompt_tools_and_cache(tmp_path: Any) -> No
         ) -> graph.AgentResult:
             seen["system"], seen["tools"] = system, [t.name for t in tools]
             seen["overview"] = await call_tool("get_overview", {})
-            seen["deal_only"] = await call_tool("get_timeline", {})
+            # The first turn also tries a deal tool, which the group scope does not have.
+            if "deal_only" not in seen:
+                seen["deal_only"] = await call_tool("get_timeline", {})
             return graph.AgentResult("There are 3 open findings [F-2291] on [DT-10482].", self.model)
 
     def ask(user: Any) -> tuple[list[graph.Event], graph.Exchange]:
@@ -300,7 +340,9 @@ def test_group_assistant_has_its_own_prompt_tools_and_cache(tmp_path: Any) -> No
     assert seen["tools"] == [t.name for t in group_tools.GROUP_TOOLS] and "get_timeline" not in seen["tools"]
     assert json.loads(seen["overview"])["now"]["open_findings"] == 3
     assert json.loads(seen["deal_only"]) == {"error": "no tool get_timeline"}
-    assert len(list(tmp_path.glob("assistant-group-*.json"))) == 1
+    assert not list(tmp_path.glob("assistant-group-*.json"))  # a turn with a failed tool is not kept
+    _, live = ask(priya)
+    assert live.source == "live" and len(list(tmp_path.glob("assistant-group-*.json"))) == 1
     _, again = ask(priya)
     assert again.source == "cached"
     _, other = ask(SimpleNamespace(id=uuid4(), display_name="Marcus Reed", roles={"auditor"}))

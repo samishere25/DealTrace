@@ -36,7 +36,21 @@ export function parseInline(text: string): Inline[] {
   return out
 }
 
-export function parseBlocks(text: string): Block[] {
+/**
+ * The model sometimes writes F‑2292 with a Unicode hyphen (non-breaking, en dash, minus) or pads a citation as
+ * [ F-2292 ]. Both read the same to a person, so turn them back into the plain form and the citation still links.
+ */
+export function normaliseCitations(text: string): string {
+  return text
+    .replace(/\b(F|DT|E)[‐-―−](?=\d)/g, '$1-')
+    // 【F-2292】 is the model's own citation style, and [**F-2292**] a bold one: both mean [F-2292].
+    .replace(/【([^【】\n]{1,80})】/g, '[$1]')
+    .replace(/\[\*\*([^*\]\n]{1,80})\*\*\]/g, '[$1]')
+    .replace(/\[\s+((?:F|DT|E)-\d+)\s*\]|\[\s*((?:F|DT|E)-\d+)\s+\]/g, (_m, a?: string, b?: string) => `[${a ?? b ?? ''}]`)
+}
+
+export function parseBlocks(raw: string): Block[] {
+  const text = normaliseCitations(raw)
   const blocks: Block[] = []
   let list: Inline[][] | null = null
   for (const line of text.split('\n')) {

@@ -211,7 +211,7 @@ export function BenefitTab({ deal }: { deal: Deal }) {
   }
   const rows: CoverageRow[] = checks.data.map((check) => {
     const product = products.find((p) => p.code === check.product_code)
-    const provider = providers.data?.find((p) => p.id === product?.provider_id)?.name ?? ''
+    const provider = providers.data?.find((p) => p.id === product?.provider_id)?.name ?? product?.provider_id ?? ''
     return { check, product, provider }
   })
   return (

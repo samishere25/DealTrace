@@ -288,13 +288,15 @@ def _apr(claim: Claim, state: dict[str, Any], computed: dict[str, Any]) -> Check
     recorded = _money(str(raw)) if raw is not None else None
     if spoken is None or recorded is None:
         return _result(claim, "unverifiable", None, "The deal has no APR on record to compare with.")
+    # The record may hold 7.900; say it the way a person would.
+    rate = format(recorded.normalize(), "f")
     if abs(spoken - recorded) > APR_TOLERANCE:
         return _result(
-            claim, "contradicted", f"{recorded}%",
-            f"The rate said out loud was {spoken}%; the deal records {recorded}%.",
+            claim, "contradicted", f"{rate}%",
+            f"The rate said out loud was {spoken}%; the deal records {rate}%.",
             spoken=str(spoken), recorded=str(recorded),
         )  # fmt: skip
-    return _result(claim, "supported", f"{recorded}%", "The spoken rate matches the record.")
+    return _result(claim, "supported", f"{rate}%", "The spoken rate matches the record.")
 
 
 def _term(claim: Claim, state: dict[str, Any]) -> Checked:

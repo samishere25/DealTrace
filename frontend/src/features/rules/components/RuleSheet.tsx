@@ -62,7 +62,7 @@ export function RuleSheet({ ruleId, onClose }: RuleSheetProps) {
                 <MonoId value={r.id} />
                 <StatusBadge status={r.status} />
                 {r.status === 'Draft' && <Badge variant="outline" className="h-5 border-dashed bg-card font-medium text-text-muted">Coming soon</Badge>}
-                <span className="text-xs leading-4 text-text-muted">v{r.version}</span>
+                <span className="text-xs leading-4 text-text-muted">{r.version}</span>
               </div>
 
               <dl className="grid grid-cols-2 gap-x-6 gap-y-3">
@@ -94,7 +94,7 @@ export function RuleSheet({ ruleId, onClose }: RuleSheetProps) {
                         <span className={cn('absolute top-1.5 left-0 size-2 rounded-full', i === 0 ? 'bg-brand' : 'bg-border')} aria-hidden="true" />
                         {i < versions.data.length - 1 && <span className="absolute top-4 bottom-[-12px] left-[3px] w-px bg-border" aria-hidden="true" />}
                         <p className="flex flex-wrap items-center gap-2 text-[13px] leading-[18px] font-medium text-text">
-                          <span className="font-mono text-xs">v{v.version}</span>
+                          <span className="font-mono text-xs">{v.version}</span>
                           {i === 0 && <Badge variant="outline" className="h-5 bg-card font-medium text-brand">Current</Badge>}
                         </p>
                         <p className="text-[13px] leading-[18px] text-text">{v.change}</p>

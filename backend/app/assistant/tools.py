@@ -4,6 +4,7 @@ only) with the caller's dealer group, and returns compact JSON of at most 50 row
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from decimal import Decimal
@@ -48,6 +49,14 @@ class Ctx:
 
 ToolFn = Callable[..., Awaitable[str]]
 
+# The model sometimes writes F\u20112292 or DT\u201110482 with a Unicode hyphen; the ids in the database use "-".
+_HYPHENS = re.compile("[\u2010-\u2015\u2212]")
+
+
+def plain_id(raw: str) -> str:
+    """An id the model passed (F-2292, DT-10482), with stray spaces and Unicode hyphens made plain."""
+    return _HYPHENS.sub("-", raw).strip().upper()
+
 
 async def get_deal(ctx: Ctx) -> str:
     d = await events_service.get_deal(ctx.session, ctx.user, ctx.deal_id)
@@ -82,7 +91,7 @@ async def get_finding_evidence(ctx: Ctx, finding_id: str) -> str:
     """One finding of this deal with its evidence and recorded decisions. Reads only the finding and its reviews (no
     people records), and never records that evidence was viewed: only the reviewer's own view counts (spec 8.3)."""
     _, deal = await events_service.visible_deal(ctx.session, ctx.user, ctx.deal_id)
-    f = (await ctx.session.execute(select(Finding).where(Finding.deal_id == deal.id, Finding.public_id == finding_id.strip())
+    f = (await ctx.session.execute(select(Finding).where(Finding.deal_id == deal.id, Finding.public_id == plain_id(finding_id))
                                    )).scalars().first()  # fmt: skip
     if f is None:
         return compact({"error": f"no finding {finding_id} on {ctx.deal_id}"})

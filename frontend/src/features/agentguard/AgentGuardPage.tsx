@@ -25,18 +25,34 @@ const DECISION: Record<G.AgentCheckOut['decision'], { label: string; icon: typeo
   allow: { label: 'ALLOW', icon: ShieldCheck, classes: 'bg-sev-low/10 text-sev-low border-sev-low/30' },
 }
 
-const CURL = `curl -X POST http://localhost:8000/api/v1/agent/precheck \\
-  -H "X-API-Key: <your agent key>" -H "Content-Type: application/json" \\
-  -d '{"deal_id": "${DEMO_DEAL}", "agent": "F&I menu agent", "menu": {"apr": "6.9", "term_months": 60,
-       "down_payment": "5000.00", "products": [{"product_type": "MAINTENANCE", "price": "899.00",
-       "coverage": {"oil_changes": true}}]}}'`
+const CURL = `curl -X POST \\
+  http://localhost:8000/api/v1/agent/precheck \\
+  -H "X-API-Key: <your agent key>" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "deal_id": "${DEMO_DEAL}",
+    "agent": "F&I menu agent",
+    "menu": {
+      "apr": "6.9", "term_months": 60,
+      "down_payment": "5000.00",
+      "products": [{
+        "product_type": "MAINTENANCE",
+        "price": "899.00",
+        "coverage": {"oil_changes": true}
+      }]
+    }
+  }'`
 
 const MCP = `{
   "mcpServers": {
     "dealtrace": {
       "command": "docker",
-      "args": ["compose", "-p", "dealtrace-win", "exec", "-T",
-               "-e", "DEALTRACE_API_KEY=<your agent key>", "api", "dealtrace", "agent", "mcp"]
+      "args": [
+        "compose", "-p", "dealtrace-win",
+        "exec", "-T",
+        "-e", "DEALTRACE_API_KEY=<your agent key>",
+        "api", "dealtrace", "agent", "mcp"
+      ]
     }
   }
 }`
@@ -184,15 +200,15 @@ export function AgentGuardPage() {
           <div className="grid gap-4 xl:grid-cols-2">
             <div className="min-w-0 space-y-2">
               <p className="text-[13px] leading-[18px] font-medium">1. Create a key (shown once)</p>
-              <pre className="overflow-x-auto rounded-md border bg-bg-subtle p-3 font-mono text-xs leading-5">
+              <pre className="whitespace-pre-wrap break-words rounded-md border bg-bg-subtle p-3 font-mono text-xs leading-5">
                 docker compose -p dealtrace-win exec api dealtrace agent key --name &quot;F&amp;I menu agent&quot;
               </pre>
               <p className="text-[13px] leading-[18px] font-medium">2. Call the API before offering a menu</p>
-              <pre className="overflow-x-auto rounded-md border bg-bg-subtle p-3 font-mono text-xs leading-5">{CURL}</pre>
+              <pre className="whitespace-pre-wrap break-words rounded-md border bg-bg-subtle p-3 font-mono text-xs leading-5">{CURL}</pre>
             </div>
             <div className="min-w-0 space-y-2">
               <p className="text-[13px] leading-[18px] font-medium">Or add the MCP tool dealtrace_precheck to an agent</p>
-              <pre className="overflow-x-auto rounded-md border bg-bg-subtle p-3 font-mono text-xs leading-5">{MCP}</pre>
+              <pre className="whitespace-pre-wrap break-words rounded-md border bg-bg-subtle p-3 font-mono text-xs leading-5">{MCP}</pre>
               <p className="text-xs leading-4 text-text-muted">
                 The answer is block, allow_with_warnings or allow, with the cited section and a suggested fix for each rule that fired. Keep keys out of chat
                 and source control.

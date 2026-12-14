@@ -32,8 +32,8 @@ export function AssistantMessageView({ message, dealId, targets, onNavigate, onR
     <article className="space-y-2" aria-label={message.kind === 'summary' ? 'Case summary' : 'Assistant answer'} aria-busy={!done}>
       {message.steps.length > 0 && (
         <ul role="status" aria-label="Steps" className="space-y-1">
-          {message.steps.map((s) => (
-            <li key={s.name + s.label} className="flex items-center gap-2 text-xs leading-4 text-text-muted">
+          {message.steps.map((s, i) => (
+            <li key={`${i}-${s.name}`} className="flex items-center gap-2 text-xs leading-4 text-text-muted">
               {s.done ? <Check className="size-3.5 text-success" aria-label="Done" /> : <LoaderCircle className="size-3.5 animate-spin" aria-label="Working" />}
               {s.label}
             </li>

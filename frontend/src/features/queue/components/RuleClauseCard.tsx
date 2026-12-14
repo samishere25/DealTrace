@@ -32,7 +32,7 @@ export function RuleClauseCard({ rule, dealDate }: { rule: Rule | null; dealDate
       <div className="flex flex-wrap items-center gap-2">
         <MonoId value={rule.id} />
         <StatusBadge status={rule.status} />
-        <span className="text-xs leading-4 text-text-muted">v{rule.version}</span>
+        <span className="text-xs leading-4 text-text-muted">{rule.version}</span>
       </div>
       <h3 className="mt-2 text-sm leading-5 font-medium text-text">{rule.name}</h3>
       <blockquote className="mt-2 border-l-2 border-brand/40 pl-3 text-[13px] leading-5 text-text">{rule.description}</blockquote>

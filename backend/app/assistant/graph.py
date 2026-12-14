@@ -11,6 +11,7 @@ the rephrase, a cache miss in read mode) the stream ends with `error` {message} 
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import hashlib
 import inspect
 import json
@@ -270,6 +271,7 @@ class Exchange:
     error: str | None = None
     tools_used: list[str] = field(default_factory=list)
     tool_calls: list[dict[str, Any]] = field(default_factory=list)
+    tool_errors: int = 0
     input_tokens: int | None = None
     output_tokens: int | None = None
     latency_ms: int = 0
@@ -294,6 +296,7 @@ async def answer(question: str, ctx: Ctx, backend: Backend | None, *, mode: llm.
     async def call_tool(name: str, args: dict[str, Any]) -> str:
         tool = scope.by_name.get(name)
         if tool is None:
+            ex.tool_errors += 1
             return json.dumps({"error": f"no tool {name}"})
         await queue.put(Event("tool", {"name": name, "label": scope.label(name, args)}))
         ex.tools_used.append(name)
@@ -305,6 +308,7 @@ async def answer(question: str, ctx: Ctx, backend: Backend | None, *, mode: llm.
                     async with ctx.session.begin_nested():
                         result = await tool.fn(ctx, **args)
         except Exception as exc:  # a tool error is data for the model, never a crash
+            ex.tool_errors += 1
             result = json.dumps({"error": f"{type(exc).__name__}: {str(exc)[:200]}"})
         ex.tool_calls.append({"name": name, "args": args, "chars": len(result)})
         return result
@@ -336,7 +340,11 @@ async def answer(question: str, ctx: Ctx, backend: Backend | None, *, mode: llm.
                 raise Unavailable("banned words after one rephrase")
             ex.text, ex.source, ex.model = tidy(res.text), "live", res.model
             ex.input_tokens, ex.output_tokens = res.input_tokens, res.output_tokens
-            if mode == "readwrite":
+            # An answer written after a failed tool, or without reading any record, may say the records are missing;
+            # one that names a tool talks about the plumbing. It is still shown, but it is not kept: the next ask
+            # tries again instead of repeating it in every demo.
+            names_a_tool = any(t.name in res.text for t in scope.tools)
+            if mode == "readwrite" and ex.tool_errors == 0 and ex.tools_used and not names_a_tool:
                 llm.CACHE_DIR.mkdir(parents=True, exist_ok=True)
                 path.write_text(json.dumps({"text": res.text, "model": res.model}) + "\n", encoding="utf-8")
         except Unavailable as exc:
@@ -344,11 +352,18 @@ async def answer(question: str, ctx: Ctx, backend: Backend | None, *, mode: llm.
             ex.error = f"Groq could not answer: {exc}"[:300]
 
     task = asyncio.create_task(produce())
-    while not task.done() or not queue.empty():
-        try:
-            yield await asyncio.wait_for(queue.get(), timeout=0.05)
-        except TimeoutError:
-            continue
+    try:
+        while not task.done() or not queue.empty():
+            try:
+                yield await asyncio.wait_for(queue.get(), timeout=0.05)
+            except TimeoutError:
+                continue
+    finally:
+        # The reader left (closed the panel or the page): stop the turn instead of letting it run on a closed session.
+        if not task.done():
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await task
     await task
     ex.latency_ms = int((time.monotonic() - t0) * 1000)
     if ex.error:

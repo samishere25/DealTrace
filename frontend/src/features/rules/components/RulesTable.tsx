@@ -62,7 +62,7 @@ export function RulesTable({ rules, onOpen, onToggle, stale, canToggle = true }:
                   </span>
                 </TableCell>
                 <TableCell className="px-2 tabular-nums">{formatDate(r.effective_from)}</TableCell>
-                <TableCell className="px-2 font-mono text-xs">v{r.version}</TableCell>
+                <TableCell className="px-2 font-mono text-xs">{r.version}</TableCell>
                 <TableCell className="px-2">
                   <span className="flex items-center gap-1.5">
                     <StatusBadge status={r.status} className={cn(draft && 'text-text-muted')} />

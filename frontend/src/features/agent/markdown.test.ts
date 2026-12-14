@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { citationHref, parseBlocks, parseInline } from '@/features/agent/markdown'
+import { citationHref, normaliseCitations, parseBlocks, parseInline } from '@/features/agent/markdown'
 import { fixtures as seed } from '@/test/fixtures'
 
 describe('parseInline', () => {
@@ -103,5 +103,30 @@ describe('deal citations (Ask DealTrace)', () => {
     expect(citationHref({ kind: 'event', id: '7' }, null)).toBeNull()
     expect(citationHref({ kind: 'version', version: 2 }, null)).toBeNull()
     expect(citationHref({ kind: 'finding', id: 'F-2291' }, null)).toBe('/findings/F-2291')
+  })
+})
+
+describe('citations written with Unicode hyphens', () => {
+  it('links F‑2292 and DT‑10482 the same as the plain form, and unpads [ F-2292 ]', () => {
+    const answer = 'F‑2292 – Deal DT‑10482, high severity [ F‑2292 ]. Next: F–2296.'
+    expect(normaliseCitations(answer)).toBe('F-2292 – Deal DT-10482, high severity [F-2292]. Next: F-2296.')
+    const [block] = parseBlocks(answer)
+    const cites = block?.kind === 'paragraph' ? block.inline.filter((n) => n.kind === 'cite').map((n) => (n.kind === 'cite' ? n.cite : null)) : []
+    expect(cites).toEqual([
+      { kind: 'finding', id: 'F-2292' },
+      { kind: 'deal', id: 'DT-10482' },
+      { kind: 'finding', id: 'F-2292' },
+      { kind: 'finding', id: 'F-2296' },
+    ])
+  })
+
+  it('reads 【F-2292】 and [**F-2292**] as the citation [F-2292]', () => {
+    expect(normaliseCitations('Exposure is $27,324.88【DT-10482】 per [**F-2292**] and 【§1784.41(d)】.')).toBe(
+      'Exposure is $27,324.88[DT-10482] per [F-2292] and [§1784.41(d)].',
+    )
+  })
+
+  it('leaves ordinary dashes and words with Unicode hyphens alone', () => {
+    expect(normaliseCitations('Add‑on – a range 10–20')).toBe('Add‑on – a range 10–20')
   })
 })

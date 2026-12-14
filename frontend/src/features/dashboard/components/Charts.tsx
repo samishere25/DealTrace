@@ -22,10 +22,10 @@ export function FindingsPerDayChart({ data }: { data: DashboardSummary['findings
   const rows = data.map((d) => ({ ...d, label: formatShortDate(d.date) }))
   return (
     <ChartContainer config={SEVERITY_CONFIG} className="aspect-auto h-[304px] w-full" role="img" aria-label="Findings per day, stacked by severity">
-      <BarChart data={rows} margin={{ top: 8, right: 4, left: -20, bottom: 0 }}>
+      <BarChart data={rows} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
         <CartesianGrid vertical={false} />
         <XAxis dataKey="label" tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={20} tickMargin={8} />
-        <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={36} />
+        <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={40} />
         <ChartTooltip cursor={{ fill: 'var(--muted)' }} content={<ChartTooltipContent />} />
         <ChartLegend content={<ChartLegendContent />} itemSorter={(item) => LEGEND_ORDER.indexOf(String(item.dataKey))} />
         <Bar dataKey="low" stackId="severity" fill="var(--color-low)" isAnimationActive={false} />

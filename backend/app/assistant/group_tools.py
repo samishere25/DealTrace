@@ -20,6 +20,7 @@ from app.assistant.tools import (
     get_finding_evidence,
     get_rule_citations,
     lookup_rule,
+    plain_id,
     search_law_sections,
 )
 from app.auth.permissions import Action
@@ -108,7 +109,7 @@ async def my_work(ctx: Ctx) -> str:
 
 async def get_deal_summary(ctx: Ctx, deal_number: str) -> str:
     """One deal by its number (DT-10482): status, vehicle, exposure, latest terms."""
-    return await get_deal(replace(ctx, deal_id=deal_number.strip().upper()))
+    return await get_deal(replace(ctx, deal_id=plain_id(deal_number)))
 
 
 async def get_finding(ctx: Ctx, finding_id: str) -> str:
@@ -116,7 +117,7 @@ async def get_finding(ctx: Ctx, finding_id: str) -> str:
     q = (
         select(Deal.deal_number)
         .join(Finding, Finding.deal_id == Deal.id)
-        .where(Finding.public_id == finding_id.strip())
+        .where(Finding.public_id == plain_id(finding_id))
     )
     scope = ctx.user.dealer_scope(Action.READ)
     if scope is not None:

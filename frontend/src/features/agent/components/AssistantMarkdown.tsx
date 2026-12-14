@@ -11,7 +11,7 @@ function Inlines({ nodes, dealId, onNavigate }: { nodes: Inline[]; dealId: strin
           const href = citationHref(n.cite, dealId)
           if (href === null) {
             return (
-              <span key={i} className="font-mono text-xs text-text-muted">
+              <span key={i} className="whitespace-nowrap font-mono text-xs text-text-muted">
                 {n.raw}
               </span>
             )
@@ -21,7 +21,7 @@ function Inlines({ nodes, dealId, onNavigate }: { nodes: Inline[]; dealId: strin
               key={i}
               to={href}
               onClick={onNavigate}
-              className="rounded-sm font-mono text-xs text-brand outline-none hover:underline focus-visible:ring-2 focus-visible:ring-brand"
+              className="whitespace-nowrap rounded-sm font-mono text-xs text-brand outline-none hover:underline focus-visible:ring-2 focus-visible:ring-brand"
             >
               {n.raw}
             </Link>
