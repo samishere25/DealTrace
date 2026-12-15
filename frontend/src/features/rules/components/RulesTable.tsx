@@ -1,8 +1,8 @@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { Badge } from '@/components/ui/badge'
 import { Switch } from '@/components/ui/switch'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { formatDate } from '@/lib/format'
+import { STAGE_LABEL } from '@/lib/ruleStage'
 import { cn } from '@/lib/utils'
 import type { Rule } from '@/types'
 
@@ -16,17 +16,17 @@ interface RulesTableProps {
   stale: boolean
 }
 
-/** California rules are Active. Rules for other states are drafts: greyed out, "Coming soon", switch disabled. */
+/** Rules in force are Active. Anything else (approved for later, in review, rejected) is greyed out and cannot be switched on. */
 export function RulesTable({ rules, onOpen, onToggle, stale, canToggle = true }: RulesTableProps) {
   return (
-    <div className="overflow-hidden rounded-lg border bg-card">
+    <div className="overflow-x-auto rounded-lg border bg-card">
       <Table aria-label="Rules" className={cn(stale && 'opacity-60 transition-opacity')}>
         <TableHeader>
           <TableRow className="hover:bg-transparent">
             <TableHead className="px-4">Rule ID</TableHead>
             <TableHead className="px-2">Name</TableHead>
             <TableHead className="px-2">Jurisdiction</TableHead>
-            <TableHead className="px-2">Source</TableHead>
+            <TableHead className="hidden px-2 2xl:table-cell">Source</TableHead>
             <TableHead className="px-2">Effective from</TableHead>
             <TableHead className="px-2">Version</TableHead>
             <TableHead className="px-2">Status</TableHead>
@@ -51,12 +51,16 @@ export function RulesTable({ rules, onOpen, onToggle, stale, canToggle = true }:
                   </button>
                 </TableCell>
                 <TableCell className="px-2">
-                  <span className="block max-w-[260px] truncate" title={r.name}>
+                  <span className="block max-w-[240px] truncate" title={r.name}>
                     {r.name}
                   </span>
                 </TableCell>
-                <TableCell className="px-2">{r.jurisdiction}</TableCell>
                 <TableCell className="px-2">
+                  <span className="block max-w-[170px] truncate" title={r.jurisdiction}>
+                    {r.jurisdiction}
+                  </span>
+                </TableCell>
+                <TableCell className="hidden px-2 2xl:table-cell">
                   <span className="block max-w-[210px] truncate" title={r.source}>
                     {r.source}
                   </span>
@@ -64,17 +68,17 @@ export function RulesTable({ rules, onOpen, onToggle, stale, canToggle = true }:
                 <TableCell className="px-2 tabular-nums">{formatDate(r.effective_from)}</TableCell>
                 <TableCell className="px-2 font-mono text-xs">{r.version}</TableCell>
                 <TableCell className="px-2">
-                  <span className="flex items-center gap-1.5">
-                    <StatusBadge status={r.status} className={cn(draft && 'text-text-muted')} />
-                    {draft && <Badge variant="outline" className="h-5 border-dashed bg-card font-medium text-text-muted">Coming soon</Badge>}
-                  </span>
+                  <StatusBadge
+                    status={STAGE_LABEL[r.stage]}
+                    className={cn('whitespace-nowrap', draft && 'text-text-muted', r.stage === 'rejected' && 'border-dashed', r.stage === 'scheduled' && 'border-brand/30 text-brand')}
+                  />
                 </TableCell>
                 <TableCell className="px-4 text-right" onClick={(e) => e.stopPropagation()}>
                   <Switch
-                    checked={r.enabled}
+                    checked={r.enabled && !draft}
                     disabled={draft || !canToggle}
                     onCheckedChange={(on) => onToggle(r.id, on)}
-                    aria-label={draft ? `${r.id} is a draft and cannot be enabled` : `${r.enabled ? 'Disable' : 'Enable'} ${r.id}`}
+                    aria-label={draft ? `${r.id} is not in force and cannot be enabled` : `${r.enabled ? 'Disable' : 'Enable'} ${r.id}`}
                   />
                 </TableCell>
               </TableRow>

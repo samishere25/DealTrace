@@ -11,10 +11,12 @@ import { PageHeader } from '@/components/common/PageHeader'
 import { FilterBarSkeleton } from '@/components/common/skeletons'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { RuleSheet } from '@/features/rules/components/RuleSheet'
 import { RulesTable } from '@/features/rules/components/RulesTable'
 import { ToggleRuleDialog } from '@/features/rules/components/ToggleRuleDialog'
 import { useRules, useToggleRule } from '@/features/rules/hooks'
+import { inTab, parseRuleTab, RULE_TABS, TAB_LABEL, type RuleTab } from '@/lib/ruleStage'
 
 const ANY = '__any__'
 
@@ -22,6 +24,7 @@ export function RulesPage() {
   const [params, setParams] = useSearchParams()
   const jurisdiction = params.get('jurisdiction')
   const openRule = params.get('rule')
+  const tab = parseRuleTab(params.get('show'))
   const all = useRules(null)
   const filtered = useRules(jurisdiction)
   const toggle = useToggleRule()
@@ -38,15 +41,17 @@ export function RulesPage() {
     })
 
   const jurisdictions = [...new Set(all.data?.items.map((r) => r.jurisdiction) ?? [])]
-  const rules = query.data?.items ?? []
-  const active = rules.filter((r) => r.status === 'Active').length
-  const drafts = rules.length - active
+  const loaded = query.data?.items ?? []
+  const rules = loaded.filter((r) => inTab(r, tab))
+  const count = (t: RuleTab) => loaded.filter((r) => inTab(r, t)).length
+  // Waiting and Retired appear only when they hold something; Active, Rejected and All always show.
+  const tabs = RULE_TABS.filter((t) => t === 'active' || t === 'all' || t === 'rejected' || count(t) > 0)
 
   const header = (
     <PageHeader
       breadcrumbs={[{ label: 'Compliance' }, { label: 'Rules' }]}
       title="Rules"
-      subtitle="Rules in force on each deal date, plus drafts for other states."
+      subtitle="Rules in force on each deal date. AI drafts the validation chain or a reviewer rejected stay listed for the record."
     />
   )
 
@@ -73,6 +78,20 @@ export function RulesPage() {
       {header}
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-3">
+          <Tabs value={tab} onValueChange={(v) => setParam('show', v === 'active' ? null : v)}>
+            <TabsList className="h-9 gap-0.5 rounded-lg border bg-surface p-[3px] group-data-[orientation=horizontal]/tabs:h-9">
+              {tabs.map((t) => (
+                <TabsTrigger
+                  key={t}
+                  value={t}
+                  className="h-full flex-none px-3 text-[13px] text-text-muted data-[state=active]:border-brand/15 data-[state=active]:bg-brand-subtle data-[state=active]:text-brand data-[state=active]:shadow-none"
+                >
+                  {TAB_LABEL[t]}
+                  <span className="rounded-md border px-1.5 text-xs leading-4 font-medium tabular-nums">{count(t)}</span>
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
           <Select value={jurisdiction ?? ANY} onValueChange={(v) => setParam('jurisdiction', v === ANY ? null : v)}>
             <SelectTrigger size="sm" aria-label="Jurisdiction" className="w-[200px] bg-surface text-[13px]">
               <SelectValue />
@@ -92,7 +111,7 @@ export function RulesPage() {
             </Button>
           )}
           <p className="ml-auto text-[13px] leading-[18px] text-text-muted tabular-nums" aria-live="polite">
-            {active} active · {drafts} {drafts === 1 ? 'draft' : 'drafts'}
+            {count('active')} in force{jurisdiction ? ` in ${jurisdiction}` : ''}
           </p>
         </div>
 
@@ -103,7 +122,11 @@ export function RulesPage() {
         )}
         {!query.isError && rules.length === 0 && (
           <div className="rounded-lg border bg-card">
-            <EmptyState icon={Scale} title="No rules match this jurisdiction." action={{ label: 'Show all rules', onClick: () => setParam('jurisdiction', null) }} />
+            <EmptyState
+              icon={Scale}
+              title={jurisdiction ? `No ${TAB_LABEL[tab].toLowerCase()} rules in ${jurisdiction}.` : `No ${TAB_LABEL[tab].toLowerCase()} rules.`}
+              action={{ label: 'Show all rules', onClick: () => setParams(new URLSearchParams()) }}
+            />
           </div>
         )}
         {!query.isError && rules.length > 0 && !canToggle && <NoPermissionNote action="pause_rule" />}

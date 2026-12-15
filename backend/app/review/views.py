@@ -124,6 +124,6 @@ def rule_out(rule: Rule, v: RuleVersion, enabled: bool) -> RuleOut:
         category=rule.category, effective_from=v.effective_from.isoformat(),
         effective_to=v.effective_to.isoformat() if v.effective_to else None,
         recorded_at=v.approved_at or v.created_at, version=f"v{v.version_no}", severity=d.get("severity", "medium"),
-        status="Active" if v.status == "active" else "Draft", enabled=enabled, lane=lane,
+        status="Active" if v.status == "active" else "Draft", version_status=v.status, enabled=enabled, lane=lane,
         label=str(d.get("finding", {}).get("label", "")),
     )  # fmt: skip

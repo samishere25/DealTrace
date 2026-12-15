@@ -4,6 +4,7 @@
  */
 import { PRODUCT_CODE_OF_TYPE } from '@/lib/catalog'
 import { describeChange } from '@/lib/impact'
+import { ruleStage } from '@/lib/ruleStage'
 import { ApiError, del, get, getBlob, getStream, patch, post, postForm, postStream, type Query } from '@/lib/http'
 import type * as G from '@/types/api.gen'
 import type {
@@ -229,6 +230,7 @@ function toRule(r: G.RuleOut): Rule {
     version: r.version,
     severity: r.severity,
     status: r.status,
+    stage: ruleStage(r.version_status),
     enabled: r.enabled,
   }
 }
@@ -364,8 +366,12 @@ export async function dashboardSummary(dealerId = 'all', range: DashboardRange =
     findings_by_day: s.findings_by_day.map((d) => ({ date: d.date, critical: d.critical ?? 0, high: d.high ?? 0, medium: d.medium ?? 0, low: d.low ?? 0 })),
     findings_by_severity: s.findings_by_severity as DashboardSummary['findings_by_severity'],
     findings_by_type: s.findings_by_type as DashboardSummary['findings_by_type'],
-    exposure_by_dealer: s.exposure_by_dealer as DashboardSummary['exposure_by_dealer'],
+    exposure_by_dealer: (s.exposure_by_dealer as Omit<DashboardSummary['exposure_by_dealer'][number], 'net_refund_exposure'>[]).map((r) => ({
+      ...r,
+      net_refund_exposure: Number((r as { net_refund_exposure?: number }).net_refund_exposure ?? r.refund_exposure),
+    })),
     top_deals: s.top_deals.map(toDeal),
+    scope_dealers: s.scope_dealers ?? [],
   }
 }
 

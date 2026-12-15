@@ -221,8 +221,12 @@ export interface Rule {
   version: string
   severity: Severity
   status: 'Active' | 'Draft'
+  /** Where the shown version is: in force, approved for a later date, in review, rejected or retired. */
+  stage: RuleStage
   enabled: boolean
 }
+
+export type RuleStage = 'active' | 'scheduled' | 'review' | 'rejected' | 'retired'
 
 /** One entry in a rule's version history (rule_versions.json). */
 export interface RuleVersion {

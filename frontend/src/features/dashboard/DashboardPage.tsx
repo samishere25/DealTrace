@@ -24,18 +24,25 @@ const KPI_ICONS: Record<KpiCard['id'], LucideIcon> = {
   median: Timer,
 }
 
+function listNames(names: string[]): string {
+  return names.length <= 2 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+}
+
 export function DashboardPage() {
   const { dealerId } = useDealerParam()
   const { data: dealers } = useDealers()
   const { data, isPending, isError, error, refetch } = useDashboard(dealerId)
   const dealerName = dealers?.find((d) => d.id === dealerId)?.name
+  // A rooftop picked in the top bar, else the rooftops this user can see, else the whole group.
+  const scope = data?.scope_dealers ?? []
+  const where = dealerName ? `at ${dealerName}` : scope.length > 0 ? `at ${listNames(scope)}` : 'across Harborline Auto Group'
 
   return (
     <>
       <PageHeader
         breadcrumbs={[{ label: 'Overview' }, { label: 'Dashboard' }]}
         title="Dashboard"
-        subtitle={`Findings, refund exposure and review speed ${dealerName ? `at ${dealerName}` : 'across Harborline Auto Group'}.`}
+        subtitle={`Findings, refund exposure and review speed ${where}.`}
       />
       {isPending && <DashboardSkeleton />}
       {isError && (
@@ -64,7 +71,7 @@ export function DashboardPage() {
           <div className="grid gap-4 xl:grid-cols-3">
             <SectionCard
               title="Findings per day"
-              description={`${formatCount(totalFindings(data.findings_by_day))} findings detected in the last 30 days, by severity`}
+              description={`${formatCount(totalFindings(data.findings_by_day))} findings on deal changes in the last 30 days, by the day the deal changed`}
               className="xl:col-span-2"
             >
               {totalFindings(data.findings_by_day) === 0 ? (
@@ -84,7 +91,7 @@ export function DashboardPage() {
 
           <div className="grid gap-4 xl:grid-cols-3">
             <NeedsAttention dealerId={dealerId} />
-            <SectionCard title="Exposure by rooftop" description="Refund exposure on open findings">
+            <SectionCard title="Exposure by rooftop" description="Net refund exposure on open findings, each dollar counted once">
               <ExposureByRooftopChart data={data.exposure_by_dealer} />
             </SectionCard>
           </div>

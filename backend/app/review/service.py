@@ -23,7 +23,7 @@ from app.auth.schemas import initials_of, main_role
 from app.core import clock
 from app.core.db import new_id
 from app.core.errors import Forbidden, NotFound, ValidationFailed
-from app.events.models import Deal, DealCurrent, DealEvent
+from app.events.models import Deal, DealCurrent, DealEvent, DealVersion
 from app.events.schemas import DealOut
 from app.events.service import deals_out
 from app.review import findings as lifecycle
@@ -346,9 +346,12 @@ def _kpis(
     start: datetime,
     end: datetime,
     paths: dict[UUID, str | None] | None = None,
+    seen: dict[UUID, datetime] | None = None,
 ) -> s.DashboardKpis:
-    """Open counts as of `end`; decision times for findings decided in [start, end)."""
-    live = [f for f in findings if f.created_at < end and (f.resolved_at is None or f.resolved_at >= end)
+    """Open counts as of `end`; decision times for findings decided in [start, end). A finding counts from when its
+    deal change happened (`seen`), not from when a detector run stored it."""
+    at = seen or {}
+    live = [f for f in findings if at.get(f.id, f.created_at) < end and (f.resolved_at is None or f.resolved_at >= end)
             and f.status not in ("auto_resolved",)]  # fmt: skip
     minutes = [(reviews[f.id] - f.created_at).total_seconds() / 60 for f in findings
                if f.id in reviews and start <= reviews[f.id] < end]  # fmt: skip
@@ -393,6 +396,20 @@ async def dashboard(
         )
     )
     paths: dict[UUID, str | None] = {rid: path for rid, path in path_rows.tuples()}
+    # When each finding's deal change happened: the first event of its version_to. A seed or a rule activation stores
+    # many findings at once; counting them by that run would pile a month of deals onto one day.
+    happened: dict[tuple[UUID, int], datetime] = {}
+    for deal_id, version_no, first_at in (await session.execute(
+            select(DealVersion.deal_id, DealVersion.version_no, func.min(DealEvent.occurred_at))
+            .join(DealEvent, DealEvent.id == DealVersion.event_id)
+            .where(DealVersion.deal_id.in_(list(deals))).group_by(DealVersion.deal_id, DealVersion.version_no))).tuples():  # fmt: skip
+        happened[(deal_id, version_no)] = first_at
+    seen = {
+        f.id: min(f.created_at, happened.get((f.deal_id, f.version_to), f.created_at))
+        if f.version_to is not None
+        else f.created_at
+        for f in findings
+    }
     first_review: dict[UUID, datetime] = {}
     for fid, at in (await session.execute(select(FindingReview.finding_id, func.min(FindingReview.created_at))
                                           .group_by(FindingReview.finding_id))).tuples():  # fmt: skip
@@ -410,7 +427,7 @@ async def dashboard(
         for i in range(days)
     }
     for f in findings:
-        slot = by_day.get(_day(f.created_at))
+        slot = by_day.get(_day(seen[f.id]))
         if slot is not None:
             setattr(slot, f.severity, getattr(slot, f.severity) + 1)
     live = [f for f in findings if f.status in lifecycle.LIVE]
@@ -427,12 +444,22 @@ async def dashboard(
         .all()
     )
     titles = {f.rule_key: f.title for f in live}
+    # Net per rooftop: each deal's open findings counted once (as in the KPI), then summed per rooftop.
+    claims: dict[UUID, list[Claim]] = defaultdict(list)
+    for f in live:
+        claims[f.deal_id].append(
+            Claim(f.public_id, paths.get(f.rule_version_id), f.exposure_usd or Decimal("0"))
+        )
+    net_by_dealer: dict[UUID, Decimal] = defaultdict(Decimal)
+    for deal_id, c in claims.items():
+        net_by_dealer[deals[deal_id].dealer_id] += net_exposure(c).net
+    scope = user.dealer_scope(Action.READ)
     return s.DashboardSummary(
         range=range_,
         dealer_id=str(dealer_id) if dealer_id else "all",
         as_of=as_of.isoformat(),
-        kpis=_kpis(findings, first_review, scanned(start, end), start, end, paths),
-        previous=_kpis(findings, first_review, scanned(prev_start, start), prev_start, start, paths),
+        kpis=_kpis(findings, first_review, scanned(start, end), start, end, paths, seen),
+        previous=_kpis(findings, first_review, scanned(prev_start, start), prev_start, start, paths, seen),
         scanned_series=[
             {"date": d.isoformat(), "scanned": len(activity.get(d, set()))} for d in sorted(by_day)
         ],
@@ -450,11 +477,13 @@ async def dashboard(
                 "dealer_id": str(k),
                 "dealer_name": dealers[k].name if k in dealers else "",
                 "refund_exposure": float(sum((f.exposure_usd or Decimal(0) for f in v), Decimal(0))),
+                "net_refund_exposure": float(net_by_dealer[k]),
                 "open_findings": len(v),
             }
             for k, v in by_dealer.items()
         ],
         top_deals=await deals_out(session, list(top)),
+        scope_dealers=sorted(dealers[d].name for d in scope if d in dealers) if scope is not None else [],
     )
 
 

@@ -5,6 +5,7 @@ import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorState } from '@/components/common/ErrorState'
 import { SectionCard } from '@/components/common/SectionCard'
 import { Skeleton } from '@/components/ui/skeleton'
+import { groupActivity } from '@/features/dashboard/activity'
 import { useRecentActivity } from '@/features/dashboard/hooks'
 import { formatDateTime } from '@/lib/format'
 import type { ActivityItem } from '@/types'
@@ -17,7 +18,7 @@ const ICONS: Record<ActivityItem['kind'], LucideIcon> = {
   report: FileText,
 }
 
-function Row({ item }: { item: ActivityItem }) {
+function Row({ item, count }: { item: ActivityItem; count: number }) {
   const Icon = ICONS[item.kind]
   const body = (
     <>
@@ -27,6 +28,11 @@ function Row({ item }: { item: ActivityItem }) {
       <span className="min-w-0 flex-1">
         <span className="block text-[13px] leading-[18px] text-text">
           <span className="font-medium">{item.actor_name}</span> {item.text}
+          {count > 1 && (
+            <span className="ml-1.5 rounded-md border px-1.5 text-xs leading-4 font-medium text-text-muted tabular-nums" aria-label={`${count} times in a row`}>
+              ×{count}
+            </span>
+          )}
         </span>
         <span className="block text-xs leading-4 text-text-muted">{formatDateTime(item.timestamp)}</span>
       </span>
@@ -64,9 +70,9 @@ export function ActivityFeed({ dealerId }: { dealerId: string | null }) {
       {data && data.length === 0 && <EmptyState compact icon={Inbox} title="No activity for this rooftop yet." />}
       {data && data.length > 0 && (
         <ul className="divide-y">
-          {data.map((item) => (
+          {groupActivity(data, 8).map(({ item, count }) => (
             <li key={item.id}>
-              <Row item={item} />
+              <Row item={item} count={count} />
             </li>
           ))}
         </ul>

@@ -86,6 +86,11 @@ class RuleOut(BaseModel):
     version: str
     severity: Literal["low", "medium", "high", "critical"]
     status: Literal["Active", "Draft"]
+    version_status: str = Field(
+        default="active",
+        description="The shown version's own status: active, approved (waiting for its start date), in_review, "
+        "draft, rejected or retired",
+    )
     enabled: bool
     lane: Literal["law", "policy"]
     label: str
@@ -196,3 +201,7 @@ class DashboardSummary(BaseModel):
     findings_by_type: list[dict[str, object]]
     exposure_by_dealer: list[dict[str, object]]
     top_deals: list[DealOut]
+    scope_dealers: list[str] = Field(
+        default_factory=list,
+        description="Rooftops the signed-in user can see when that is not the whole group; empty means every rooftop",
+    )

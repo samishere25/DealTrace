@@ -13,6 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { CommentDialog, type CommentRequest } from '@/features/inbox/components/CommentDialog'
 import { useDecideItem, useInbox, useInboxDetails } from '@/features/inbox/hooks'
+import { reasonText } from '@/features/inbox/reasons'
 import { formatDate, formatDateTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { InboxItem } from '@/types/api.gen'
@@ -26,8 +27,10 @@ const ITEM_LABELS: Record<string, string> = {
   rejected_draft: 'Rejected AI draft',
 }
 
-const TABS = ['all', 'rule_version', 'blocked_draft', 'threshold_suggestion', 'retirement_proposal', 'watchlist_item', 'rejected_draft'] as const
+// "open" is everything that still needs a person; rejected drafts are the record, on their own tab.
+const TABS = ['open', 'rule_version', 'blocked_draft', 'threshold_suggestion', 'retirement_proposal', 'watchlist_item', 'rejected_draft'] as const
 type Tab = (typeof TABS)[number]
+const isOpen = (i: InboxItem) => i.item_type !== 'rejected_draft'
 
 function humanize(code: string): string {
   const t = code.replace(/_/g, ' ')
@@ -41,7 +44,7 @@ function humanize(code: string): string {
  */
 export function InboxPage() {
   const [params, setParams] = useSearchParams()
-  const tab = (TABS as readonly string[]).includes(params.get('type') ?? '') ? (params.get('type') as Tab) : 'all'
+  const tab = (TABS as readonly string[]).includes(params.get('type') ?? '') ? (params.get('type') as Tab) : 'open'
   // Reading and deciding the inbox are reviewer actions; other roles see who can, instead of a refused request.
   const canReview = useCan('review_rule_versions')
   const inbox = useInbox(canReview)
@@ -50,8 +53,10 @@ export function InboxPage() {
   const [request, setRequest] = useState<CommentRequest | null>(null)
 
   const items = inbox.data ?? []
-  const shown = tab === 'all' ? items : items.filter((i) => i.item_type === tab)
-  const count = (t: Tab) => (t === 'all' ? items.length : items.filter((i) => i.item_type === t).length)
+  const shown = tab === 'open' ? items.filter(isOpen) : items.filter((i) => i.item_type === tab)
+  const count = (t: Tab) => (t === 'open' ? items.filter(isOpen).length : items.filter((i) => i.item_type === t).length)
+  // Only tabs that hold something, plus "Needs decision" and the rejected record.
+  const tabs = TABS.filter((t) => t === 'open' || t === 'rejected_draft' || !inbox.data || count(t) > 0)
 
   function detail(i: InboxItem): string {
     if (i.item_type === 'threshold_suggestion') {
@@ -66,7 +71,9 @@ export function InboxPage() {
       const w = details.watchlist.data?.find((x) => x.id === i.item_id)
       return w ? `${w.citation ?? w.instrument_type} · ${w.reason}` : ''
     }
-    return i.reason ?? ''
+    // Codes from the validation chain read as sentences; a rejected draft's own sentence came from a reviewer.
+    const reason = i.reason ?? ''
+    return reason.startsWith('auto:') || i.item_type === 'rejected_draft' ? reasonText(reason) : reason
   }
 
   function onDone() {
@@ -165,20 +172,20 @@ export function InboxPage() {
           onValueChange={(v) =>
             setParams((prev) => {
               const next = new URLSearchParams(prev)
-              if (v === 'all') next.delete('type')
+              if (v === 'open') next.delete('type')
               else next.set('type', v)
               return next
             })
           }
         >
           <TabsList className="h-9 gap-0.5 rounded-lg border bg-surface p-[3px] group-data-[orientation=horizontal]/tabs:h-9">
-            {TABS.map((t) => (
+            {tabs.map((t) => (
               <TabsTrigger
                 key={t}
                 value={t}
                 className="h-full flex-none px-3 text-[13px] text-text-muted data-[state=active]:border-brand/15 data-[state=active]:bg-brand-subtle data-[state=active]:text-brand data-[state=active]:shadow-none"
               >
-                {t === 'all' ? 'All' : ITEM_LABELS[t]}
+                {t === 'open' ? 'Needs decision' : ITEM_LABELS[t]}
                 <span className="rounded-md border px-1.5 text-xs leading-4 font-medium tabular-nums">{inbox.data ? count(t) : '–'}</span>
               </TabsTrigger>
             ))}
@@ -195,8 +202,21 @@ export function InboxPage() {
           <div className="rounded-lg border bg-card">
             <EmptyState
               icon={Inbox}
-              title={tab === 'all' ? 'Nothing is waiting for review. New law and suggestions appear here as they arrive.' : `No ${ITEM_LABELS[tab]?.toLowerCase()} items.`}
-              action={tab === 'all' ? undefined : { label: 'Show everything', onClick: () => setParams(new URLSearchParams()) }}
+              title={tab === 'open' ? 'Nothing is waiting for a decision.' : `No ${ITEM_LABELS[tab]?.toLowerCase()} items.`}
+              description={
+                tab === 'open'
+                  ? count('rejected_draft') > 0
+                    ? `New law, suggestions and retirements appear here as they arrive. ${count('rejected_draft')} AI drafts were rejected by the validation chain or a reviewer; they stay on record.`
+                    : 'New law, suggestions and retirements appear here as they arrive.'
+                  : undefined
+              }
+              action={
+                tab === 'open'
+                  ? count('rejected_draft') > 0
+                    ? { label: 'Show rejected drafts', onClick: () => setParams(new URLSearchParams({ type: 'rejected_draft' })) }
+                    : undefined
+                  : { label: 'Back to needs decision', onClick: () => setParams(new URLSearchParams()) }
+              }
             />
           </div>
         )}

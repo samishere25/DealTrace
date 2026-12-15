@@ -8,7 +8,7 @@ import type { ImpactChange, Paginated, Rule } from '@/types'
 export function useRules(jurisdiction: string | null) {
   return useQuery({
     queryKey: ['rules', 'list', jurisdiction ?? 'all'],
-    queryFn: () => api.listRules(jurisdiction ? { jurisdiction } : {}, 1, 50),
+    queryFn: () => api.listRules(jurisdiction ? { jurisdiction } : {}, 1, 200),
     placeholderData: keepPreviousData,
   })
 }

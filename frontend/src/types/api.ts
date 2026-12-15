@@ -306,8 +306,11 @@ export interface DashboardSummary {
   findings_by_day: { date: string; critical: number; high: number; medium: number; low: number }[]
   findings_by_severity: { severity: Severity; count: number }[]
   findings_by_type: { type: FindingType; label: string; count: number }[]
-  exposure_by_dealer: { dealer_id: string; dealer_name: string; refund_exposure: number; open_findings: number }[]
+  /** Per rooftop: the plain sum (upper bound) and the net, each deal's dollars counted once. */
+  exposure_by_dealer: { dealer_id: string; dealer_name: string; refund_exposure: number; net_refund_exposure: number; open_findings: number }[]
   top_deals: Deal[]
+  /** Rooftops the signed-in user can see when that is not the whole group; empty means every rooftop. */
+  scope_dealers: string[]
 }
 
 /* ---------------- Activity feed ---------------- */

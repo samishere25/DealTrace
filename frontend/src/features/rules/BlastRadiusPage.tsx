@@ -9,12 +9,12 @@ import { PageHeader } from '@/components/common/PageHeader'
 import { SkeletonCard } from '@/components/common/skeletons'
 import { StatCardSkeleton } from '@/components/common/StatCard'
 import { StatusBadge } from '@/components/common/StatusBadge'
-import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ChangeForm } from '@/features/rules/components/ChangeForm'
 import { ImpactResults } from '@/features/rules/components/ImpactResults'
 import { useImpactCheck, useRule } from '@/features/rules/hooks'
 import { ApiError } from '@/lib/api'
+import { STAGE_LABEL } from '@/lib/ruleStage'
 import type { ImpactChange } from '@/types'
 
 /** What the impact check shows while it runs: the same shape as the result. */
@@ -82,8 +82,7 @@ export function BlastRadiusPage() {
             <>
               <MonoId value={r.id} />
               <span className="text-[13px] leading-[18px] text-text">{r.name}</span>
-              <StatusBadge status={r.status} />
-              {r.status === 'Draft' && <Badge variant="outline" className="h-5 border-dashed bg-card font-medium text-text-muted">Coming soon</Badge>}
+              <StatusBadge status={STAGE_LABEL[r.stage]} />
             </>
           )
         }

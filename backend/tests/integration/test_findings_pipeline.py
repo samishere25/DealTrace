@@ -327,6 +327,9 @@ def test_net_refund_exposure_counts_each_dollar_once(world: dict[str, Any], engi
         async with tenant_session(world["group"]) as s:
             board = await service.dashboard(s, _user(world, "officer", "compliance_officer"), None, "30d")
         kpis = board.kpis
+        assert board.scope_dealers == []  # a compliance officer sees the whole group
+        for row in board.exposure_by_dealer:
+            assert 0 <= float(str(row["net_refund_exposure"])) <= float(str(row["refund_exposure"]))
         assert kpis.net_refund_exposure <= kpis.refund_exposure and (kpis.refund_exposure == 0) == (
             kpis.net_refund_exposure == 0
         )

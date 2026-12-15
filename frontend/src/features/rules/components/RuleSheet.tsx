@@ -12,6 +12,7 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { Skeleton } from '@/components/ui/skeleton'
 import { useRule, useRuleVersions } from '@/features/rules/hooks'
 import { formatDate, formatDateTime } from '@/lib/format'
+import { STAGE_LABEL } from '@/lib/ruleStage'
 import { cn } from '@/lib/utils'
 
 interface RuleSheetProps {
@@ -60,8 +61,7 @@ export function RuleSheet({ ruleId, onClose }: RuleSheetProps) {
             <div className="flex-1 space-y-5 overflow-y-auto px-4 py-4">
               <div className="flex flex-wrap items-center gap-2">
                 <MonoId value={r.id} />
-                <StatusBadge status={r.status} />
-                {r.status === 'Draft' && <Badge variant="outline" className="h-5 border-dashed bg-card font-medium text-text-muted">Coming soon</Badge>}
+                <StatusBadge status={STAGE_LABEL[r.stage]} />
                 <span className="text-xs leading-4 text-text-muted">{r.version}</span>
               </div>
 

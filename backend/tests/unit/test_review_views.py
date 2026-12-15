@@ -96,6 +96,10 @@ def test_rule_out_uses_the_card() -> None:
         "Internal policy (not law)",
     )
     assert out.source == "DT-POLICY-v1 §7" and out.label.startswith("Policy check")
+    assert out.version_status == "active"
+    v.status = "rejected"
+    shown = rule_out(rule, v, enabled=True)
+    assert (shown.status, shown.version_status) == ("Draft", "rejected")
 
 
 def test_escalated_has_its_own_label() -> None:

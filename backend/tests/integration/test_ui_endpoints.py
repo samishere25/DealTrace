@@ -237,6 +237,11 @@ def test_precheck_warns_before_terms_and_logs_each_new_result(
     assert after["open_findings"] == before["open_findings"] and after["versions"] == before["versions"]
     assert len(api.get("/api/v1/deals/DT-10482/events", headers=priya).json()) == 25
     assert "fraud" not in r.text.lower()
+    # The dashboard feed says what happened and links the deal.
+    feed = api.get("/api/v1/activity", headers=priya, params={"limit": 5}).json()
+    shown = {(a["text"], a["href"], a["kind"]) for a in feed[:3]}
+    assert ("cleared the pre-sign check on DT-10482", "/deals/DT-10482", "deal") in shown
+    assert ("ran the pre-sign check on DT-10482", "/deals/DT-10482", "deal") in shown
 
 
 def test_accepting_terms_over_red_warnings_needs_a_reason(

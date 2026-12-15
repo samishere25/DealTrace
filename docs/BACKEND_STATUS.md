@@ -104,7 +104,14 @@ is the gate working: a reviewer fixes the card or its tests before review.
   fees and vehicle price once each, and the change in total of payments against products + finance charge (larger
   side only). DealOut has net_refund_exposure and exposure_pools; the dashboard KPI and the assistants' get_deal and
   get_overview carry both. DT-10482: net 11,402.96, upper bound 27,324.88.
-- Checks (2026-12-15): backend 559 passed (ruff, mypy, unit and integration), frontend 178 passed plus build; the audit log and all
+- Rules and inbox clean-up (2026-12-15): the Rules page loads every rule (it stopped at 50, hiding 11 active ones) and
+  opens on Active, with Waiting, Rejected AI drafts and All tabs; RuleOut.version_status says which. The inbox opens on
+  Needs decision; rejected AI drafts are their own tab, with the validation chain's codes as sentences.
+- Dashboard (2026-12-15): findings per day and the period comparison count a finding from when its deal change
+  happened (first event of version_to), not from when a seed or rule activation stored it; exposure by rooftop shows
+  the net; a rooftop-scoped user's heading names their rooftops (DashboardSummary.scope_dealers); the activity feed
+  says what happened on which deal and folds back-to-back repeats.
+- Checks (2026-12-15): backend 559 passed (ruff, mypy, unit and integration), frontend 184 passed plus build; the audit log and all
   2,050 deal chains verify; the tamper demo breaks seq 5 and restores it.
 
 Open:

@@ -67,9 +67,9 @@ export function FindingsByTypeChart({ data }: { data: DashboardSummary['findings
   )
 }
 
-const EXPOSURE_CONFIG = { refund_exposure: { label: 'Refund exposure', color: 'var(--dt-brand)' } } satisfies ChartConfig
+const EXPOSURE_CONFIG = { net_refund_exposure: { label: 'Net refund exposure', color: 'var(--dt-brand)' } } satisfies ChartConfig
 
-/** Refund exposure per rooftop, with the amount at the end of each bar. */
+/** Net refund exposure per rooftop (each deal's dollars counted once), with the amount at the end of each bar. */
 export function ExposureByRooftopChart({ data }: { data: DashboardSummary['exposure_by_dealer'] }) {
   const rows = data.map((d) => ({ ...d, short: rooftopShortName(d.dealer_name) }))
   const height = Math.max(120, rows.length * 44 + 8)
@@ -78,8 +78,8 @@ export function ExposureByRooftopChart({ data }: { data: DashboardSummary['expos
       <BarChart data={rows} layout="vertical" margin={{ top: 0, right: 84, left: 0, bottom: 0 }} barCategoryGap={10}>
         <XAxis type="number" hide />
         <YAxis type="category" dataKey="short" width={84} tickLine={false} axisLine={false} />
-        <Bar dataKey="refund_exposure" fill="var(--color-refund_exposure)" radius={3} isAnimationActive={false}>
-          <LabelList dataKey="refund_exposure" position="right" formatter={(v: unknown) => formatMoney(Number(v))} className="fill-foreground text-xs tabular-nums" />
+        <Bar dataKey="net_refund_exposure" fill="var(--color-net_refund_exposure)" radius={3} isAnimationActive={false}>
+          <LabelList dataKey="net_refund_exposure" position="right" formatter={(v: unknown) => formatMoney(Number(v))} className="fill-foreground text-xs tabular-nums" />
         </Bar>
       </BarChart>
     </ChartContainer>

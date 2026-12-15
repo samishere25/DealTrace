@@ -24,7 +24,7 @@ export function useNeedsAttention(dealerId: string | null) {
 export function useRecentActivity(dealerId: string | null) {
   return useQuery({
     queryKey: ['activity', dealerId ?? 'all'],
-    queryFn: () => api.recentActivity(dealerId ?? 'all', 8),
+    queryFn: () => api.recentActivity(dealerId ?? 'all', 40),
     placeholderData: keepPreviousData,
   })
 }

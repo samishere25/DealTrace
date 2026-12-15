@@ -190,6 +190,26 @@ async def assign(body: AssignIn, user: Decider, db: TenantDb) -> AssignOut:
     return AssignOut(updated=updated, audit_events=events)
 
 
+# Deal-level audit actions as sentences; "{deal}" is the deal number.
+DEAL_ACTIONS = {
+    "PRECHECK_RUN": "ran the pre-sign check on {deal}",
+    "PRECHECK_RESOLVED": "cleared the pre-sign check on {deal}",
+    "PRECHECK_OVERRIDDEN": "overrode the pre-sign check on {deal}",
+    "AGENT_PRECHECK": "had a plan for {deal} checked by the agent guardrail",
+    "EVIDENCE_PACK_EXPORTED": "exported the evidence pack for {deal}",
+    "CUSTOMER_LINK_CREATED": "created a customer link for {deal}",
+    "CUSTOMER_LINK_REVOKED": "turned off a customer link for {deal}",
+}
+
+
+def _deal_number(r: AuditLog, numbers: dict[UUID, str]) -> str | None:
+    if r.entity_type == "deal" and r.entity_id in numbers:
+        return numbers[r.entity_id]
+    after = r.after if isinstance(r.after, dict) else {}
+    number = after.get("deal_number")
+    return number if isinstance(number, str) else None
+
+
 async def _activity(db: AsyncSession, user: CurrentUser, rows: list[AuditLog]) -> list[ActivityItem]:
     people = await _users(db, user.dealer_group_id)
     ids = [r.entity_id for r in rows if r.entity_type == "finding" and r.entity_id]
@@ -198,11 +218,18 @@ async def _activity(db: AsyncSession, user: CurrentUser, rows: list[AuditLog]) -
         if ids
         else {}
     )
+    deal_ids = [r.entity_id for r in rows if r.entity_type == "deal" and r.entity_id]
+    numbers = (
+        {d.id: d.deal_number for d in (await db.execute(select(Deal).where(Deal.id.in_(deal_ids)))).scalars()}
+        if deal_ids
+        else {}
+    )
     out = []
     for r in rows:
         actor = people.get(UUID(r.actor_id)) if r.actor_id and len(r.actor_id) == 36 else None
-        name = actor.name if actor else "DealTrace"
+        name = actor.name if actor else ("AI agent" if r.actor_type == "ai" else "DealTrace")
         pid = public.get(r.entity_id) if r.entity_id else None
+        deal = _deal_number(r, numbers)
         if r.action.startswith("Decision recorded"):
             kind, text, href = (
                 "decision",
@@ -216,6 +243,11 @@ async def _activity(db: AsyncSession, user: CurrentUser, rows: list[AuditLog]) -
                 "Finding assigned": "assigned",
             }[r.action]
             kind, text, href = "finding", f"{verb} {pid}", f"/findings/{pid}"
+        elif r.action in DEAL_ACTIONS and deal:
+            kind, text, href = "deal", DEAL_ACTIONS[r.action].format(deal=deal), f"/deals/{deal}"
+        elif r.action == "Conversation checked":
+            text = f"checked an F&I conversation for {deal}" if deal else "checked an F&I conversation"
+            kind, href = "deal", "/tools/conversation"
         elif r.entity_type in ("rule", "rule_version"):
             kind, text, href = "rule", r.action.replace("_", " ").lower(), "/rules"
         else:

@@ -304,6 +304,7 @@ export type DashboardSummary = {
   findings_by_type: (Record<string, unknown>)[]
   exposure_by_dealer: (Record<string, unknown>)[]
   top_deals: (DealOut)[]
+  scope_dealers?: (string)[]
 }
 
 export type DayCount = {
@@ -1156,6 +1157,7 @@ export type RuleOut = {
   version: string
   severity: "low" | "medium" | "high" | "critical"
   status: "Active" | "Draft"
+  version_status?: string
   enabled: boolean
   lane: "law" | "policy"
   label: string
