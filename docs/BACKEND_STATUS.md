@@ -115,6 +115,8 @@ is the gate working: a reviewer fixes the card or its tests before review.
   2,050 deal chains verify; the tamper demo breaks seq 5 and restores it.
 
 Open:
+- CI's pip-audit ignores PYSEC-2026-4403..4406 (orjson 3.13.0, no fixed release as of 2026-12-15; pulled in by
+  langgraph and langsmith, not imported by DealTrace). Upgrade orjson and drop the ignores when a fix ships.
 - Groq has no embeddings, so law search and watchlist relevance use keyword matching (vector search stays empty).
 - `make seed` took about 15 minutes on a 7 GB WSL (spec target 10). The Windows copy (D:\dealtrace) started from a
   pg_dump of that database instead of a new seed.
