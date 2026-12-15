@@ -16,10 +16,12 @@ from app.events.schemas import (
     DealEventOut,
     DealOut,
     DealVersionOut,
+    ExposurePoolOut,
     ProductOut,
     VehicleOut,
     deal_status_label,
 )
+from app.review.exposure import NetExposure
 
 
 @dataclass(frozen=True)
@@ -122,6 +124,7 @@ def build_deal(
     priority_score: Decimal | None,
     refund_exposure: Decimal,
     state: dict[str, Any],
+    net: NetExposure | None = None,
     versions: list[DealVersionOut],
     events: Sequence[EventRow],
 ) -> DealOut:
@@ -156,6 +159,13 @@ def build_deal(
         current_version=versions[-1].version if versions else 0,
         risk_score=float(priority_score or 0),
         refund_exposure=refund_exposure,
+        net_refund_exposure=net.net if net else refund_exposure,
+        exposure_pools=[
+            ExposurePoolOut(
+                pool=p.pool, label=p.label, amount=p.amount, findings=p.findings, counted=p.counted
+            )
+            for p in (net.pools if net else [])
+        ],
         customer_exposure=customer_exposure(versions),
         open_findings=open_findings,
     )

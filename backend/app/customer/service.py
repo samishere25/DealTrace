@@ -9,7 +9,7 @@ import hashlib
 import secrets
 from datetime import datetime, timedelta
 from decimal import Decimal
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import ValidationError
@@ -33,6 +33,53 @@ from app.tenancy.models import Dealer
 LINK_DAYS = 30
 THREE_DAY_RULE = "CA.CARS.THREE_DAY_CANCEL_NOTICE"
 OPTIONAL = "Optional – not required"  # noqa: RUF001  (en dash, as the spec writes it)
+Lang = Literal["en", "es"]
+# The page is offered in English and Spanish. Only the words the server writes are here; the page's own labels are in
+# the frontend. The Spanish legal text is a courtesy translation and says so: the signed contract is what counts.
+TEXT: dict[str, dict[str, str]] = {
+    "en": {
+        "optional": OPTIONAL,
+        "applies": (
+            "California gives you 3 days to cancel this used-vehicle purchase (Civil Code 1784.43). The dealer must "
+            "give you a separate form called “3-Day Right to Cancel Used Car Purchase or Lease”. Ask for it before "
+            "you sign, and keep it."
+        ),
+        "not_applies": (
+            "California's 3-day right to cancel (Civil Code 1784.43) covers used vehicles{limit}. {why}, so it does "
+            "not apply here. Read every page before you sign; you can take the documents home to read first."
+        ),
+        "limit": " sold for ${limit} or less",
+        "new": "This vehicle is new",
+        "not_covered": "This purchase is not covered",
+    },
+    "es": {
+        "optional": "Opcional – no es obligatorio",  # noqa: RUF001
+        "applies": (
+            "California le da 3 días para cancelar esta compra de un vehículo usado (Código Civil 1784.43). El "
+            "concesionario debe darle un formulario aparte llamado “3-Day Right to Cancel Used Car Purchase or "
+            "Lease” (derecho a cancelar en 3 días). Pídalo antes de firmar y guárdelo. Traducción de cortesía: el "
+            "contrato firmado es el que cuenta."
+        ),
+        "not_applies": (
+            "El derecho de California a cancelar en 3 días (Código Civil 1784.43) cubre vehículos usados{limit}. "
+            "{why}, así que no aplica aquí. Lea cada página antes de firmar; puede llevarse los documentos a casa para "
+            "leerlos primero. Traducción de cortesía: el contrato firmado es el que cuenta."
+        ),
+        "limit": " vendidos por ${limit} o menos",
+        "new": "Este vehículo es nuevo",
+        "not_covered": "Esta compra no está cubierta",
+    },
+}
+PRODUCT_NAMES_ES: dict[str, str] = {
+    "GAP": "GAP (cobertura de deuda)", "VSC": "Contrato de servicio", "TIRE_WHEEL": "Protección de llantas y rines",
+    "APPEARANCE": "Protección de pintura y tapicería", "MAINTENANCE": "Mantenimiento prepagado",
+    "THEFT": "Disuasivo contra robo",
+}  # fmt: skip
+
+
+def product_name(product_type: str, lang: Lang = "en") -> str:
+    names = PRODUCT_NAMES_ES if lang == "es" else PRODUCT_NAMES
+    return names.get(product_type, PRODUCT_NAMES.get(product_type, product_type))
 
 
 def token_sha(token: str) -> str:
@@ -76,7 +123,9 @@ def revoke(session: Session, link: CustomerLink, user_id: UUID) -> CustomerLink:
     return link
 
 
-def _three_day(session: Session, condition: str | None, cash_price: Decimal | None) -> dict[str, Any]:
+def _three_day(
+    session: Session, condition: str | None, cash_price: Decimal | None, lang: Lang = "en"
+) -> dict[str, Any]:
     """The used-car 3-day right to cancel. The price limit comes from the active rule card, not from this code."""
     limit = None
     query = (
@@ -91,21 +140,19 @@ def _three_day(session: Session, condition: str | None, cash_price: Decimal | No
             continue
         if "max_price" in card.parameters:
             limit = Decimal(card.parameters["max_price"].value)
-    limit_text = f" sold for ${limit:,.0f} or less" if limit is not None else ""
+    t = TEXT[lang]
+    limit_text = t["limit"].format(limit=f"{limit:,.0f}") if limit is not None else ""
     applies = condition == "used" and (limit is None or (cash_price is not None and cash_price <= limit))
     if applies:
-        text = ("California gives you 3 days to cancel this used-vehicle purchase (Civil Code 1784.43). The dealer must "
-                "give you a separate form called “3-Day Right to Cancel Used Car Purchase or Lease”. Ask for it before "
-                "you sign, and keep it.")  # fmt: skip
+        text = t["applies"]
     else:
-        text = (f"California's 3-day right to cancel (Civil Code 1784.43) covers used vehicles{limit_text}. "
-                f"{'This vehicle is new' if condition == 'new' else 'This purchase is not covered'}, so it does not apply "
-                "here. Read every page before you sign; you can take the documents home to read first.")  # fmt: skip
+        why = t["new"] if condition == "new" else t["not_covered"]
+        text = t["not_applies"].format(limit=limit_text, why=why)
     return {"applies": applies, "text": text}
 
 
-def summary(session: Session, link: CustomerLink) -> dict[str, Any]:
-    """What the public page shows. The session has the link's dealer group set (RLS)."""
+def summary(session: Session, link: CustomerLink, lang: Lang = "en") -> dict[str, Any]:
+    """What the public page shows, in English or Spanish. The session has the link's dealer group set (RLS)."""
     deal = session.get(Deal, link.deal_id)
     current = session.get(DealCurrent, link.deal_id)
     if deal is None or current is None:
@@ -138,9 +185,9 @@ def summary(session: Session, link: CustomerLink) -> dict[str, Any]:
         },
         "add_ons": [
             {
-                "name": PRODUCT_NAMES.get(p["product_type"], p["product_type"]),
+                "name": product_name(p["product_type"], lang),
                 "price": money(p["price"]),
-                "note": OPTIONAL,
+                "note": TEXT[lang]["optional"],
             }
             for p in products
         ],
@@ -151,7 +198,7 @@ def summary(session: Session, link: CustomerLink) -> dict[str, Any]:
         "term_months": fin.get("term_months"),
         "monthly_payment": money(computed.get("monthly_payment")),
         "total_of_payments": money(computed.get("total_of_payments")),
-        "three_day_notice": _three_day(session, vehicle.get("condition"), cash_price),
+        "three_day_notice": _three_day(session, vehicle.get("condition"), cash_price, lang),
         "dealer": {
             "name": dealer.name if dealer else "",
             "city": dealer.city if dealer else None,
@@ -160,6 +207,7 @@ def summary(session: Session, link: CustomerLink) -> dict[str, Any]:
         },
         "expires_at": link.expires_at.isoformat(),
         "as_of": last.state.get("last_event_at"),
+        "lang": lang,
     }
 
 

@@ -139,6 +139,16 @@ class DealVersionOut(BaseModel):
     label: str
 
 
+class ExposurePoolOut(BaseModel):
+    """One pool of the same dollars (app/review/exposure.py). counted is false when a larger overlapping pool covers it."""
+
+    pool: str
+    label: str
+    amount: MoneyNum
+    findings: list[str]
+    counted: bool
+
+
 class DealOut(BaseModel):
     id: str = Field(description="Public id: the deal number, e.g. DT-10482")
     dealer_id: str
@@ -152,7 +162,12 @@ class DealOut(BaseModel):
     versions: list[DealVersionOut]
     current_version: int
     risk_score: float
-    refund_exposure: MoneyNum
+    refund_exposure: MoneyNum = Field(description="Upper bound: the plain sum over open findings")
+    net_refund_exposure: MoneyNum = Field(
+        default=Decimal("0"),
+        description="Each dollar counted once: findings on the same dollars share one pool",
+    )
+    exposure_pools: list[ExposurePoolOut] = []
     customer_exposure: MoneyNum
     open_findings: int
 

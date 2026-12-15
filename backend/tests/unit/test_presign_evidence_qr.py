@@ -215,3 +215,16 @@ def test_three_day_notice_text() -> None:
     used = customer._three_day(_NoRules(), "used", Decimal("18000"))  # type: ignore[arg-type]
     assert not new["applies"] and "new" in new["text"] and "1784.43" in new["text"]
     assert used["applies"] and "3-Day Right to Cancel" in used["text"]
+
+
+def test_three_day_notice_and_names_in_spanish() -> None:
+    new = customer._three_day(_NoRules(), "new", Decimal("34000"), "es")  # type: ignore[arg-type]
+    used = customer._three_day(_NoRules(), "used", Decimal("18000"), "es")  # type: ignore[arg-type]
+    assert not new["applies"] and "Este vehículo es nuevo" in new["text"] and "1784.43" in new["text"]
+    assert used["applies"] and "3 días" in used["text"] and "cortesía" in used["text"]
+    assert set(customer.TEXT["es"]) == set(customer.TEXT["en"])
+    assert (
+        customer.product_name("VSC", "es") == "Contrato de servicio"
+        and customer.product_name("VSC") != "Contrato de servicio"
+    )
+    assert customer.product_name("UNKNOWN", "es") == "UNKNOWN"

@@ -94,7 +94,17 @@ is the gate working: a reviewer fixes the card or its tests before review.
 - Conversation check (migration 0022): a check needs consent_confirmed (all-party consent), refused with 422 before
   any audio is read; recordings keep timed segments (Whisper verbose_json segments, or [mm:ss] stamps in a pasted
   transcript) and each claim stores quote_time_s, shown as mm:ss on its card.
-- Checks: backend 536 passed (ruff, mypy, unit and integration), frontend 163 passed plus build; the audit log and all
+- Customer page in Spanish (2026-12-15): GET /api/v1/public/customer/{token}?lang=es returns the backend-written texts
+  (optional-product note, three-day notice, product names) in Spanish with a courtesy-translation line ("el contrato
+  firmado es el que cuenta"); any other language is 422. The page has an English | Español switch (default from
+  ?lang=, else the browser language). The QR dialog picks the customer's language and sends the link with the phone's
+  own SMS app (sms: link) or WhatsApp (wa.me); no SMS service and no key.
+- Net refund exposure (2026-12-15): the plain sum of open findings stays as the upper bound; the net counts each
+  dollar once, grouped by the rule card's exposure.path (app/review/exposure.py): products as a union, finance charge,
+  fees and vehicle price once each, and the change in total of payments against products + finance charge (larger
+  side only). DealOut has net_refund_exposure and exposure_pools; the dashboard KPI and the assistants' get_deal and
+  get_overview carry both. DT-10482: net 11,402.96, upper bound 27,324.88.
+- Checks (2026-12-15): backend 559 passed (ruff, mypy, unit and integration), frontend 178 passed plus build; the audit log and all
   2,050 deal chains verify; the tamper demo breaks seq 5 and restores it.
 
 Open:

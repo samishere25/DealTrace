@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.events.models import Deal, DealCurrent, DealEvent, DealVersion
 from app.events.views import EventRow, VersionRow
+from app.review.exposure import Claim, NetExposure, net_exposure
 
 SORTS = {
     "risk_score": DealCurrent.priority_score,
@@ -123,6 +124,27 @@ async def versions_for(session: AsyncSession, deal_ids: Sequence[UUID]) -> dict[
     for r in rows:
         out[r.deal_id].append(VersionRow(r.seq, r.version_no, r.state, r.computed))
     return out
+
+
+async def net_refund_exposures(session: AsyncSession, deal_ids: Sequence[UUID]) -> dict[UUID, NetExposure]:
+    """Net exposure per deal: open findings grouped by the dollars their rule card points at (app/review/exposure.py)."""
+    from app.review.models import OPEN_LIKE_STATUSES, Finding
+    from app.rules.models import RuleVersion
+
+    rows = await session.execute(
+        select(
+            Finding.deal_id,
+            Finding.public_id,
+            Finding.exposure_usd,
+            RuleVersion.definition["exposure"]["path"].astext,
+        )
+        .join(RuleVersion, RuleVersion.id == Finding.rule_version_id)
+        .where(Finding.deal_id.in_(deal_ids), Finding.status.in_(OPEN_LIKE_STATUSES))
+    )
+    claims: dict[UUID, list[Claim]] = {d: [] for d in deal_ids}
+    for deal_id, public_id, amount, path in rows:
+        claims[deal_id].append(Claim(public_id, path, Decimal(amount or 0)))
+    return {d: net_exposure(c) for d, c in claims.items()}
 
 
 async def refund_exposures(session: AsyncSession, deal_ids: Sequence[UUID]) -> dict[UUID, Decimal]:

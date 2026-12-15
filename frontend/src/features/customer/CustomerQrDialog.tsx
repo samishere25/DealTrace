@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Copy, ExternalLink, LoaderCircle, QrCode, Ban } from 'lucide-react'
+import { Copy, ExternalLink, LoaderCircle, MessageCircle, MessageSquareText, QrCode, Ban } from 'lucide-react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 
 import { useCan } from '@/app/permissions'
@@ -8,6 +9,7 @@ import { NoPermissionNote } from '@/components/common/NoPermissionNote'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
+import { LANGS, linkWithLang, smsHref, whatsAppHref, type Lang } from '@/features/customer/i18n'
 import { api } from '@/lib/api'
 import { formatDate, formatDateTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -63,6 +65,9 @@ export function CustomerQrDialog({ dealId, open, onOpenChange }: Props) {
   })
 
   const fresh: G.NewCustomerLink | undefined = create.data
+  // The language the customer reads; the QR page follows the phone's own language, the sent link carries this one.
+  const [lang, setLang] = useState<Lang>('en')
+  const shared = fresh ? linkWithLang(fresh.url, lang) : ''
   return (
     <Dialog
       open={open}
@@ -78,7 +83,7 @@ export function CustomerQrDialog({ dealId, open, onOpenChange }: Props) {
             Customer QR · {dealId}
           </DialogTitle>
           <DialogDescription>
-            The customer scans this to read the deal in plain English on their phone: vehicle, each add-on marked optional, cash price, APR, term, monthly payment,
+            The customer scans this to read the deal in plain English or Spanish on their phone: vehicle, each add-on marked optional, cash price, APR, term, monthly payment,
             total of payments and the 3-day notice. No findings, buy rate, markup, staff notes or full names.
           </DialogDescription>
         </DialogHeader>
@@ -86,22 +91,54 @@ export function CustomerQrDialog({ dealId, open, onOpenChange }: Props) {
         {fresh ? (
           <div className="flex flex-col items-center gap-3 rounded-md border bg-surface p-4">
             <img src={qrDataUrl(fresh.qr_svg)} alt={`QR code for the customer page of ${dealId}`} className="size-48 rounded bg-white p-2" />
-            <p className="max-w-full font-mono text-xs leading-4 break-all text-text">{fresh.url}</p>
+            <div role="group" aria-label="Customer's language" className="flex items-center gap-2 text-xs">
+              <span className="text-text-muted">Customer's language</span>
+              <div className="flex rounded-md border bg-card p-0.5">
+                {LANGS.map((l) => (
+                  <button
+                    key={l.value}
+                    type="button"
+                    aria-pressed={lang === l.value}
+                    onClick={() => setLang(l.value)}
+                    className={cn(
+                      'rounded px-2 py-1 font-medium outline-none focus-visible:ring-2 focus-visible:ring-brand',
+                      lang === l.value ? 'bg-brand text-white' : 'text-text-muted hover:text-text',
+                    )}
+                  >
+                    {l.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <p className="max-w-full font-mono text-xs leading-4 break-all text-text">{shared}</p>
             <div className="flex flex-wrap justify-center gap-2">
-              <Button variant="secondary" size="sm" onClick={() => void copy(fresh.url)}>
+              <Button variant="secondary" size="sm" onClick={() => void copy(shared)}>
                 <Copy />
                 Copy link
               </Button>
               <Button variant="secondary" size="sm" asChild>
-                <a href={fresh.url} target="_blank" rel="noreferrer">
+                <a href={smsHref(fresh.url, lang)}>
+                  <MessageSquareText />
+                  Text it
+                </a>
+              </Button>
+              <Button variant="secondary" size="sm" asChild>
+                <a href={whatsAppHref(fresh.url, lang)} target="_blank" rel="noreferrer">
+                  <MessageCircle />
+                  WhatsApp
+                </a>
+              </Button>
+              <Button variant="secondary" size="sm" asChild>
+                <a href={shared} target="_blank" rel="noreferrer">
                   <ExternalLink />
                   Open page
                 </a>
               </Button>
             </div>
             <p className="text-center text-xs leading-4 text-text-muted">
-              Expires {formatDate(fresh.expires_at)}. The link is shown only now; DealTrace keeps only its hash. For a phone on the same Wi-Fi, PUBLIC_BASE_URL in
-              backend/.env must be this computer's network address.
+              Expires {formatDate(fresh.expires_at)}. The link is shown only now; DealTrace keeps only its hash. The QR page opens in the phone's language;
+              Text it and WhatsApp open the sender's own apps with the message filled in, in the language chosen above. For a phone on the same Wi-Fi,
+              PUBLIC_BASE_URL in backend/.env must be this computer's network address.
             </p>
           </div>
         ) : (

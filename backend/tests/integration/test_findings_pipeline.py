@@ -9,6 +9,7 @@ import asyncio
 import os
 from collections.abc import Callable, Iterator
 from datetime import date
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
@@ -290,6 +291,47 @@ def test_every_assistant_tool_runs_on_the_read_only_role(world: dict[str, Any]) 
     errors = {name: r for name, r in out.items() if isinstance(r, dict) and "error" in r}
     assert errors == {}, errors
     assert out["get_deal"]["id"] == "DT-10482" and out["get_timeline"]
+    deal = out["get_deal"]
+    net, upper = Decimal(str(deal["refund_exposure_net"])), Decimal(str(deal["refund_exposure_upper_bound"]))
+    assert 0 < net <= upper and deal["exposure_pools"]
+
+
+def test_net_refund_exposure_counts_each_dollar_once(world: dict[str, Any], engines: Engines) -> None:
+    """The deal's net comes from the rule cards' exposure paths over its open findings: it equals the counted pools,
+    is never above the plain sum (the upper bound), and the deal page and the dashboard agree with it."""
+    from app.core.db import tenant_session
+    from app.events import repository
+
+    with Session(engines("owner")) as s:
+        deal_id = s.execute(text("SELECT id FROM deals WHERE deal_number = 'DT-10482' AND dealer_group_id = :g"),
+                            {"g": world["group"]}).scalar_one()  # fmt: skip
+
+    async def run() -> None:
+        async with tenant_session(world["group"]) as s:
+            net = (await repository.net_refund_exposures(s, [deal_id]))[deal_id]
+            plain = await repository.refund_exposures(s, [deal_id])
+        assert net.upper_bound == plain.get(deal_id, net.upper_bound)
+        assert net.net == sum((p.amount for p in net.pools if p.counted), Decimal("0"))
+        assert 0 < net.net <= net.upper_bound
+        assert sorted(f for p in net.pools for f in p.findings) == sorted(
+            set(f for p in net.pools for f in p.findings)
+        )
+        pools = {p.pool: p for p in net.pools}
+        if "payment_change" in pools and ("products" in pools or "finance_charge" in pools):
+            side = sum((pools[k].amount for k in ("products", "finance_charge") if k in pools), Decimal("0"))
+            assert net.net >= max(side, pools["payment_change"].amount)
+            other = pools.get("finance_charge") or pools["products"]
+            assert pools["payment_change"].counted != other.counted
+        from app.review import service
+
+        async with tenant_session(world["group"]) as s:
+            board = await service.dashboard(s, _user(world, "officer", "compliance_officer"), None, "30d")
+        kpis = board.kpis
+        assert kpis.net_refund_exposure <= kpis.refund_exposure and (kpis.refund_exposure == 0) == (
+            kpis.net_refund_exposure == 0
+        )
+
+    asyncio.run(run())
 
 
 def test_every_group_assistant_tool_runs_on_the_read_only_role(world: dict[str, Any]) -> None:

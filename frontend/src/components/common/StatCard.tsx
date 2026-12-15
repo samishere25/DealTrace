@@ -17,6 +17,8 @@ export interface StatChange {
 interface StatCardProps {
   label: string
   value?: ReactNode
+  /** Small muted line under the value, for example an upper bound. */
+  note?: ReactNode
   change?: StatChange
   loading?: boolean
   /** Small icon chip in the top-right corner. */
@@ -33,7 +35,7 @@ const TONE: Record<ChangeTone, string> = {
 }
 
 /** Small muted label, 24px semibold value, small change indicator. */
-export function StatCard({ label, value, change, loading = false, icon: Icon, tone = 'default', className }: StatCardProps) {
+export function StatCard({ label, value, note, change, loading = false, icon: Icon, tone = 'default', className }: StatCardProps) {
   if (loading) return <StatCardSkeleton className={className} />
   const Arrow = change?.direction === 'up' ? ArrowUpRight : change?.direction === 'down' ? ArrowDownRight : Minus
   return (
@@ -53,6 +55,7 @@ export function StatCard({ label, value, change, loading = false, icon: Icon, to
         )}
       </div>
       <p className={cn(Icon ? '-mt-1' : 'mt-1', 'text-2xl leading-8 font-semibold tracking-tight text-text tabular-nums')}>{value}</p>
+      {note && <p className="text-xs leading-4 text-text-muted tabular-nums">{note}</p>}
       {change && (
         <p className={cn('mt-2 flex items-center gap-1 border-t pt-2 text-xs leading-4 tabular-nums', TONE[change.tone])}>
           <Arrow className="size-3.5" strokeWidth={1.75} aria-hidden="true" />

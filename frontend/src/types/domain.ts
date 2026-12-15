@@ -82,9 +82,24 @@ export interface Deal {
   versions: DealVersion[]
   current_version: number
   risk_score: number
+  /** Upper bound: every open finding's refund added up, even when two point at the same dollars. */
   refund_exposure: number
+  /** Each dollar counted once: findings that claim the same money share one pool. */
+  net_refund_exposure: number
+  exposure_pools: ExposurePool[]
   customer_exposure: number
   open_findings: number
+}
+
+/** Where a deal's refund dollars come from, and whether the pool adds to the net. */
+export interface ExposurePool {
+  pool: string
+  label: string
+  amount: number
+  /** Finding ids (F-2292) that claim this pool. */
+  findings: string[]
+  /** False when another pool already covers these dollars. */
+  counted: boolean
 }
 
 export type EventType =
@@ -306,6 +321,9 @@ export type DashboardRange = '7d' | '30d'
 export interface DashboardSnapshot {
   open_findings: number
   high_severity_open: number
+  /** Upper bound: plain sum of open findings' refunds. */
   refund_exposure: number
+  /** Each dollar counted once per deal, summed over deals. */
+  net_refund_exposure: number
   median_decision_minutes: number
 }

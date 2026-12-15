@@ -6,6 +6,8 @@ export interface KpiCard {
   id: 'scanned' | 'open' | 'high' | 'refund' | 'median'
   label: string
   value: string
+  /** Muted line under the value. */
+  note?: string
   change: StatChange
 }
 
@@ -45,7 +47,13 @@ export function buildKpiCards(summary: Pick<DashboardSummary, 'kpis' | 'previous
     { id: 'scanned', label: 'Deals scanned (30 days)', value: formatCount(k.deals_scanned), change: change(k.deals_scanned, p.deals_scanned, 'percent', 'neutral') },
     { id: 'open', label: 'Open findings', value: formatCount(k.open_findings), change: change(k.open_findings, p.open_findings, 'count', 'down') },
     { id: 'high', label: 'High severity', value: formatCount(k.high_severity_open), change: change(k.high_severity_open, p.high_severity_open, 'count', 'down') },
-    { id: 'refund', label: 'Refund exposure', value: formatMoney(k.refund_exposure), change: change(k.refund_exposure, p.refund_exposure, 'percent', 'down') },
+    {
+      id: 'refund',
+      label: 'Refund exposure (net)',
+      value: formatMoney(k.net_refund_exposure),
+      note: `Upper bound ${formatMoney(k.refund_exposure)}`,
+      change: change(k.net_refund_exposure, p.net_refund_exposure, 'percent', 'down'),
+    },
     {
       id: 'median',
       label: 'Median time to decision',

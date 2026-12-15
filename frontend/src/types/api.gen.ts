@@ -280,12 +280,14 @@ export type CustomerSummary = {
   dealer: PublicDealer
   expires_at: string
   as_of: string | null
+  lang?: "en" | "es"
 }
 
 export type DashboardKpis = {
   open_findings: number
   high_severity_open: number
   refund_exposure: number
+  net_refund_exposure?: number
   median_decision_minutes: number
   deals_scanned: number
 }
@@ -364,6 +366,8 @@ export type DealOut = {
   current_version: number
   risk_score: number
   refund_exposure: number
+  net_refund_exposure?: number
+  exposure_pools?: (ExposurePoolOut)[]
   customer_exposure: number
   open_findings: number
 }
@@ -571,6 +575,14 @@ export type EvidencePackOut = {
   merkle_root: string | null
   findings: number
   events: number
+}
+
+export type ExposurePoolOut = {
+  pool: string
+  label: string
+  amount: number
+  findings: (string)[]
+  counted: boolean
 }
 
 export type FieldChange = {

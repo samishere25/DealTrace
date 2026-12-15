@@ -82,7 +82,8 @@ async def get_overview(ctx: Ctx, range: str = "30d") -> str:
                     "findings_by_type": d.findings_by_type[:8], "exposure_by_rooftop": d.exposure_by_dealer,
                     "top_deals": [{"deal": t.id, "customer": t.customer_display, "status": t.status,
                                    "vehicle": f"{t.vehicle.year} {t.vehicle.make} {t.vehicle.model}",
-                                   "open_findings": t.open_findings, "refund_exposure": t.refund_exposure,
+                                   "open_findings": t.open_findings, "refund_exposure_net": t.net_refund_exposure,
+                                   "refund_exposure_upper_bound": t.refund_exposure,
                                    "risk_score": t.risk_score} for t in d.top_deals]})  # fmt: skip
 
 

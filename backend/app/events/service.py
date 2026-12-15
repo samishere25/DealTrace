@@ -99,6 +99,7 @@ async def deals_out(session: AsyncSession, typed: Sequence[tuple[DealCurrent, De
     events = await repo.events_for(session, ids)
     versions = await repo.versions_for(session, ids)
     refunds = await repo.refund_exposures(session, ids)
+    nets = await repo.net_refund_exposures(session, ids)
     out = []
     for cur, deal in typed:
         ev = events[deal.id]
@@ -107,7 +108,7 @@ async def deals_out(session: AsyncSession, typed: Sequence[tuple[DealCurrent, De
             build_deal(
                 deal_number=deal.deal_number, dealer_id=str(deal.dealer_id), customer_initials=cur.customer_initials,
                 status=cur.status, open_findings=cur.open_findings, priority_score=cur.priority_score,
-                refund_exposure=refunds[deal.id], state=rows[-1].state, events=ev,
+                refund_exposure=refunds[deal.id], net=nets[deal.id], state=rows[-1].state, events=ev,
                 versions=build_versions(rows, {e.seq: e for e in ev}),
             )
         )  # fmt: skip

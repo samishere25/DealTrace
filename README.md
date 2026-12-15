@@ -109,7 +109,8 @@ One seeded deal shows the whole story. Three versions:
 | v2 | $633.15 | GAP ($900) and a service contract ($2,400) added after credit approval, no reason recorded |
 | v3 | $547.26 | Term stretched from 60 to 72 months: a lower payment, but $39,402.96 in total |
 
-DealTrace opens five findings on it (one CARS Act, four policy), with $27,324.88 refund exposure. The pre-sign guard
+DealTrace opens five findings on it (one CARS Act, four policy). Counting each dollar once, the refund exposure is
+$11,402.96; adding every finding up gives the upper bound, $27,324.88 (two findings claim the same finance charge). The pre-sign guard
 shows the same deal would have been stopped before signing. The full click-through is in
 [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
 
@@ -247,7 +248,8 @@ Current state: 536 backend tests and 163 frontend tests pass.
 - `backend/.env` holds every secret and is git-ignored; `backend/.env.example` lists the names with empty values.
 - The browser keeps the access token in memory only; the refresh token is an httpOnly cookie.
 - Row-level security on every tenant table; the assistant uses a read-only database role.
-- The public customer page stores only the SHA-256 of its token and shows initials, never full names.
+- The public customer page stores only the SHA-256 of its token and shows initials, never full names. It is in
+  English and Spanish; staff send it by QR, the phone's own SMS app or WhatsApp (no SMS service, no key).
 
 ## Disclaimer
 

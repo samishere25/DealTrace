@@ -5,6 +5,7 @@ gains those in phase 11, when its types are generated from OpenAPI)."""
 from __future__ import annotations
 
 from datetime import datetime
+from decimal import Decimal
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -170,6 +171,7 @@ class DashboardKpis(BaseModel):
     open_findings: int
     high_severity_open: int
     refund_exposure: MoneyNum
+    net_refund_exposure: MoneyNum = Decimal("0")
     median_decision_minutes: float
     deals_scanned: int
 

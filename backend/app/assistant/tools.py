@@ -63,7 +63,11 @@ async def get_deal(ctx: Ctx) -> str:
     v = d.versions[-1] if d.versions else None
     return compact({"id": d.id, "status": d.status, "customer": d.customer_display, "vehicle": d.vehicle.model_dump(mode="json"),
                     "current_version": d.current_version, "open_findings": d.open_findings,
-                    "refund_exposure": d.refund_exposure, "customer_exposure": d.customer_exposure,
+                    "refund_exposure_upper_bound": d.refund_exposure, "refund_exposure_net": d.net_refund_exposure,
+                    "exposure_pools": [p.model_dump(mode="json") for p in d.exposure_pools],
+                    "exposure_note": "Net counts each dollar once: findings that claim the same money share one pool. "
+                                     "The upper bound adds every open finding's refund.",
+                    "customer_exposure": d.customer_exposure,
                     "latest": v.model_dump(mode="json") if v else None})  # fmt: skip
 
 

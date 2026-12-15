@@ -50,7 +50,7 @@ decides before the lender funds.
 
 ### 2. The hero deal DT-10482 (4 min)
 
-Open **Deals → DT-10482**. Three versions, five open findings, refund exposure $27,324.88, customer exposure $5,418.96.
+Open **Deals → DT-10482**. Three versions, five open findings, refund exposure $11,402.96 net (upper bound $27,324.88; "How it's counted" shows the pools), customer exposure $5,418.96.
 
 | Finding | Lane | What happened |
 |---|---|---|

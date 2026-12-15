@@ -175,6 +175,8 @@ export function toDeal(d: G.DealOut): Deal {
     current_version: d.current_version,
     risk_score: d.risk_score,
     refund_exposure: d.refund_exposure,
+    net_refund_exposure: d.net_refund_exposure ?? d.refund_exposure,
+    exposure_pools: d.exposure_pools ?? [],
     customer_exposure: d.customer_exposure,
     open_findings: d.open_findings,
   }
@@ -347,13 +349,17 @@ export async function markRead(ids?: string[]): Promise<AppNotification[]> {
 /* Dashboard and activity                                              */
 /* ------------------------------------------------------------------ */
 
+function withNet(k: G.DashboardKpis): DashboardSummary['kpis'] {
+  return { ...k, net_refund_exposure: k.net_refund_exposure ?? k.refund_exposure }
+}
+
 export async function dashboardSummary(dealerId = 'all', range: DashboardRange = '30d'): Promise<DashboardSummary> {
   const s = await get<G.DashboardSummary>('/dashboard/summary', { dealer_id: dealerId === 'all' ? undefined : dealerId, range })
   return {
     range: s.range,
     dealer_id: dealerId,
-    kpis: s.kpis,
-    previous: s.previous,
+    kpis: withNet(s.kpis),
+    previous: withNet(s.previous),
     scanned_series: s.scanned_series as DashboardSummary['scanned_series'],
     findings_by_day: s.findings_by_day.map((d) => ({ date: d.date, critical: d.critical ?? 0, high: d.high ?? 0, medium: d.medium ?? 0, low: d.low ?? 0 })),
     findings_by_severity: s.findings_by_severity as DashboardSummary['findings_by_severity'],
@@ -903,8 +909,8 @@ export function revokeCustomerLink(linkId: string): Promise<G.CustomerLinkOut> {
 }
 
 /** The public customer page's data. No sign-in: the token in the link is the only key. */
-export function customerSummary(token: string): Promise<G.CustomerSummary> {
-  return get<G.CustomerSummary>(`/public/customer-links/${encodeURIComponent(token)}`)
+export function customerSummary(token: string, lang: 'en' | 'es' = 'en'): Promise<G.CustomerSummary> {
+  return get<G.CustomerSummary>(`/public/customer-links/${encodeURIComponent(token)}`, { lang })
 }
 
 /* ---------------- Law Time Machine ---------------- */

@@ -362,6 +362,16 @@ def test_customer_link_shows_plain_terms_and_can_be_revoked(api: TestClient, pri
     text_out = public.text.lower()
     for hidden in ("finding", "buy_rate", "markup", "dealer_cost", "priya", "jordan", "fraud"):
         assert hidden not in text_out, hidden
+    assert page["lang"] == "en"
+    es = api.get(f"/api/v1/public/customer-links/{token}", params={"lang": "es"}).json()
+    assert es["lang"] == "es" and es["monthly_payment"] == page["monthly_payment"]
+    assert {a["name"] for a in es["add_ons"]} == {"GAP (cobertura de deuda)", "Contrato de servicio"}
+    assert all(a["note"].startswith("Opcional") for a in es["add_ons"])
+    assert (
+        "Código Civil 1784.43" in es["three_day_notice"]["text"]
+        and "cortesía" in es["three_day_notice"]["text"]
+    )
+    assert api.get(f"/api/v1/public/customer-links/{token}", params={"lang": "fr"}).status_code == 422
     listed = api.get("/api/v1/deals/DT-10482/customer-links", headers=priya).json()
     assert any(x["id"] == link["id"] for x in listed) and all("url" not in x for x in listed)
     revoked = api.post(f"/api/v1/customer-links/{link['id']}/revoke", headers=priya)

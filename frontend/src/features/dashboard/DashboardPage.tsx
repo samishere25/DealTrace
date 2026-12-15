@@ -51,6 +51,7 @@ export function DashboardPage() {
                 key={card.id}
                 label={card.label}
                 value={card.value}
+                note={card.note}
                 change={card.change}
                 icon={KPI_ICONS[card.id]}
                 tone={card.id === 'high' || card.id === 'refund' ? 'attention' : 'default'}

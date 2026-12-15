@@ -4,10 +4,10 @@ GET /public/customer-links/{token} (no sign-in) behind the /t/{token} page."""
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Path
+from fastapi import APIRouter, Depends, Path, Query
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -86,6 +86,7 @@ class CustomerSummary(BaseModel):
     dealer: PublicDealer
     expires_at: str
     as_of: str | None
+    lang: Literal["en", "es"] = "en"
 
 
 def _can_share(user: CurrentUser, deal: Deal) -> None:
@@ -156,7 +157,10 @@ async def revoke_link(link_id: UUID, user: Reader, db: TenantDb) -> CustomerLink
     response_model=CustomerSummary,
     responses={404: {"model": ErrorResponse}},
 )
-async def public_summary(token: Annotated[str, Path(min_length=16, max_length=64)]) -> CustomerSummary:
+async def public_summary(
+    token: Annotated[str, Path(min_length=16, max_length=64)],
+    lang: Annotated[Literal["en", "es"], Query(description="Page language: en or es (Spanish)")] = "en",
+) -> CustomerSummary:
     """No sign-in. An unknown, expired or revoked token answers 404 with the same message, so tokens cannot be probed."""
     async with tenant_session(None, "owner") as owner:
         link = (
@@ -170,7 +174,7 @@ async def public_summary(token: Annotated[str, Path(min_length=16, max_length=64
     async with tenant_session(link.dealer_group_id) as db:
 
         def run(s: Session) -> None:
-            out["summary"] = service.summary(s, link)
+            out["summary"] = service.summary(s, link, lang)
 
         await db.run_sync(run)
     return CustomerSummary.model_validate(out["summary"])

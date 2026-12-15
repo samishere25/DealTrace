@@ -29,6 +29,7 @@ from app.events.service import deals_out
 from app.review import findings as lifecycle
 from app.review import schemas as s
 from app.review import scoring
+from app.review.exposure import Claim, net_exposure
 from app.review.models import Finding, FindingReview, Notification
 from app.review.views import (
     DECISION_TO_ACTION,
@@ -339,16 +340,28 @@ def _day(at: datetime) -> date:
 
 
 def _kpis(
-    findings: Sequence[Finding], reviews: dict[UUID, datetime], scanned: int, start: datetime, end: datetime
+    findings: Sequence[Finding],
+    reviews: dict[UUID, datetime],
+    scanned: int,
+    start: datetime,
+    end: datetime,
+    paths: dict[UUID, str | None] | None = None,
 ) -> s.DashboardKpis:
     """Open counts as of `end`; decision times for findings decided in [start, end)."""
     live = [f for f in findings if f.created_at < end and (f.resolved_at is None or f.resolved_at >= end)
             and f.status not in ("auto_resolved",)]  # fmt: skip
     minutes = [(reviews[f.id] - f.created_at).total_seconds() / 60 for f in findings
                if f.id in reviews and start <= reviews[f.id] < end]  # fmt: skip
+    # Net: per deal, findings on the same dollars counted once (app/review/exposure.py), then summed across deals.
+    per_deal: dict[UUID, list[Claim]] = defaultdict(list)
+    for f in live:
+        per_deal[f.deal_id].append(
+            Claim(f.public_id, (paths or {}).get(f.rule_version_id), f.exposure_usd or Decimal("0"))
+        )
     return s.DashboardKpis(
         open_findings=len(live), high_severity_open=sum(1 for f in live if f.severity in ("high", "critical")),
         refund_exposure=sum((f.exposure_usd or Decimal("0") for f in live), Decimal("0")),
+        net_refund_exposure=sum((net_exposure(c).net for c in per_deal.values()), Decimal("0")),
         median_decision_minutes=round(statistics.median(minutes), 1) if minutes else 0.0, deals_scanned=scanned,
     )  # fmt: skip
 
@@ -372,6 +385,14 @@ async def dashboard(
     findings = (
         (await session.execute(select(Finding).where(Finding.deal_id.in_(list(deals))))).scalars().all()
     )
+    # Where each rule version's dollars come from, for the net exposure (one row per rule version).
+    version_ids = list({f.rule_version_id for f in findings})
+    path_rows = await session.execute(
+        select(RuleVersion.id, RuleVersion.definition["exposure"]["path"].astext).where(
+            RuleVersion.id.in_(version_ids)
+        )
+    )
+    paths: dict[UUID, str | None] = {rid: path for rid, path in path_rows.tuples()}
     first_review: dict[UUID, datetime] = {}
     for fid, at in (await session.execute(select(FindingReview.finding_id, func.min(FindingReview.created_at))
                                           .group_by(FindingReview.finding_id))).tuples():  # fmt: skip
@@ -410,8 +431,8 @@ async def dashboard(
         range=range_,
         dealer_id=str(dealer_id) if dealer_id else "all",
         as_of=as_of.isoformat(),
-        kpis=_kpis(findings, first_review, scanned(start, end), start, end),
-        previous=_kpis(findings, first_review, scanned(prev_start, start), prev_start, start),
+        kpis=_kpis(findings, first_review, scanned(start, end), start, end, paths),
+        previous=_kpis(findings, first_review, scanned(prev_start, start), prev_start, start, paths),
         scanned_series=[
             {"date": d.isoformat(), "scanned": len(activity.get(d, set()))} for d in sorted(by_day)
         ],
