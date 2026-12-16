@@ -1,3 +1,4 @@
+import { allPages } from '@/lib/allPages'
 import { FINDING_TYPE_LABELS } from '@/lib/catalog'
 import { downloadCsv, toCsv, type CsvColumn } from '@/lib/csv'
 import { api } from '@/lib/api'
@@ -31,7 +32,8 @@ export async function exportFindingsCsv(options: {
   /** Export only these finding ids. */
   ids?: ReadonlySet<string>
 }): Promise<{ count: number; filename: string }> {
-  const result = await api.listFindings(options.filters, options.sort, 1, 1000)
+  // The API pages at 200 rows; an export takes every page.
+  const result = await allPages((page, size) => api.listFindings(options.filters, options.sort, page, size))
   const rows = options.ids ? result.items.filter((f) => options.ids?.has(f.id)) : result.items
   const filename = `dealtrace-findings-${pacificDate(new Date().toISOString())}.csv`
   downloadCsv(filename, toCsv(rows, columns(options.users)))

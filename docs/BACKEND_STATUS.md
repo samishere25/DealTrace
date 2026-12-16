@@ -121,7 +121,7 @@ is the gate working: a reviewer fixes the card or its tests before review.
 - Run RegWatch (2026-12-16): a button in the Regulatory inbox (POST /regwatch/demo-run) sends the next tracked law
   section with no AI draft (app/regwatch/demo_run.py) through the real drafting pipeline; the card under the header
   shows each step and the outcome (waiting for a reviewer, or closed by the checks with the reason).
-- Checks (2026-12-16): backend 562 passed (ruff, mypy, unit and integration), frontend 188 passed plus build; the audit log and all
+- Checks (2026-12-16): backend 562 passed (ruff, mypy, unit and integration), frontend 191 passed plus build; the audit log and all
   2,050 deal chains verify; the tamper demo breaks seq 5 and restores it.
 
 Open:
