@@ -925,7 +925,7 @@ export function revokeCustomerLink(linkId: string): Promise<G.CustomerLinkOut> {
 }
 
 /** The public customer page's data. No sign-in: the token in the link is the only key. */
-export function customerSummary(token: string, lang: 'en' | 'es' = 'en'): Promise<G.CustomerSummary> {
+export function customerSummary(token: string, lang: NonNullable<G.CustomerSummary['lang']> = 'en'): Promise<G.CustomerSummary> {
   return get<G.CustomerSummary>(`/public/customer-links/${encodeURIComponent(token)}`, { lang })
 }
 

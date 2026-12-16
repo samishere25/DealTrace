@@ -192,6 +192,23 @@ def test_qr_is_an_svg_and_tokens_are_hashed() -> None:
     assert customer.token_sha("x") == "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
 
 
+def test_every_page_language_has_every_server_text() -> None:
+    from app.customer.texts import LANGS, PRODUCT_NAMES, TEXT
+
+    assert set(TEXT) == set(LANGS) and set(PRODUCT_NAMES) == set(LANGS) - {"en"}
+    for lang in LANGS:
+        assert set(TEXT[lang]) == set(TEXT["en"]), lang
+        assert "{limit}" in TEXT[lang]["not_applies"] and "{why}" in TEXT[lang]["not_applies"], lang
+        assert "{limit}" in TEXT[lang]["limit"], lang
+        assert "3-Day Right to Cancel" in TEXT[lang]["applies"], lang  # the form keeps its English name
+        if lang != "en":
+            assert set(PRODUCT_NAMES[lang]) == set(customer.PRODUCT_NAMES), lang
+            assert TEXT[lang]["applies"] != TEXT["en"]["applies"], lang
+    assert customer.product_name("VSC", "hi") == "सर्विस कॉन्ट्रैक्ट"
+    assert customer.product_name("UNKNOWN", "ko") == "UNKNOWN"
+    assert set(customer.qr_svgs("http://x/t/abc")) == set(LANGS)
+
+
 def test_link_status() -> None:
     now = datetime(2026, 12, 4, tzinfo=UTC)
     link = CustomerLink(id=uuid4(), dealer_group_id=uuid4(), deal_id=uuid4(), token_sha256="0" * 64, created_by=uuid4(),

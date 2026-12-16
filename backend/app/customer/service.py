@@ -1,5 +1,5 @@
 """Customer QR links: a random token (30 days, revocable) that opens a public, read-only page about the deal in plain
-English. The page shows only what the buyer already signs for: the vehicle, each add-on as optional, the cash price,
+words, in the buyer's language (texts.py). The page shows only what the buyer already signs for: the vehicle, each add-on as optional, the cash price,
 APR, term, monthly payment, total of payments, the 3-day cancellation notice and how to reach the dealer. It never
 shows findings, the buy rate, markup, staff notes or anyone's full name. Only the token's SHA-256 is stored."""
 
@@ -9,13 +9,11 @@ import hashlib
 import secrets
 from datetime import datetime, timedelta
 from decimal import Decimal
-from typing import Any, Literal
+from typing import Any
 from uuid import UUID
 
 from pydantic import ValidationError
-from reportlab.graphics import renderSVG
 from reportlab.graphics.barcode.qr import QrCodeWidget
-from reportlab.graphics.shapes import Drawing
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -24,6 +22,8 @@ from app.core import clock
 from app.core.config import get_settings
 from app.core.db import new_id
 from app.customer.models import CustomerLink
+from app.customer.texts import LANGS, TEXT, Lang
+from app.customer.texts import PRODUCT_NAMES as PRODUCT_NAMES_BY_LANG
 from app.events.models import Deal, DealCurrent, DealVersion
 from app.events.schemas import PRODUCT_NAMES
 from app.rules import card_schema as cs
@@ -32,53 +32,12 @@ from app.tenancy.models import Dealer
 
 LINK_DAYS = 30
 THREE_DAY_RULE = "CA.CARS.THREE_DAY_CANCEL_NOTICE"
-OPTIONAL = "Optional – not required"  # noqa: RUF001  (en dash, as the spec writes it)
-Lang = Literal["en", "es"]
-# The page is offered in English and Spanish. Only the words the server writes are here; the page's own labels are in
-# the frontend. The Spanish legal text is a courtesy translation and says so: the signed contract is what counts.
-TEXT: dict[str, dict[str, str]] = {
-    "en": {
-        "optional": OPTIONAL,
-        "applies": (
-            "California gives you 3 days to cancel this used-vehicle purchase (Civil Code 1784.43). The dealer must "
-            "give you a separate form called “3-Day Right to Cancel Used Car Purchase or Lease”. Ask for it before "
-            "you sign, and keep it."
-        ),
-        "not_applies": (
-            "California's 3-day right to cancel (Civil Code 1784.43) covers used vehicles{limit}. {why}, so it does "
-            "not apply here. Read every page before you sign; you can take the documents home to read first."
-        ),
-        "limit": " sold for ${limit} or less",
-        "new": "This vehicle is new",
-        "not_covered": "This purchase is not covered",
-    },
-    "es": {
-        "optional": "Opcional – no es obligatorio",  # noqa: RUF001
-        "applies": (
-            "California le da 3 días para cancelar esta compra de un vehículo usado (Código Civil 1784.43). El "
-            "concesionario debe darle un formulario aparte llamado “3-Day Right to Cancel Used Car Purchase or "
-            "Lease” (derecho a cancelar en 3 días). Pídalo antes de firmar y guárdelo. Traducción de cortesía: el "
-            "contrato firmado es el que cuenta."
-        ),
-        "not_applies": (
-            "El derecho de California a cancelar en 3 días (Código Civil 1784.43) cubre vehículos usados{limit}. "
-            "{why}, así que no aplica aquí. Lea cada página antes de firmar; puede llevarse los documentos a casa para "
-            "leerlos primero. Traducción de cortesía: el contrato firmado es el que cuenta."
-        ),
-        "limit": " vendidos por ${limit} o menos",
-        "new": "Este vehículo es nuevo",
-        "not_covered": "Esta compra no está cubierta",
-    },
-}
-PRODUCT_NAMES_ES: dict[str, str] = {
-    "GAP": "GAP (cobertura de deuda)", "VSC": "Contrato de servicio", "TIRE_WHEEL": "Protección de llantas y rines",
-    "APPEARANCE": "Protección de pintura y tapicería", "MAINTENANCE": "Mantenimiento prepagado",
-    "THEFT": "Disuasivo contra robo",
-}  # fmt: skip
+# The page's languages and the words the server writes in each are in texts.py.
+OPTIONAL = TEXT["en"]["optional"]
 
 
 def product_name(product_type: str, lang: Lang = "en") -> str:
-    names = PRODUCT_NAMES_ES if lang == "es" else PRODUCT_NAMES
+    names = PRODUCT_NAMES_BY_LANG.get(lang, PRODUCT_NAMES)
     return names.get(product_type, PRODUCT_NAMES.get(product_type, product_type))
 
 
@@ -91,13 +50,34 @@ def link_url(token: str, base_url: str | None = None) -> str:
 
 
 def qr_svg(text: str, size: int = 220) -> str:
-    """An SVG QR code (reportlab's own QR widget, so no extra library)."""
+    """An SVG QR code: reportlab's own QR encoder (no extra library), drawn as one path so it stays a few KB."""
     widget = QrCodeWidget(text, barLevel="M")
-    x0, y0, x1, y1 = widget.getBounds()
-    w, h = x1 - x0, y1 - y0
-    drawing = Drawing(size, size, transform=[size / w, 0, 0, size / h, -x0 * size / w, -y0 * size / h])
-    drawing.add(widget)
-    return str(renderSVG.drawToString(drawing))
+    widget.getBounds()  # runs the encoder
+    qr = widget.qr
+    n, quiet = qr.getModuleCount(), 4
+    runs: list[str] = []
+    for r in range(n):
+        c = 0
+        while c < n:
+            if not qr.isDark(r, c):
+                c += 1
+                continue
+            start = c
+            while c < n and qr.isDark(r, c):
+                c += 1
+            runs.append(f"M{start + quiet} {r + quiet}h{c - start}v1h-{c - start}z")
+    side = n + 2 * quiet
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" viewBox="0 0 {side} {side}" '
+        f'shape-rendering="crispEdges"><rect width="{side}" height="{side}" fill="#fff"/>'
+        f'<path fill="#000" d="{"".join(runs)}"/></svg>'
+    )
+
+
+def qr_svgs(url: str) -> dict[str, str]:
+    """One QR code per page language; English is the bare link, so the page follows the phone's language."""
+    return {lang: qr_svg(url if lang == "en" else f"{url}?lang={lang}") for lang in LANGS}
 
 
 def create(session: Session, deal: Deal, user_id: UUID) -> tuple[CustomerLink, str]:
@@ -152,7 +132,7 @@ def _three_day(
 
 
 def summary(session: Session, link: CustomerLink, lang: Lang = "en") -> dict[str, Any]:
-    """What the public page shows, in English or Spanish. The session has the link's dealer group set (RLS)."""
+    """What the public page shows, in the language asked for. The session has the link's dealer group set (RLS)."""
     deal = session.get(Deal, link.deal_id)
     current = session.get(DealCurrent, link.deal_id)
     if deal is None or current is None:

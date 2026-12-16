@@ -248,8 +248,8 @@ Current state: 536 backend tests and 163 frontend tests pass.
 - `backend/.env` holds every secret and is git-ignored; `backend/.env.example` lists the names with empty values.
 - The browser keeps the access token in memory only; the refresh token is an httpOnly cookie.
 - Row-level security on every tenant table; the assistant uses a read-only database role.
-- The public customer page stores only the SHA-256 of its token and shows initials, never full names. It is in
-  English and Spanish; staff send it by QR, the phone's own SMS app or WhatsApp (no SMS service, no key).
+- The public customer page stores only the SHA-256 of its token and shows initials, never full names. It comes in
+  eight languages (English, Spanish, Chinese, Vietnamese, Korean, Tagalog, Hindi, Punjabi); staff send it by QR, the phone's own SMS app or WhatsApp (no SMS service, no key).
 
 ## Disclaimer
 

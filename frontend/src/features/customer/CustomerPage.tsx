@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { CalendarClock, Car, CircleAlert, Info, Phone, RotateCw } from 'lucide-react'
+import { CalendarClock, Car, ChevronDown, CircleAlert, Globe, Info, Phone, RotateCw } from 'lucide-react'
 import { useEffect } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 
@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatDateIn, LANGS, pickLang, TEXT, type Lang } from '@/features/customer/i18n'
 import { ApiError, api } from '@/lib/api'
-import { cn } from '@/lib/utils'
 import { formatMoney } from '@/lib/format'
 
 function Row({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
@@ -20,29 +19,29 @@ function Row({ label, value, strong = false }: { label: string; value: string; s
   )
 }
 
-function LangSwitch({ lang, onChange, label }: { lang: Lang; onChange: (l: Lang) => void; label: string }) {
+/** A native select: on a phone it opens the phone's own picker, which is easiest to use with a thumb. */
+function LangSelect({ lang, onChange, label }: { lang: Lang; onChange: (l: Lang) => void; label: string }) {
   return (
-    <div role="group" aria-label={label} className="flex rounded-md border bg-card p-0.5 text-xs">
-      {LANGS.map((l) => (
-        <button
-          key={l.value}
-          type="button"
-          lang={l.value}
-          aria-pressed={lang === l.value}
-          onClick={() => onChange(l.value)}
-          className={cn(
-            'rounded px-2 py-1 font-medium outline-none focus-visible:ring-2 focus-visible:ring-brand',
-            lang === l.value ? 'bg-brand text-white' : 'text-text-muted hover:text-text',
-          )}
-        >
-          {l.label}
-        </button>
-      ))}
-    </div>
+    <label className="relative flex items-center rounded-md border bg-card text-sm focus-within:ring-2 focus-within:ring-brand">
+      <Globe className="pointer-events-none absolute left-2 size-4 text-text-muted" aria-hidden="true" />
+      <span className="sr-only">{label}</span>
+      <select
+        value={lang}
+        onChange={(e) => onChange(e.target.value as Lang)}
+        className="h-9 appearance-none bg-transparent py-1 pr-7 pl-8 font-medium text-text outline-none"
+      >
+        {LANGS.map((l) => (
+          <option key={l.value} value={l.value} lang={l.value}>
+            {l.label}
+          </option>
+        ))}
+      </select>
+      <ChevronDown className="pointer-events-none absolute right-2 size-4 text-text-muted" aria-hidden="true" />
+    </label>
   )
 }
 
-/** /t/:token: the customer's own page, no sign-in. Plain English or Spanish, large type, one column for a phone. */
+/** /t/:token: the customer's own page, no sign-in. Plain words in the buyer's language, large type, one column for a phone. */
 export function CustomerPage() {
   const { token = '' } = useParams()
   const [params, setParams] = useSearchParams()
@@ -66,7 +65,7 @@ export function CustomerPage() {
     <main className="mx-auto min-h-dvh max-w-md bg-background px-4 py-6 text-text" lang={lang}>
       <header className="mb-5 flex items-center justify-between gap-3">
         <Wordmark />
-        <LangSwitch lang={lang} onChange={setLang} label={t.language} />
+        <LangSelect lang={lang} onChange={setLang} label={t.language} />
       </header>
 
       {q.isPending ? (

@@ -376,6 +376,12 @@ def test_customer_link_shows_plain_terms_and_can_be_revoked(api: TestClient, pri
         "Código Civil 1784.43" in es["three_day_notice"]["text"]
         and "cortesía" in es["three_day_notice"]["text"]
     )
+    hi = api.get(f"/api/v1/public/customer-links/{token}", params={"lang": "hi"}).json()
+    assert hi["lang"] == "hi" and hi["total_of_payments"] == page["total_of_payments"]
+    assert {a["name"] for a in hi["add_ons"]} == {"GAP (लोन अंतर कवर)", "सर्विस कॉन्ट्रैक्ट"}
+    assert "सिविल कोड 1784.43" in hi["three_day_notice"]["text"]
+    assert set(link["qr_svgs"]) == {"en", "es", "zh", "vi", "ko", "tl", "hi", "pa"}
+    assert link["qr_svgs"]["en"] == link["qr_svg"] and len(link["qr_svg"]) < 20_000
     assert api.get(f"/api/v1/public/customer-links/{token}", params={"lang": "fr"}).status_code == 422
     listed = api.get("/api/v1/deals/DT-10482/customer-links", headers=priya).json()
     assert any(x["id"] == link["id"] for x in listed) and all("url" not in x for x in listed)
@@ -390,7 +396,9 @@ def test_customer_link_shows_plain_terms_and_can_be_revoked(api: TestClient, pri
         "/api/v1/deals/DT-10482/customer-links", headers=priya, json={"base_url": "http://192.168.1.17:5173"}
     )
     assert lan.status_code == 201, lan.text
-    assert lan.json()["url"].startswith("http://192.168.1.17:5173/t/") and "<svg" in lan.json()["qr_svg_es"]
+    assert (
+        lan.json()["url"].startswith("http://192.168.1.17:5173/t/") and "<svg" in lan.json()["qr_svgs"]["es"]
+    )
     bad = api.post(
         "/api/v1/deals/DT-10482/customer-links", headers=priya, json={"base_url": "javascript:alert(1)"}
     )

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Copy, LoaderCircle, Laptop, MessageCircle, MessageSquareText, QrCode, Ban } from 'lucide-react'
+import { Copy, Globe, LoaderCircle, Laptop, MessageCircle, MessageSquareText, QrCode, Ban } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
@@ -8,6 +8,7 @@ import { ErrorState } from '@/components/common/ErrorState'
 import { NoPermissionNote } from '@/components/common/NoPermissionNote'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { LANGS, linkWithLang, smsHref, whatsAppHref, type Lang } from '@/features/customer/i18n'
 import { onThisComputer, phoneBaseUrl } from '@/features/customer/links'
@@ -35,6 +36,17 @@ async function copy(text: string) {
   } catch {
     toast.error('Could not copy to the clipboard')
   }
+}
+
+const SHOWN = 3
+
+/** Active links first, each group newest first. */
+function sortedLinks<T extends { status: string; created_at: string }>(links: readonly T[]): T[] {
+  return [...links].sort((a, b) => Number(b.status === 'active') - Number(a.status === 'active') || b.created_at.localeCompare(a.created_at))
+}
+
+function countActive(links: readonly { status: string }[]): number {
+  return links.filter((l) => l.status === 'active').length
 }
 
 /** The SVG comes from our own API (reportlab's QR widget); it is shown as an image, never inserted as markup. */
@@ -68,6 +80,8 @@ export function CustomerQrDialog({ dealId, open, onOpenChange }: Props) {
   const fresh: G.NewCustomerLink | undefined = create.data
   // The language the customer reads: the QR code, the sent link and the laptop view all carry it.
   const [lang, setLang] = useState<Lang>('en')
+  // Newest first, active before the rest; only the first few unless the reviewer asks for all.
+  const [showAll, setShowAll] = useState(false)
   const shared = fresh ? linkWithLang(fresh.url, lang) : ''
   return (
     <Dialog
@@ -77,39 +91,39 @@ export function CustomerQrDialog({ dealId, open, onOpenChange }: Props) {
         if (!o) create.reset()
       }}
     >
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <QrCode className="size-4 text-brand" aria-hidden="true" />
             Customer QR · {dealId}
           </DialogTitle>
           <DialogDescription>
-            The customer scans this to read the deal in plain English or Spanish on their phone: vehicle, each add-on marked optional, cash price, APR, term, monthly payment,
+            The customer scans this to read the deal on their phone in their own language (English, Spanish, Chinese, Vietnamese, Korean, Tagalog, Hindi or Punjabi): vehicle, each add-on marked optional, cash price, APR, term, monthly payment,
             total of payments and the 3-day notice. No findings, buy rate, markup, staff notes or full names.
           </DialogDescription>
         </DialogHeader>
 
         {fresh ? (
           <div className="flex flex-col items-center gap-3 rounded-md border bg-surface p-4">
-            <img src={qrDataUrl(lang === 'es' ? fresh.qr_svg_es : fresh.qr_svg)} alt={`QR code for the customer page of ${dealId}`} className="size-48 rounded bg-white p-2" />
-            <div role="group" aria-label="Customer's language" className="flex items-center gap-2 text-xs">
-              <span className="text-text-muted">Customer's language</span>
-              <div className="flex rounded-md border bg-card p-0.5">
-                {LANGS.map((l) => (
-                  <button
-                    key={l.value}
-                    type="button"
-                    aria-pressed={lang === l.value}
-                    onClick={() => setLang(l.value)}
-                    className={cn(
-                      'rounded px-2 py-1 font-medium outline-none focus-visible:ring-2 focus-visible:ring-brand',
-                      lang === l.value ? 'bg-brand text-white' : 'text-text-muted hover:text-text',
-                    )}
-                  >
-                    {l.label}
-                  </button>
-                ))}
-              </div>
+            <img src={qrDataUrl(fresh.qr_svgs[lang] ?? fresh.qr_svg)} alt={`QR code for the customer page of ${dealId}`} className="size-48 rounded bg-white p-2" />
+            <div className="flex items-center gap-2 text-xs">
+              <label htmlFor={`qr-lang-${dealId}`} className="text-text-muted">
+                Customer's language
+              </label>
+              <Select value={lang} onValueChange={(v) => setLang(v as Lang)}>
+                <SelectTrigger id={`qr-lang-${dealId}`} size="sm" className="w-48">
+                  <Globe className="text-text-muted" aria-hidden="true" />
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {LANGS.map((l) => (
+                    <SelectItem key={l.value} value={l.value}>
+                      <span lang={l.value}>{l.label}</span>
+                      {l.label !== l.english && <span className="text-text-muted">· {l.english}</span>}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <p className="max-w-full font-mono text-xs leading-4 break-all text-text">{shared}</p>
             <div className="flex flex-wrap justify-center gap-2">
@@ -164,8 +178,9 @@ export function CustomerQrDialog({ dealId, open, onOpenChange }: Props) {
           ) : links.data.length === 0 ? (
             <p className="rounded-md border border-dashed px-3 py-3 text-center text-xs text-text-muted">No customer link yet.</p>
           ) : (
+            <>
             <ul className="divide-y rounded-md border">
-              {links.data.map((l) => (
+              {(showAll ? sortedLinks(links.data) : sortedLinks(links.data).slice(0, SHOWN)).map((l) => (
                 <li key={l.id} className="flex items-center gap-3 px-3 py-2">
                   <span className={cn('inline-flex h-5 items-center rounded px-1.5 text-[11px] font-medium capitalize', STATUS_STYLE[l.status] ?? 'bg-muted')}>
                     {l.status}
@@ -182,6 +197,12 @@ export function CustomerQrDialog({ dealId, open, onOpenChange }: Props) {
                 </li>
               ))}
             </ul>
+            {links.data.length > SHOWN && (
+              <Button variant="ghost" size="sm" className="self-start" onClick={() => setShowAll((v) => !v)}>
+                {showAll ? 'Show fewer' : `Show all ${links.data.length} links (${countActive(links.data)} active)`}
+              </Button>
+            )}
+            </>
           )}
         </section>
       </DialogContent>

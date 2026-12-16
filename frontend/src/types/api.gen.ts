@@ -280,7 +280,7 @@ export type CustomerSummary = {
   dealer: PublicDealer
   expires_at: string
   as_of: string | null
-  lang?: "en" | "es"
+  lang?: "en" | "es" | "zh" | "vi" | "ko" | "tl" | "hi" | "pa"
 }
 
 export type DashboardKpis = {
@@ -936,7 +936,7 @@ export type NewCustomerLink = {
   revoked_at: string | null
   url: string
   qr_svg: string
-  qr_svg_es: string
+  qr_svgs: Record<string, string>
 }
 
 export type NewCustomerLinkIn = {

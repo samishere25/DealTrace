@@ -117,7 +117,13 @@ is the gate working: a reviewer fixes the card or its tests before review.
   others can reach.
 - Customer QR (2026-12-16): the web app sends its own Wi-Fi address when it creates a link (vite.config.ts finds it
   when the dev server runs with --host), so the QR keeps working when the router hands out a new address; the QR
-  follows the chosen language (qr_svg_es), and "Open on this laptop" opens the same page locally.
+  follows the chosen language (qr_svgs), and "Open on this laptop" opens the same page locally.
+- Customer page in eight languages (2026-12-16): English, Spanish, Chinese, Vietnamese, Korean, Tagalog (the five
+  California's Civil Code 1632 names for translated consumer contracts), Hindi and Punjabi. Server texts are in
+  app/customer/texts.py, page texts in frontend features/customer/i18n.ts; every translated legal line carries a
+  courtesy-translation note. The page and the QR dialog use a language dropdown; the QR dialog gets one QR per language
+  (qr_svgs), each drawn as a single SVG path (about 5 KB instead of 79 KB). Any other ?lang= is 422. The translations
+  should be checked by a native speaker before real customers see them.
 - Run RegWatch (2026-12-16): a button in the Regulatory inbox (POST /regwatch/demo-run) sends the next tracked law
   section with no AI draft (app/regwatch/demo_run.py) through the real drafting pipeline; the card under the header
   shows each step and the outcome (waiting for a reviewer, or closed by the checks with the reason).

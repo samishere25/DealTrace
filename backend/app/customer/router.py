@@ -4,7 +4,7 @@ GET /public/customer-links/{token} (no sign-in) behind the /t/{token} page."""
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Path, Query
@@ -20,6 +20,7 @@ from app.core.db import tenant_session
 from app.core.errors import ErrorResponse, Forbidden, NotFound
 from app.customer import service
 from app.customer.models import CustomerLink
+from app.customer.texts import Lang
 from app.events.models import Deal
 from app.events.service import visible_deal
 
@@ -42,7 +43,9 @@ class CustomerLinkOut(BaseModel):
 class NewCustomerLink(CustomerLinkOut):
     url: str
     qr_svg: str = Field(description="QR code of url (the page opens in the phone's language)")
-    qr_svg_es: str = Field(description="QR code of url with ?lang=es (the page opens in Spanish)")
+    qr_svgs: dict[str, str] = Field(
+        description="QR code per page language (en, es, zh, vi, ko, tl, hi, pa); en is the bare url"
+    )
 
 
 class NewCustomerLinkIn(BaseModel):
@@ -95,7 +98,7 @@ class CustomerSummary(BaseModel):
     dealer: PublicDealer
     expires_at: str
     as_of: str | None
-    lang: Literal["en", "es"] = "en"
+    lang: Lang = "en"
 
 
 def _can_share(user: CurrentUser, deal: Deal) -> None:
@@ -135,8 +138,8 @@ async def create_link(
     await db.run_sync(run)
     base = (await _outs(db, deal.deal_number, [out["link"]]))[0]
     url = service.link_url(out["token"], body.base_url if body else None)
-    return NewCustomerLink(**base.model_dump(), url=url, qr_svg=service.qr_svg(url),
-                           qr_svg_es=service.qr_svg(f"{url}?lang=es"))  # fmt: skip
+    qrs = service.qr_svgs(url)
+    return NewCustomerLink(**base.model_dump(), url=url, qr_svg=qrs["en"], qr_svgs=qrs)
 
 
 @router.get("/deals/{deal_id}/customer-links", response_model=list[CustomerLinkOut], responses=RESP)
@@ -171,7 +174,7 @@ async def revoke_link(link_id: UUID, user: Reader, db: TenantDb) -> CustomerLink
 )
 async def public_summary(
     token: Annotated[str, Path(min_length=16, max_length=64)],
-    lang: Annotated[Literal["en", "es"], Query(description="Page language: en or es (Spanish)")] = "en",
+    lang: Annotated[Lang, Query(description="Page language: en, es, zh, vi, ko, tl, hi or pa")] = "en",
 ) -> CustomerSummary:
     """No sign-in. An unknown, expired or revoked token answers 404 with the same message, so tokens cannot be probed."""
     async with tenant_session(None, "owner") as owner:
