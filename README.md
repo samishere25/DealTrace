@@ -207,7 +207,7 @@ The password is `DEMO_PASSWORD` in `backend/.env`.
 | `compliance@harborline.example` | Priya Shah | Compliance officer: decides findings, reviews rule versions |
 | `fimanager@harborline.example` | Jordan Lee | F&I manager (San Jose only): pre-sign check, customer QR |
 | `auditor@harborline.example` | Marcus Reed | Internal auditor: reads everything, verifies the audit log |
-| `legal@harborline.example` | Dana Brooks | Legal reviewer: regulatory inbox, rule versions, legal status |
+| `legal@harborline.example` | Dana Brooks | Legal reviewer: regulatory inbox, rule versions, law status (Law sources), legal notes on escalated findings |
 | `admin@harborline.example` | Alex Morgan | Admin: synthetic jobs, benchmark, demo reset |
 
 ### Language model and offline demos

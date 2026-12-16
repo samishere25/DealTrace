@@ -26,7 +26,7 @@ from app.core.errors import Forbidden, InvalidTransition, ValidationFailed
 from app.regwatch.replay import load_seed
 from app.review.models import FINDING_LABEL, POLICY_FINDING_LABEL, Finding, Notification
 from app.review.pipeline import evaluate_deal
-from app.review.schemas import DecisionIn
+from app.review.schemas import DecisionIn, LegalNoteIn
 from app.rules import versioning
 from app.rules.load_gold import load
 from app.rules.models import RuleVersion
@@ -232,6 +232,30 @@ def test_escalation_goes_to_a_named_reviewer(world: dict[str, Any], engines: Eng
             legal,
             "Legal",
         )
+
+    legal_note = "The warning was shown after signing; this needs the remedy under 1784.43."
+
+    async def legal_review() -> None:
+        from app.core.db import tenant_session
+        from app.review import service
+
+        officer = _user(world, "officer", "compliance_officer")
+        reviewer = _user(world, "legal", "legal_reviewer")
+        async with tenant_session(world["group"]) as s:
+            with pytest.raises(Forbidden):
+                await service.add_legal_note(s, officer, warning.public_id, LegalNoteIn(note=legal_note))
+        async with tenant_session(world["group"]) as s:
+            out = await service.add_legal_note(s, reviewer, warning.public_id, LegalNoteIn(note=legal_note))
+            assert out.finding.backend_status == "escalated" and out.decision.action == "legal_note"
+            assert out.audit_event.action == "Legal note added"
+        async with tenant_session(world["group"]) as s:
+            detail = await service.get_finding(s, officer, warning.public_id)
+            assert [(d.decision, d.note) for d in detail.decisions][-1] == ("legal_note", legal_note)
+
+    asyncio.run(legal_review())
+    with Session(engines("owner")) as s:
+        back = s.execute(select(Notification).where(Notification.user_id == world["officer"])).scalars().all()
+        assert any(n.link == f"/findings/{warning.public_id}" and legal_note in (n.body or "") for n in back)
 
 
 def test_every_assistant_tool_runs_on_the_read_only_role(world: dict[str, Any]) -> None:

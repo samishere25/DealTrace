@@ -431,6 +431,14 @@ export async function saveDecision(input: SaveDecisionInput): Promise<SaveDecisi
   return { finding: toFinding(r.finding), decision: toDecision(r.decision), audit_event: r.audit_event }
 }
 
+/** A legal reviewer's note on an escalated finding: never changes its status; logged in the audit chain. */
+export async function addLegalNote(findingId: string, note: string): Promise<SaveDecisionResult> {
+  const text = note.trim()
+  if (!text) throw new ApiError({ code: 'VALIDATION', message: 'Write the legal note first.', status: 422 })
+  const r = await post<G.SaveDecisionResult>(`/findings/${encodeURIComponent(findingId)}/legal-note`, { note: text })
+  return { finding: toFinding(r.finding), decision: toDecision(r.decision), audit_event: r.audit_event }
+}
+
 /** Reassigns findings (bulk assign); one hash-chained audit event per finding that changed hands. */
 export async function assignFindings(ids: string[], assigneeId: string): Promise<AssignFindingsResult> {
   if (ids.length === 0) throw new ApiError({ code: 'VALIDATION', message: 'Select at least one finding.', status: 422 })
@@ -902,6 +910,26 @@ export function downloadEvidencePack(packId: string): Promise<Blob> {
   return getBlob(`/evidence-packs/${encodeURIComponent(packId)}/download`)
 }
 
+/** The shareable deal report PDF (not stored or retained; the server logs DEAL_REPORT_EXPORTED). */
+export function downloadDealReport(dealId: string): Promise<Blob> {
+  return getBlob(`/deals/${encodeURIComponent(dealId)}/report`)
+}
+
+/** Tracked law documents with their legal status and the statuses a legal reviewer may move each one to. */
+export function listLegalDocuments(): Promise<G.DocumentOut[]> {
+  return get<G.DocumentOut[]>('/regwatch/documents')
+}
+
+/**
+ * A legal reviewer records a law's new status (withdrawn, repealed, stayed, ...) with its legal date. The latest stored
+ * version is the evidence. Rules citing an ended law get retirement proposals in the inbox; none is retired by itself.
+ */
+export function changeLegalStatus(documentId: string, toStatus: string, effectiveOn: string, note: string): Promise<G.DocumentOut> {
+  const text = note.trim()
+  if (text.length < 3) return Promise.reject(new ApiError({ code: 'VALIDATION', message: 'Write why the status changes (at least 3 characters).', status: 422 }))
+  return post<G.DocumentOut>(`/regwatch/documents/${encodeURIComponent(documentId)}/status`, { to_status: toStatus, effective_on: effectiveOn, note: text })
+}
+
 /** The Regulatory inbox's Run RegWatch button: how many tracked law sections are left, and the last run's outcome. */
 export function regwatchDemoStatus(): Promise<G.DemoRunStatus> {
   return get<G.DemoRunStatus>('/regwatch/demo-run')
@@ -997,6 +1025,7 @@ export const api = {
   listFindings,
   getFinding,
   saveDecision,
+  addLegalNote,
   assignFindings,
   recentActivity,
   listDeals,
@@ -1045,9 +1074,12 @@ export const api = {
   listEvidencePacks,
   verifyEvidencePack,
   downloadEvidencePack,
+  downloadDealReport,
   createCustomerLink,
   listCustomerLinks,
   regwatchDemoStatus,
+  listLegalDocuments,
+  changeLegalStatus,
   runRegwatchDemo,
   revokeCustomerLink,
   customerSummary,

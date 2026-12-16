@@ -34,6 +34,15 @@ export function useSaveDecision() {
   })
 }
 
+/** A legal reviewer's note on an escalated finding. */
+export function useAddLegalNote() {
+  const refresh = useRefreshFindings()
+  return useMutation({
+    mutationFn: ({ findingId, note }: { findingId: string; note: string }) => api.addLegalNote(findingId, note),
+    onSuccess: () => refresh(),
+  })
+}
+
 export function useAssignFindings() {
   const refresh = useRefreshFindings()
   return useMutation({

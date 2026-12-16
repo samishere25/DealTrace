@@ -429,7 +429,7 @@ export type DecisionIn = {
 
 export type DecisionOut = {
   finding_id: string
-  action: "approve" | "fix_before_funding" | "escalate" | "dismiss" | "remediated" | "needs_info" | "in_review"
+  action: "approve" | "fix_before_funding" | "escalate" | "dismiss" | "remediated" | "needs_info" | "in_review" | "legal_note"
   decision: string
   reason_code: string | null
   note: string
@@ -526,6 +526,7 @@ export type DocumentDetail = {
   ended_on: string | null
   status_changed_at: string | null
   metadata: Record<string, unknown>
+  next_statuses?: (string)[]
   versions: (VersionOut)[]
   status_history: (StatusHistoryOut)[]
 }
@@ -546,6 +547,7 @@ export type DocumentOut = {
   ended_on: string | null
   status_changed_at: string | null
   metadata: Record<string, unknown>
+  next_statuses?: (string)[]
 }
 
 export type DraftIn = {
@@ -864,6 +866,10 @@ export type IntegrityOut = {
 export type JobOut = {
   task: string
   status: string
+}
+
+export type LegalNoteIn = {
+  note: string
 }
 
 export type LenderOut = {
@@ -1339,7 +1345,7 @@ export type SourceStatus = {
 export type StatusChangeIn = {
   to_status: string
   effective_on: string
-  evidence_version_no: number
+  evidence_version_no?: number | null
   note?: string | null
 }
 

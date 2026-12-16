@@ -1,5 +1,6 @@
 import { Building2, Search } from 'lucide-react'
 
+import { MoreToolsMenu } from '@/app/MoreToolsMenu'
 import { NotificationsMenu } from '@/app/NotificationsMenu'
 import { RooftopSwitcher } from '@/app/RooftopSwitcher'
 import { UserMenu } from '@/app/UserMenu'
@@ -24,6 +25,7 @@ export function Topbar({ onOpenPalette }: { onOpenPalette: () => void }) {
         <kbd className="rounded-md border bg-app px-1.5 py-0.5 font-mono text-[11px] leading-none">{PALETTE_KEY_LABEL}</kbd>
       </button>
       <div className="ml-auto flex items-center gap-2">
+        <MoreToolsMenu />
         <AskDealTraceButton onClick={() => askDealTrace.setOpen(true)} />
         <NotificationsMenu />
         <div className="mx-1 h-6 w-px bg-chrome-border" role="presentation" />

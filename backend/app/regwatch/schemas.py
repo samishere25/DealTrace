@@ -36,6 +36,10 @@ class DocumentOut(BaseModel):
     ended_on: date | None
     status_changed_at: datetime | None
     metadata: dict[str, Any]
+    next_statuses: list[str] = Field(
+        default_factory=list,
+        description="Statuses a legal reviewer may move this document to from its current one",
+    )
 
 
 class VersionOut(BaseModel):
@@ -81,8 +85,10 @@ class SectionOut(BaseModel):
 class StatusChangeIn(BaseModel):
     to_status: str
     effective_on: date
-    evidence_version_no: int = Field(
-        ge=1, description="A stored version of this document that evidences the change"
+    evidence_version_no: int | None = Field(
+        default=None,
+        ge=1,
+        description="A stored version of this document that evidences the change; the latest one when omitted",
     )
     note: str | None = Field(default=None, max_length=1000)
 

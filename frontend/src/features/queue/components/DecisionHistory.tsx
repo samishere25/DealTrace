@@ -15,7 +15,9 @@ export function DecisionHistory({ decisions, users }: { decisions: Decision[]; u
             <li key={`${d.timestamp}-${d.action}`} className="px-4 py-3">
               <p className="text-[13px] leading-[18px] text-text">
                 <span className="font-medium">{users.find((u) => u.id === d.actor_id)?.name ?? d.actor_id}</span>{' '}
-                {d.escalated_to ? (
+                {d.action === 'legal_note' ? (
+                  <>added a legal note</>
+                ) : d.escalated_to ? (
                   <>
                     escalated this to <span className="font-medium">{users.find((u) => u.id === d.escalated_to)?.name ?? d.escalated_to}</span>
                   </>

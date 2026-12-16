@@ -1,5 +1,6 @@
 """Evidence packs: POST /deals/{id}/evidence-packs (export), GET /deals/{id}/evidence-packs, GET /evidence-packs,
-GET /evidence-packs/{id}, GET /evidence-packs/{id}/download and POST /evidence-packs/{id}/verify."""
+GET /evidence-packs/{id}, GET /evidence-packs/{id}/download and POST /evidence-packs/{id}/verify; plus the shareable
+deal report PDF, GET /deals/{id}/report."""
 
 from __future__ import annotations
 
@@ -109,6 +110,25 @@ async def export_pack(deal_id: str, user: Reader, db: TenantDb) -> EvidencePackO
 
     await db.run_sync(run)
     return (await _out(db, [out["pack"]]))[0]
+
+
+@router.get("/deals/{deal_id}/report", responses={**RESP, 200: {"content": {"application/pdf": {}}}})
+async def deal_report(deal_id: str, user: Reader, db: TenantDb) -> Response:
+    """The deal report PDF for sharing: summary, versions, findings, decisions and the pre-sign record. Not stored or
+    retained (an evidence pack is the retained record). Logs DEAL_REPORT_EXPORTED in the audit chain."""
+    _, deal = await visible_deal(db, user, deal_id)
+    out: dict[str, bytes] = {}
+
+    def run(s: Session) -> None:
+        out["pdf"] = service.report(s, deal, user.id)
+
+    await db.run_sync(run)
+    name = f"deal-report-{deal.deal_number}.pdf"
+    return Response(
+        out["pdf"],
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
 
 
 @router.get("/deals/{deal_id}/evidence-packs", response_model=list[EvidencePackOut], responses=RESP)

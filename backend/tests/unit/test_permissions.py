@@ -20,6 +20,7 @@ MATRIX: dict[Action, tuple[str, str, str, str, str]] = {
     Action.REVIEW_RULE_VERSIONS:    (N,    Y,    Y,    N,    N),
     Action.ACCEPT_SUGGESTIONS:      (N,    Y,    Y,    N,    N),
     Action.CHANGE_LEGAL_STATUS:     (N,    N,    Y,    N,    N),
+    Action.ADD_LEGAL_NOTE:          (N,    N,    Y,    N,    N),
     Action.PAUSE_RULE:              (N,    Y,    N,    N,    N),
     Action.READ_AUDIT:              (Y,    Y,    N,    Y,    N),
     Action.ADMINISTER:              (Y,    N,    N,    N,    N),

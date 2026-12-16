@@ -37,6 +37,7 @@ DECISION = {
     "dismissed": "Dismissed",
     "accepted": "Approved",
     "remediated": "Fixed on the deal",
+    "legal_note": "Legal note",
 }
 ACTION = {
     "PRECHECK_RUN": "Check run",
@@ -91,16 +92,30 @@ def _head(cells: list[str]) -> list[Paragraph]:
 
 
 def render(
-    data: PackData, *, pack_id: str, created_at: datetime, retain_until: datetime, created_by: str
+    data: PackData,
+    *,
+    pack_id: str,
+    created_at: datetime,
+    retain_until: datetime | None,
+    created_by: str,
+    report: bool = False,
 ) -> bytes:
+    """The evidence pack PDF. With report=True: the shareable deal report (same summary, findings, decisions and
+    pre-sign record, without the event hashes and Merkle proof, and not stored or retained)."""
     buf = io.BytesIO()
+    kind = "Deal report" if report else "Evidence pack"
     doc = SimpleDocTemplate(buf, pagesize=LETTER, leftMargin=0.7 * inch, rightMargin=0.7 * inch, topMargin=0.7 * inch,
-                            bottomMargin=0.7 * inch, title=f"Evidence pack {data.deal_number}", author="DealTrace",
-                            subject=f"Evidence pack {pack_id}", creator="DealTrace")  # fmt: skip
+                            bottomMargin=0.7 * inch, title=f"{kind} {data.deal_number}", author="DealTrace",
+                            subject=f"{kind} {pack_id}", creator="DealTrace")  # fmt: skip
     width = doc.width
+    if report:
+        byline = (f"Generated {when(created_at)} by {created_by}. A working copy for sharing: it is not stored or "
+                  "retained. For the tamper-evident record, export an evidence pack.")  # fmt: skip
+    else:
+        byline = f"Pack {pack_id} · exported {when(created_at)} by {created_by} · retained until {when(retain_until or created_at)}"
     story: list[Any] = [
-        p(f"Evidence pack · {data.deal_number}", H1),
-        p(f"Pack {pack_id} · exported {when(created_at)} by {created_by} · retained until {when(retain_until)}", SMALL),
+        p(f"{kind} · {data.deal_number}", H1),
+        p(byline, SMALL),
         Spacer(1, 6),
         p("DealTrace flags; a person decides. Law text is quoted for review and is not legal advice. Every finding is "
           "a potential issue for human review.", SMALL),
@@ -167,6 +182,22 @@ def render(
                          p((c.get("status") or DASH).upper()), p(detail)])  # fmt: skip
         story.append(table(rows, [1.35 * inch, 1.05 * inch, 0.95 * inch, 0.6 * inch, width - 3.95 * inch]))
 
+    if report:
+        story.append(p("Event timeline", H2))
+        rows = [_head(["Seq", "Time", "Event"])]
+        rows += [[p(e["seq"]), p(when(e["at"]), SMALL), p(e["type"])] for e in data.events]
+        story.append(table(rows, [0.4 * inch, 1.6 * inch, width - 2.0 * inch]))
+        chain = data.chain
+        story.append(Spacer(1, 4))
+        story.append(
+            p(
+                f"Event chain checked when this report was generated: {chain['status']}, {chain['events']} events.",
+                SMALL,
+            )
+        )
+        _build(doc, story, f"DealTrace deal report · {data.deal_number} · synthetic data")
+        return buf.getvalue()
+
     story.append(p("Event timeline", H2))
     rows = [_head(["Seq", "Time", "Event", "Hash"])]
     rows += [[p(e["seq"]), p(when(e["at"]), SMALL), p(e["type"]), p(e["hash"], MONO)] for e in data.events]
@@ -193,17 +224,17 @@ def render(
         story.append(p("To check: start from the head hash; for each step, hash the pair with SHA-256 (sibling first when "
                        "it is on the left); the result must equal the Merkle root.", SMALL))  # fmt: skip
 
+    _build(doc, story, f"DealTrace evidence pack {pack_id} · {data.deal_number} · synthetic data")
+    return buf.getvalue()
+
+
+def _build(doc: SimpleDocTemplate, story: list[Any], footer_text: str) -> None:
     def footer(canvas: Any, d: Any) -> None:
         canvas.saveState()
         canvas.setFont("Helvetica", 7)
         canvas.setFillColor(MUTED)
-        canvas.drawString(
-            d.leftMargin,
-            0.45 * inch,
-            f"DealTrace evidence pack {pack_id} · {data.deal_number} · synthetic data",
-        )
+        canvas.drawString(d.leftMargin, 0.45 * inch, footer_text)
         canvas.drawRightString(d.leftMargin + d.width, 0.45 * inch, f"Page {d.page}")
         canvas.restoreState()
 
     doc.build(story, onFirstPage=footer, onLaterPages=footer)
-    return buf.getvalue()

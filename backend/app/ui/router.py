@@ -197,6 +197,7 @@ DEAL_ACTIONS = {
     "PRECHECK_OVERRIDDEN": "overrode the pre-sign check on {deal}",
     "AGENT_PRECHECK": "had a plan for {deal} checked by the agent guardrail",
     "EVIDENCE_PACK_EXPORTED": "exported the evidence pack for {deal}",
+    "DEAL_REPORT_EXPORTED": "exported a deal report for {deal}",
     "CUSTOMER_LINK_CREATED": "created a customer link for {deal}",
     "CUSTOMER_LINK_REVOKED": "turned off a customer link for {deal}",
 }

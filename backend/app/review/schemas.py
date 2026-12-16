@@ -98,7 +98,7 @@ class RuleOut(BaseModel):
 
 class DecisionOut(BaseModel):
     finding_id: str
-    action: FrontendAction | Literal["remediated", "needs_info", "in_review"]
+    action: FrontendAction | Literal["remediated", "needs_info", "in_review", "legal_note"]
     decision: str
     reason_code: str | None
     note: str
@@ -139,6 +139,10 @@ class DecisionIn(BaseModel):
         default=None,
         description="Escalations only: id of the compliance officer or legal reviewer it goes to",
     )
+
+
+class LegalNoteIn(BaseModel):
+    note: str = Field(min_length=1, max_length=1000)
 
 
 class AuditEventOut(BaseModel):

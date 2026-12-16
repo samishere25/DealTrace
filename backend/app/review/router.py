@@ -18,6 +18,7 @@ from app.review import service
 router = APIRouter()
 Reader = Annotated[CurrentUser, Depends(require(Action.READ))]
 Decider = Annotated[CurrentUser, Depends(require(Action.DECIDE_FINDING))]
+LegalReviewer = Annotated[CurrentUser, Depends(require(Action.ADD_LEGAL_NOTE))]
 RESP: dict[int | str, dict[str, Any]] = {c: {"model": ErrorResponse} for c in (401, 403, 404, 409, 422)}
 FrontendStatus = Literal["Open", "In review", "Escalated", "Resolved", "Dismissed", "open", "closed"]
 
@@ -58,6 +59,19 @@ async def post_decision(
     """Body {action | decision, reason_code, note}. Applies spec 8.3 (plus accepted) and writes finding_reviews and
     audit_log. Compliance officers only."""
     return await service.decide(db, user, finding_id, body)
+
+
+@router.post(
+    "/findings/{finding_id}/legal-note",
+    response_model=s.SaveDecisionResult,
+    tags=["findings"],
+    responses=RESP,
+)
+async def post_legal_note(
+    finding_id: str, body: s.LegalNoteIn, user: LegalReviewer, db: TenantDb
+) -> s.SaveDecisionResult:
+    """A legal reviewer's note on an escalated finding. Never changes the status; logged in the audit chain."""
+    return await service.add_legal_note(db, user, finding_id, body)
 
 
 @router.get("/notifications", response_model=list[s.NotificationOut], tags=["notifications"], responses=RESP)

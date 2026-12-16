@@ -296,6 +296,40 @@ async def decide(
                                 decision=decision_out(last, f.public_id), audit_event=audit_out(row))  # fmt: skip
 
 
+async def add_legal_note(
+    session: AsyncSession, user: CurrentUser, public_id: str, body: s.LegalNoteIn
+) -> s.SaveDecisionResult:
+    """A legal reviewer's note on a finding escalated to legal. It never changes the status (only a compliance officer
+    decides); it goes in the decision history and the audit chain, and the person who escalated is notified."""
+    f, deal = await _finding(session, user, public_id, lock=True)
+    if not user.can(Action.ADD_LEGAL_NOTE, deal.dealer_id):
+        raise Forbidden("Only a legal reviewer can add a legal note.")
+    if f.status != "escalated":
+        raise ValidationFailed("A legal note goes on a finding that has been escalated for legal review.")
+    note = body.note.strip()
+    if not note:
+        raise ValidationFailed("Write the legal note first.")
+    now = clock.now()
+    review = FindingReview(id=new_id(), finding_id=f.id, dealer_group_id=f.dealer_group_id, reviewer_id=user.id,
+                           decision="legal_note", note=note, created_at=now)  # fmt: skip
+    session.add(review)
+    row = await audit.append(session, audit.AuditEntry(
+        action="Legal note added", actor_type="user", actor_id=str(user.id), dealer_group_id=f.dealer_group_id,
+        entity_type="finding", entity_id=f.id, before={"status": f.status}, after={"status": f.status, "note": note}))  # fmt: skip
+    escalated_by = (await session.execute(
+        select(FindingReview.reviewer_id).where(FindingReview.finding_id == f.id, FindingReview.decision == "escalated")
+        .order_by(FindingReview.created_at.desc()).limit(1))).scalar_one_or_none()  # fmt: skip
+    if escalated_by is not None and escalated_by != user.id:
+        session.add(Notification(
+            id=new_id(), dealer_group_id=f.dealer_group_id, user_id=escalated_by, kind="finding_escalated",
+            title=f"{user.display_name} added a legal note on {f.public_id}",
+            body=f"{deal.deal_number} · {f.title}. Note: {note}", link=f"/findings/{f.public_id}", created_at=now))  # fmt: skip
+    await session.flush()
+    deal_out = (await _deal_map(session, {deal.id}))[deal.id]
+    return s.SaveDecisionResult(finding=finding_out(f, deal.deal_number, deal_out.customer_exposure),
+                                decision=decision_out(review, f.public_id), audit_event=audit_out(row))  # fmt: skip
+
+
 # --- notifications -------------------------------------------------------------------------------------
 
 

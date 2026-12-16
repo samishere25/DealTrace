@@ -249,7 +249,7 @@ export interface BlastRadius {
 
 export type DecisionAction = 'approve' | 'fix_before_funding' | 'escalate' | 'dismiss'
 /** Recorded decisions also include ones made outside the four review buttons (a fix recorded on the deal). */
-export type RecordedAction = DecisionAction | 'remediated' | 'needs_info' | 'in_review'
+export type RecordedAction = DecisionAction | 'remediated' | 'needs_info' | 'in_review' | 'legal_note'
 
 export interface Decision {
   finding_id: string

@@ -124,6 +124,18 @@ is the gate working: a reviewer fixes the card or its tests before review.
   courtesy-translation note. The page and the QR dialog use a language dropdown; the QR dialog gets one QR per language
   (qr_svgs), each drawn as a single SVG path (about 5 KB instead of 79 KB). Any other ?lang= is 422. The translations
   should be checked by a native speaker before real customers see them.
+- Legal reviewer actions in the web app (2026-12-17): the Regulatory inbox's Law sources dialog lists every tracked law
+  with its legal status, and a legal reviewer records a new one (withdrawn, repealed, stayed, ...) with the legal date
+  and a reason (POST /regwatch/documents/{id}/status; DocumentOut.next_statuses lists the allowed ones, the latest
+  stored version is the evidence when none is named, the reason goes in the LEGAL_STATUS_CHANGED audit row). An ended
+  law still only creates retirement proposals. On a finding escalated to legal, a legal reviewer adds a legal note
+  (POST /findings/{id}/legal-note, new action add_legal_note, migration 0023: finding_reviews decision 'legal_note'):
+  it never changes the status, shows in the decision history and the evidence pack, and notifies whoever escalated it.
+- Deal report (2026-12-17): the deal page's Export report downloads a PDF (GET /deals/{id}/report): summary, versions,
+  findings, decisions, pre-sign record and event list, without the hashes and Merkle proof, not stored or retained.
+  It logs DEAL_REPORT_EXPORTED. The evidence pack stays the retained record.
+- Navigation (2026-12-17): Accuracy, Law time machine, Conversation check, Agent guardrail and Synthetic data moved
+  from the sidebar to a More tools dropdown in the top bar (and stay in the command palette).
 - Run RegWatch (2026-12-16): a button in the Regulatory inbox (POST /regwatch/demo-run) sends the next tracked law
   section with no AI draft (app/regwatch/demo_run.py) through the real drafting pipeline; the card under the header
   shows each step and the outcome (waiting for a reviewer, or closed by the checks with the reason).

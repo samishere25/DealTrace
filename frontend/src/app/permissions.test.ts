@@ -18,6 +18,7 @@ const EXPECTED: Record<Action, string[]> = {
   review_rule_versions: ['compliance_officer', 'legal_reviewer'],
   accept_suggestions: ['compliance_officer', 'legal_reviewer'],
   change_legal_status: ['legal_reviewer'],
+  add_legal_note: ['legal_reviewer'],
   pause_rule: ['compliance_officer'],
   read_audit: ['admin', 'compliance_officer', 'auditor'],
   administer: ['admin'],

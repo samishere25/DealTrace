@@ -350,6 +350,34 @@ def test_evidence_pack_exports_verifies_and_catches_a_changed_copy(
     )
 
 
+def test_deal_report_downloads_a_pdf_and_is_logged(
+    api: TestClient, priya: dict[str, str], engines: Engines
+) -> None:
+    r = api.get("/api/v1/deals/DT-10482/report", headers=priya)
+    assert r.status_code == 200, r.text
+    assert r.headers["content-type"] == "application/pdf"
+    assert 'filename="deal-report-DT-10482.pdf"' in r.headers["content-disposition"]
+    assert r.content.startswith(b"%PDF") and len(r.content) > 2000
+    assert "DEAL_REPORT_EXPORTED" in _audit_actions(engines, "DT-10482")
+    assert api.get("/api/v1/deals/DT-00000/report", headers=priya).status_code == 404
+
+
+def test_legal_reviewer_sees_allowed_law_statuses_and_only_legal_can_change_them(
+    api: TestClient, priya: dict[str, str]
+) -> None:
+    r = api.post("/api/v1/auth/demo-login", json={"email": "legal@harborline.example"})
+    assert r.status_code == 200, r.text
+    dana = {"Authorization": f"Bearer {r.json()['access_token']}"}
+    docs = {d["external_id"]: d for d in api.get("/api/v1/regwatch/documents", headers=dana).json()}
+    statute = docs["CIV-1784.42"]
+    assert statute["legal_status"] == "operative" and statute["next_statuses"] == ["repealed"]
+    body = {"to_status": "withdrawn", "effective_on": "2026-12-16", "note": "Court order"}
+    url = f"/api/v1/regwatch/documents/{statute['id']}/status"
+    assert api.post(url, json=body, headers=priya).status_code == 403
+    refused = api.post(url, json=body, headers=dana)  # a statute is repealed, not withdrawn
+    assert refused.status_code == 409 and "not allowed" in refused.json()["error"]["message"]
+
+
 def test_customer_link_shows_plain_terms_and_can_be_revoked(api: TestClient, priya: dict[str, str]) -> None:
     created = api.post("/api/v1/deals/DT-10482/customer-links", headers=priya)
     assert created.status_code == 201, created.text

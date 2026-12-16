@@ -53,6 +53,8 @@ export function recordedLabel(action: RecordedAction): string {
       return 'Needs more information'
     case 'in_review':
       return 'In review'
+    case 'legal_note':
+      return 'Legal note'
     default:
       return decisionConfig(action).marked
   }

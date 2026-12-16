@@ -3,7 +3,7 @@ import { Check, LogOut, Scale, ShieldAlert, Store, Car, type LucideIcon } from '
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 
-import { NAV_GROUPS, SETTINGS_ITEM, type NavItem } from '@/app/nav'
+import { MORE_TOOLS, NAV_GROUPS, SETTINGS_ITEM, type NavItem } from '@/app/nav'
 import { useDealers } from '@/app/queries'
 import { useDealerParam } from '@/app/useDealerParam'
 import { useSignOut } from '@/app/useSignOut'
@@ -18,6 +18,7 @@ interface CommandPaletteProps {
 
 const PAGES: { item: NavItem; group: string }[] = [
   ...NAV_GROUPS.flatMap((g) => g.items.map((item) => ({ item, group: g.label }))),
+  ...MORE_TOOLS.map((item) => ({ item, group: 'More tools' })),
   { item: SETTINGS_ITEM, group: 'Account' },
 ]
 

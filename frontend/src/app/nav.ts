@@ -52,19 +52,23 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'Insights',
     items: [
       { label: 'Pricing dispersion', to: '/insights/pricing', icon: ChartScatter, match: ['/insights/pricing'] },
-      { label: 'Accuracy', to: '/insights/accuracy', icon: Target, match: ['/insights/accuracy'] },
     ],
   },
   {
     label: 'Tools',
     items: [
       { label: 'Live sandbox', to: '/tools/sandbox', icon: FlaskConical, match: ['/tools/sandbox'] },
-      { label: 'Law time machine', to: '/tools/time-machine', icon: History, match: ['/tools/time-machine'] },
-      { label: 'Conversation check', to: '/tools/conversation', icon: Mic, match: ['/tools/conversation'] },
-      { label: 'Agent guardrail', to: '/tools/agent-guard', icon: Bot, match: ['/tools/agent-guard'] },
-      { label: 'Synthetic data', to: '/tools/synthetic', icon: DatabaseZap, match: ['/tools/synthetic'] },
     ],
   },
+]
+
+/** Less frequent pages: opened from the "More tools" dropdown in the top bar instead of the sidebar. */
+export const MORE_TOOLS: NavItem[] = [
+  { label: 'Accuracy', to: '/insights/accuracy', icon: Target, match: ['/insights/accuracy'] },
+  { label: 'Law time machine', to: '/tools/time-machine', icon: History, match: ['/tools/time-machine'] },
+  { label: 'Conversation check', to: '/tools/conversation', icon: Mic, match: ['/tools/conversation'] },
+  { label: 'Agent guardrail', to: '/tools/agent-guard', icon: Bot, match: ['/tools/agent-guard'] },
+  { label: 'Synthetic data', to: '/tools/synthetic', icon: DatabaseZap, match: ['/tools/synthetic'] },
 ]
 
 export const SETTINGS_ITEM: NavItem = { label: 'Settings', to: '/settings', icon: Settings, match: ['/settings'] }

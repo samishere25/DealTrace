@@ -293,6 +293,23 @@ def export(session: Session, deal: Deal, user_id: UUID) -> EvidencePack:
     return pack
 
 
+def report(session: Session, deal: Deal, user_id: UUID) -> bytes:
+    """The shareable deal report PDF (not stored, not retained); logs DEAL_REPORT_EXPORTED in the audit chain."""
+    from app.evidence.pdf import render
+
+    user = session.get(User, user_id)
+    created_by = user.display_name if user else str(user_id)
+    data = collect(session, deal)
+    pdf = render(data, pack_id=deal.deal_number, created_at=clock.now(), retain_until=None, created_by=created_by,
+                 report=True)  # fmt: skip
+    audit.append_sync(session, audit.AuditEntry(
+        action="DEAL_REPORT_EXPORTED", actor_type="user", actor_id=str(user_id), dealer_group_id=deal.dealer_group_id,
+        entity_type="deal", entity_id=deal.id,
+        after={"pdf_sha256": sha256(pdf), "bytes": len(pdf), "findings": len(data.findings)},
+    ))  # fmt: skip
+    return pdf
+
+
 # --- verification -----------------------------------------------------------------------------------------------------
 
 

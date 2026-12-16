@@ -60,6 +60,7 @@ def change_status(
     recorded_by_type: Literal["system", "user"],
     recorded_by: UUID | None = None,
     initial: bool = False,
+    note: str | None = None,
 ) -> StatusChange:
     from_status = None if initial else document.legal_status
     if not allowed(document.instrument_type, from_status, to_status):
@@ -92,7 +93,8 @@ def change_status(
         audit.AuditEntry(
             action="LEGAL_STATUS_CHANGED", actor_type=recorded_by_type, actor_id=str(recorded_by) if recorded_by else "regwatch",
             entity_type="legal_document", entity_id=document.id,
-            before={"legal_status": from_status}, after={"legal_status": to_status, "effective_on": effective_on.isoformat()},
+            before={"legal_status": from_status},
+            after={"legal_status": to_status, "effective_on": effective_on.isoformat(), **({"note": note} if note else {})},
         ),
     )  # fmt: skip
     if to_status in ENDED:

@@ -7,6 +7,7 @@ import { SectionCard } from '@/components/common/SectionCard'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { UserAvatar } from '@/components/common/UserAvatar'
 import { Button } from '@/components/ui/button'
+import { LegalNoteCard } from '@/features/queue/components/LegalNoteCard'
 import { DECISION_CONFIG } from '@/features/queue/decisions'
 import { formatDateTime } from '@/lib/format'
 import type { DecisionAction, FindingDetail } from '@/types'
@@ -24,6 +25,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 export function FindingSidebar({ detail, onDecide }: { detail: FindingDetail; onDecide: (action: DecisionAction) => void }) {
   const { finding, deal, dealer, assignee } = detail
   const canDecide = useCan('decide_finding')
+  const canAddLegalNote = useCan('add_legal_note')
   return (
     <div className="flex flex-col gap-4 lg:sticky lg:top-0 lg:self-start">
       <SectionCard title="Decision" description="Human review before the lender funds the deal">
@@ -44,6 +46,8 @@ export function FindingSidebar({ detail, onDecide }: { detail: FindingDetail; on
         </div>
         {!canDecide && <NoPermissionNote action="decide_finding" className="mt-3" />}
       </SectionCard>
+
+      {canAddLegalNote && <LegalNoteCard detail={detail} />}
 
       <SectionCard title="Details">
         <dl className="-my-2 divide-y">

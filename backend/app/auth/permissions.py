@@ -21,6 +21,7 @@ class Action(StrEnum):
     REVIEW_RULE_VERSIONS = "review_rule_versions"  # approve, reject, request changes
     ACCEPT_SUGGESTIONS = "accept_suggestions"  # threshold suggestions and retirements
     CHANGE_LEGAL_STATUS = "change_legal_status"
+    ADD_LEGAL_NOTE = "add_legal_note"  # a note on a finding escalated to legal; never a decision
     PAUSE_RULE = "pause_rule"
     READ_AUDIT = "read_audit"  # read the audit log and run verification
     ADMINISTER = "administer"  # users, sources, training and synthetic jobs
@@ -36,6 +37,7 @@ ALL_DEALERS: dict[Action, frozenset[Role]] = {
     Action.REVIEW_RULE_VERSIONS: frozenset({"compliance_officer", "legal_reviewer"}),
     Action.ACCEPT_SUGGESTIONS: frozenset({"compliance_officer", "legal_reviewer"}),
     Action.CHANGE_LEGAL_STATUS: frozenset({"legal_reviewer"}),
+    Action.ADD_LEGAL_NOTE: frozenset({"legal_reviewer"}),
     Action.PAUSE_RULE: frozenset({"compliance_officer"}),
     Action.READ_AUDIT: frozenset({"admin", "compliance_officer", "auditor"}),
     Action.ADMINISTER: frozenset({"admin"}),

@@ -13,6 +13,7 @@ export type Action =
   | 'review_rule_versions'
   | 'accept_suggestions'
   | 'change_legal_status'
+  | 'add_legal_note'
   | 'pause_rule'
   | 'read_audit'
   | 'administer'
@@ -23,6 +24,7 @@ const ALLOWED: Record<Action, readonly string[]> = {
   review_rule_versions: ['compliance_officer', 'legal_reviewer'],
   accept_suggestions: ['compliance_officer', 'legal_reviewer'],
   change_legal_status: ['legal_reviewer'],
+  add_legal_note: ['legal_reviewer'],
   pause_rule: ['compliance_officer'],
   read_audit: ['admin', 'compliance_officer', 'auditor'],
   administer: ['admin'],
@@ -35,6 +37,7 @@ export const NOT_ALLOWED: Record<Action, string> = {
   review_rule_versions: 'Only a compliance officer or a legal reviewer can review rule versions.',
   accept_suggestions: 'Only a compliance officer or a legal reviewer can decide suggestions.',
   change_legal_status: 'Only a legal reviewer can change a legal status.',
+  add_legal_note: 'Only a legal reviewer can add a legal note.',
   pause_rule: 'Only a compliance officer can turn rules on or off.',
   read_audit: 'Only an admin, a compliance officer or an auditor can read the audit log.',
   administer: 'Only an admin can do this.',

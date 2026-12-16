@@ -54,6 +54,7 @@ def _doc_out(d: LegalDocument, system: str) -> DocumentOut:
         external_id=d.external_id, citation=d.citation, title=d.title, official_url=d.official_url,
         legal_status=d.legal_status, in_force=d.legal_status in legal_status.IN_FORCE, enacted_on=d.enacted_on,
         operative_on=d.operative_on, ended_on=d.ended_on, status_changed_at=d.status_changed_at, metadata=d.metadata_ or {},
+        next_statuses=sorted(legal_status.TRANSITIONS.get(d.instrument_type, {}).get(d.legal_status, set())),
     )  # fmt: skip
 
 
@@ -228,23 +229,25 @@ async def change_status(
     user: Annotated[CurrentUser, Depends(require(Action.CHANGE_LEGAL_STATUS))],
     db: TenantDb,
 ) -> DocumentOut:
-    """Manual status change (for example a court decision), with the legal date and a stored evidence version."""
+    """Manual status change (for example a court decision or a withdrawal), with the legal date and a stored evidence
+    version (the latest when none is given). An ended law never retires a rule by itself: every rule version citing it
+    gets a retirement proposal in the Regulatory inbox for a person to decide."""
     doc, system = await _doc(db, document_id)
-    version = (
-        await db.execute(
-            select(DocumentVersion).where(
-                DocumentVersion.document_id == doc.id, DocumentVersion.version_no == body.evidence_version_no
-            )
-        )
-    ).scalar_one_or_none()
+    q = select(DocumentVersion).where(DocumentVersion.document_id == doc.id)
+    if body.evidence_version_no is None:
+        q = q.order_by(DocumentVersion.version_no.desc()).limit(1)
+    else:
+        q = q.where(DocumentVersion.version_no == body.evidence_version_no)
+    version = (await db.execute(q)).scalar_one_or_none()
     if version is None:
         raise InvalidTransition("The evidence version does not exist for this document.")
+    note = body.note.strip() if body.note and body.note.strip() else None
 
     def run(sync: Session) -> None:
         d = sync.get(LegalDocument, doc.id)
         assert d is not None
         legal_status.change_status(sync, d, body.to_status, effective_on=body.effective_on, evidence_version_id=version.id,
-                                   recorded_by_type="user", recorded_by=user.id)  # fmt: skip
+                                   recorded_by_type="user", recorded_by=user.id, note=note)  # fmt: skip
 
     await db.run_sync(run)
     await db.refresh(doc)

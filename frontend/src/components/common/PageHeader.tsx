@@ -2,7 +2,7 @@ import { Fragment, useEffect, type ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import { Link, useLocation } from 'react-router'
 
-import { NAV_GROUPS, SETTINGS_ITEM } from '@/app/nav'
+import { MORE_TOOLS, NAV_GROUPS, SETTINGS_ITEM } from '@/app/nav'
 
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb'
 import { useDealerParam } from '@/app/useDealerParam'
@@ -28,7 +28,7 @@ interface PageHeaderProps {
   icon?: LucideIcon | null
 }
 
-const NAV_ITEMS = [...NAV_GROUPS.flatMap((g) => g.items), SETTINGS_ITEM]
+const NAV_ITEMS = [...NAV_GROUPS.flatMap((g) => g.items), ...MORE_TOOLS, SETTINGS_ITEM]
 
 /** Breadcrumbs, 20/28 semibold title, one-line subtitle, actions on the right. */
 export function PageHeader({ title, subtitle, meta, documentTitle, breadcrumbs = [], actions, icon }: PageHeaderProps) {
