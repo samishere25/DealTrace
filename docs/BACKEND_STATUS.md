@@ -111,7 +111,11 @@ is the gate working: a reviewer fixes the card or its tests before review.
   happened (first event of version_to), not from when a seed or rule activation stored it; exposure by rooftop shows
   the net; a rooftop-scoped user's heading names their rooftops (DashboardSummary.scope_dealers); the activity feed
   says what happened on which deal and folds back-to-back repeats.
-- Checks (2026-12-15): backend 559 passed (ruff, mypy, unit and integration), frontend 184 passed plus build; the audit log and all
+- One-click demo sign-in (2026-12-16): the login page lists the five seeded demo users (app/auth/demo.py) with what
+  each role may do; a click signs in without a password (POST /auth/demo-login, audited as USER_LOGIN with method
+  demo_one_click). Only those five addresses, and only while DEMO_QUICK_LOGIN is true; set it false on any deployment
+  others can reach.
+- Checks (2026-12-16): backend 561 passed (ruff, mypy, unit and integration), frontend 184 passed plus build; the audit log and all
   2,050 deal chains verify; the tamper demo breaks seq 5 and restores it.
 
 Open:

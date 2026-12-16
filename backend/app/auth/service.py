@@ -11,13 +11,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit import service as audit
 from app.auth import repository as repo
+from app.auth.demo import DEMO_USERS, demo_user
 from app.auth.models import RefreshToken, User
 from app.auth.ratelimit import LoginGuard
-from app.auth.schemas import TokenOut, UserOut, initials_of, main_role
+from app.auth.schemas import DemoAccountOut, TokenOut, UserOut, initials_of, main_role
 from app.core import clock
 from app.core.config import Settings
 from app.core.db import new_id
-from app.core.errors import Unauthorized
+from app.core.errors import NotFound, Unauthorized
 from app.core.security import (
     create_access_token,
     hash_password,
@@ -30,6 +31,7 @@ from app.core.security import (
 log = structlog.get_logger(__name__)
 BAD_CREDENTIALS = "The email or password is not correct."
 SESSION_ENDED = "Your session has ended. Sign in again."
+QUICK_LOGIN_OFF = "One-click demo sign-in is turned off. Sign in with your email and password."
 
 
 def user_out(user: User, grants: list[tuple[str, UUID | None]]) -> UserOut:
@@ -111,6 +113,58 @@ async def login(
             dealer_group_id=user.dealer_group_id,
             entity_type="user",
             entity_id=user.id,
+            request_id=request_id,
+            ip=ip,
+        ),
+    )
+    return issued
+
+
+async def demo_accounts(session: AsyncSession, settings: Settings) -> list[DemoAccountOut]:
+    """The demo users that exist and are active, for one-click sign-in. Empty when it is turned off."""
+    if not settings.demo_quick_login:
+        return []
+    out: list[DemoAccountOut] = []
+    for u in DEMO_USERS:
+        user = await repo.user_by_email(session, u.email)
+        if user is None or not user.is_active:
+            continue
+        out.append(DemoAccountOut(email=u.email, name=user.display_name, role=main_role({u.role}),
+                                  rooftop=u.rooftop, initials=initials_of(user.display_name)))  # fmt: skip
+    return out
+
+
+async def demo_login(
+    session: AsyncSession,
+    guard: LoginGuard,
+    settings: Settings,
+    *,
+    email: str,
+    ip: str | None,
+    request_id: UUID | None,
+) -> IssuedSession:
+    """One-click sign-in as a seeded demo user, without a password. Only the five demo addresses, only while
+    DEMO_QUICK_LOGIN is on. Audited like a normal sign-in, with the method recorded."""
+    if not settings.demo_quick_login:
+        raise NotFound(QUICK_LOGIN_OFF)
+    await guard.check_ip(ip or "unknown")
+    known = demo_user(email)
+    user = await repo.user_by_email(session, known.email) if known else None
+    if user is None or not user.is_active:
+        raise Unauthorized("That is not a demo account.")
+    now = clock.now()
+    await repo.touch_last_login(session, user.id, now)
+    issued = await _issue(session, settings, user)
+    await audit.append(
+        session,
+        audit.AuditEntry(
+            action="USER_LOGIN",
+            actor_type="user",
+            actor_id=str(user.id),
+            dealer_group_id=user.dealer_group_id,
+            entity_type="user",
+            entity_id=user.id,
+            after={"method": "demo_one_click"},
             request_id=request_id,
             ip=ip,
         ),

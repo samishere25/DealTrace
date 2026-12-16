@@ -61,6 +61,9 @@ class Settings(BaseSettings):
     # Where the simulator posts events (it uses the ingestion API like a real DMS).
     api_base_url: str = "http://localhost:8000"
     demo_password: SecretStr = SecretStr("")
+    # One-click sign-in as a seeded demo user from the login page (app/auth/demo.py). Turn off on any deployment
+    # that other people can reach.
+    demo_quick_login: bool = True
 
     regwatch_mode: Literal["live", "replay"] = "replay"
     llm_cache_mode: Literal["off", "read", "readwrite"] = "off"

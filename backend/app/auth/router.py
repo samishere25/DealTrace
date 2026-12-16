@@ -15,7 +15,7 @@ from app.auth import repository as repo
 from app.auth import service
 from app.auth.deps import CurrentUserDep, client_ip, request_id
 from app.auth.ratelimit import LoginGuard
-from app.auth.schemas import LoginIn, TokenOut, UserOut
+from app.auth.schemas import DemoAccountOut, DemoLoginIn, LoginIn, TokenOut, UserOut
 from app.core.cache import get_redis
 from app.core.config import Settings, get_settings
 from app.core.db import tenant_session
@@ -58,6 +58,31 @@ async def login(
     async with tenant_session(None) as session:
         issued = await service.login(
             session, LoginGuard(redis, settings), settings, email=body.email, password=body.password,
+            ip=client_ip(request), request_id=request_id(request),
+        )  # fmt: skip
+    _set_refresh_cookie(response, settings, issued.refresh_token)
+    return issued.token
+
+
+@router.get("/auth/demo-accounts", response_model=list[DemoAccountOut])
+async def demo_accounts(settings: Annotated[Settings, Depends(get_settings)]) -> list[DemoAccountOut]:
+    """The seeded demo users for one-click sign-in on the login page. Empty when DEMO_QUICK_LOGIN is off."""
+    async with tenant_session(None) as session:
+        return await service.demo_accounts(session, settings)
+
+
+@router.post("/auth/demo-login", response_model=TokenOut, responses={**ERRORS, 404: {"model": ErrorResponse}})
+async def demo_login(
+    body: DemoLoginIn,
+    request: Request,
+    response: Response,
+    settings: Annotated[Settings, Depends(get_settings)],
+    redis: Annotated[Redis, Depends(get_redis)],
+) -> TokenOut:
+    """One-click sign-in as a seeded demo user (no password). Works only while DEMO_QUICK_LOGIN is on."""
+    async with tenant_session(None) as session:
+        issued = await service.demo_login(
+            session, LoginGuard(redis, settings), settings, email=body.email,
             ip=client_ip(request), request_id=request_id(request),
         )  # fmt: skip
     _set_refresh_cookie(response, settings, issued.refresh_token)

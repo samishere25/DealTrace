@@ -23,6 +23,7 @@ import structlog
 from sqlalchemy import select, text
 
 from app.auth.admin import create_or_grant
+from app.auth.demo import DEMO_USERS
 from app.auth.models import ApiClient, User
 from app.core.config import Settings
 from app.core.db import new_id, sync_tenant_session
@@ -33,14 +34,6 @@ log = structlog.get_logger(__name__)
 BACKEND = Path(__file__).resolve().parents[2]
 GROUP_NAME = "Harborline Auto Group"
 GENERATOR_VERSION = "2.0.0"
-# Each demo sign-in is named after its role, so the address says what the person may do.
-DEMO_USERS = (
-    ("compliance@harborline.example", "Priya Shah", "compliance_officer", None),
-    ("auditor@harborline.example", "Marcus Reed", "auditor", None),
-    ("fimanager@harborline.example", "Jordan Lee", "fi_manager", "Harborline Motors San Jose"),
-    ("legal@harborline.example", "Dana Brooks", "legal_reviewer", None),
-    ("admin@harborline.example", "Alex Morgan", "admin", None),
-)
 # Addresses the demo users had before. An existing database moves them to the role addresses, keeping each user's
 # id and so their decisions and audit history.
 FORMER_EMAILS = {
@@ -104,9 +97,9 @@ def ensure_tenant(settings: Settings) -> Tenant:
             if user is not None and s.execute(select(User.id).where(User.email == email)).first() is None:
                 user.email = email
                 s.flush()
-        for email, name, role, dealer in DEMO_USERS:
-            create_or_grant(s, email=email, display_name=name, password=password, role=role,
-                            dealer_name=dealer, group_name=None if dealer else GROUP_NAME)  # fmt: skip
+        for u in DEMO_USERS:
+            create_or_grant(s, email=u.email, display_name=u.name, password=password, role=u.role,
+                            dealer_name=u.rooftop, group_name=None if u.rooftop else GROUP_NAME)  # fmt: skip
         key_hash = sha256_token(api_key)
         client = s.execute(
             select(ApiClient).where(ApiClient.dealer_group_id == group.id, ApiClient.name == SIM_CLIENT_NAME)

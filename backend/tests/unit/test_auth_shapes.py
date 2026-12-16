@@ -30,8 +30,20 @@ def test_auth_routes_are_in_openapi() -> None:
     for p in (
         "/api/v1/auth/login",
         "/api/v1/auth/refresh",
+        "/api/v1/auth/demo-accounts",
+        "/api/v1/auth/demo-login",
         "/api/v1/auth/logout",
         "/api/v1/me",
         "/api/v1/dealers",
     ):
         assert p in paths
+
+
+def test_demo_users_are_the_five_role_addresses() -> None:
+    from app.auth.demo import DEMO_USERS, demo_user
+
+    roles = ["compliance_officer", "fi_manager", "auditor", "legal_reviewer", "admin"]
+    assert [u.role for u in DEMO_USERS] == roles
+    assert demo_user(" Compliance@Harborline.example ") == DEMO_USERS[0]
+    assert demo_user("someone@harborline.example") is None
+    assert [u.rooftop for u in DEMO_USERS if u.rooftop] == ["Harborline Motors San Jose"]

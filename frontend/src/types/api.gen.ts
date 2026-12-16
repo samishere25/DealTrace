@@ -438,8 +438,20 @@ export type DecisionOut = {
   escalated_to?: string | null
 }
 
+export type DemoAccountOut = {
+  email: string
+  name: string
+  role: string
+  rooftop?: string | null
+  initials: string
+}
+
 export type DemoIn = {
   deal_id?: string
+}
+
+export type DemoLoginIn = {
+  email: string
 }
 
 export type DemoOut = {

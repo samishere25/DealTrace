@@ -216,12 +216,12 @@ async function readStream(
   }
 }
 
-export async function login(email: string, password: string): Promise<TokenOut> {
-  const res = await fetch(`${BASE}/auth/login`, {
+async function signInWith(path: string, body: Record<string, string>): Promise<TokenOut> {
+  const res = await fetch(`${BASE}${path}`, {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify(body),
   }).catch(() => {
     throw new ApiError({ code: 'NETWORK', message: 'Cannot reach the DealTrace API. Check that the backend is running.' })
   })
@@ -229,6 +229,33 @@ export async function login(email: string, password: string): Promise<TokenOut> 
   const token = (await res.json()) as TokenOut
   setAccessToken(token.access_token)
   return token
+}
+
+export function login(email: string, password: string): Promise<TokenOut> {
+  return signInWith('/auth/login', { email, password })
+}
+
+/** One-click sign-in as a seeded demo user (no password); the API allows it only while DEMO_QUICK_LOGIN is on. */
+export function demoLogin(email: string): Promise<TokenOut> {
+  return signInWith('/auth/demo-login', { email })
+}
+
+export interface DemoAccount {
+  email: string
+  name: string
+  role: string
+  rooftop: string | null
+  initials: string
+}
+
+/** The demo users offered for one-click sign-in; empty when it is turned off or the API cannot be reached. */
+export async function demoAccounts(): Promise<DemoAccount[]> {
+  try {
+    const res = await fetch(`${BASE}/auth/demo-accounts`, { credentials: 'include' })
+    return res.ok ? ((await res.json()) as DemoAccount[]) : []
+  } catch {
+    return []
+  }
 }
 
 export async function logout(): Promise<void> {

@@ -464,3 +464,31 @@ def test_conversation_check_needs_all_party_consent(api: TestClient, priya: dict
     r = api.post("/api/v1/deals/DT-10482/conversation/audio", headers=priya,
                  files={"file": ("room.mp3", b"not really audio", "audio/mpeg")})  # fmt: skip
     assert r.status_code == 422 and "agreed to be recorded" in r.text
+
+
+def test_one_click_demo_sign_in(api: TestClient) -> None:
+    accounts = api.get("/api/v1/auth/demo-accounts").json()
+    by_email = {a["email"]: a for a in accounts}
+    assert len(accounts) == 5 and "compliance@harborline.example" in by_email
+    jordan = by_email["fimanager@harborline.example"]
+    assert jordan["role"] == "F&I Manager" and jordan["rooftop"] == "Harborline Motors San Jose"
+    assert jordan["initials"] == "JL" and "password" not in jordan
+
+    r = api.post("/api/v1/auth/demo-login", json={"email": "fimanager@harborline.example"})
+    assert r.status_code == 200, r.text
+    assert r.json()["user"]["roles"] == ["fi_manager"] and "dt_refresh=" in r.headers["set-cookie"]
+    me = api.get("/api/v1/me", headers={"Authorization": f"Bearer {r.json()['access_token']}"})
+    assert me.json()["name"] == "Jordan Lee"
+
+    # Only the seeded demo addresses: any other user still needs a password.
+    stranger = api.post("/api/v1/auth/demo-login", json={"email": "ui.loader@harborline.example"})
+    assert stranger.status_code == 401
+
+    off = get_settings().model_copy(update={"demo_quick_login": False})
+    api.app.dependency_overrides[get_settings] = lambda: off  # type: ignore[attr-defined]
+    try:
+        assert api.get("/api/v1/auth/demo-accounts").json() == []
+        refused = api.post("/api/v1/auth/demo-login", json={"email": "compliance@harborline.example"})
+        assert refused.status_code == 404
+    finally:
+        del api.app.dependency_overrides[get_settings]  # type: ignore[attr-defined]

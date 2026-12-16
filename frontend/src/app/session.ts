@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-import { get, hasAccessToken, login, logout, onTokenChange, refreshSession } from '@/lib/http'
+import { demoLogin, get, hasAccessToken, login, logout, onTokenChange, refreshSession } from '@/lib/http'
 import type { User } from '@/types'
 
 /**
@@ -48,6 +48,13 @@ export function restoreSession(): Promise<void> {
 
 export async function signIn(email: string, password: string): Promise<SessionUser> {
   const token = await login(email.trim(), password)
+  set({ status: 'signed_in', user: token.user, signed_in_at: new Date().toISOString() })
+  return token.user
+}
+
+/** One-click sign-in as a seeded demo user, from the login page. */
+export async function signInAsDemo(email: string): Promise<SessionUser> {
+  const token = await demoLogin(email)
   set({ status: 'signed_in', user: token.user, signed_in_at: new Date().toISOString() })
   return token.user
 }

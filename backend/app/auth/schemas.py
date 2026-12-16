@@ -32,6 +32,20 @@ class LoginIn(BaseModel):
     password: str = Field(min_length=1, max_length=1024)
 
 
+class DemoLoginIn(BaseModel):
+    email: str = Field(min_length=3, max_length=320)
+
+
+class DemoAccountOut(BaseModel):
+    """A seeded demo sign-in shown on the login page for one-click sign-in."""
+
+    email: str
+    name: str
+    role: str = Field(description="Role label, e.g. Compliance Officer")
+    rooftop: str | None = Field(default=None, description="Set for a user limited to one rooftop")
+    initials: str
+
+
 class TokenOut(BaseModel):
     access_token: str
     token_type: Literal["bearer"] = "bearer"  # noqa: S105  (OAuth token type, not a secret)
