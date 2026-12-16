@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { CommentDialog, type CommentRequest } from '@/features/inbox/components/CommentDialog'
+import { RegWatchDemoButton, RegWatchDemoRun } from '@/features/inbox/components/RegWatchDemo'
 import { useDecideItem, useInbox, useInboxDetails } from '@/features/inbox/hooks'
 import { reasonText } from '@/features/inbox/reasons'
 import { formatDate, formatDateTime } from '@/lib/format'
@@ -149,6 +150,7 @@ export function InboxPage() {
       breadcrumbs={[{ label: 'Compliance' }, { label: 'Regulatory inbox' }]}
       title="Regulatory inbox"
       subtitle="Rule changes drafted from new law, suggestions and retirements. Nothing takes effect until a reviewer decides."
+      actions={canReview ? <RegWatchDemoButton /> : undefined}
     />
   )
 
@@ -166,6 +168,7 @@ export function InboxPage() {
   return (
     <>
       {header}
+      <RegWatchDemoRun />
       <div className="flex flex-col gap-4">
         <Tabs
           value={tab}

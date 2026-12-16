@@ -460,6 +460,30 @@ export type DemoOut = {
   steps: (DemoStep)[]
 }
 
+export type DemoRunLast = {
+  section_ref: string
+  document: string
+  queued_at: string
+  state: "drafting" | "waiting" | "closed" | "decided" | "failed"
+  version_id?: string | null
+  rule_key?: string | null
+  rule_title?: string | null
+  reason?: string | null
+}
+
+export type DemoRunOut = {
+  document: string
+  citation: string | null
+  title: string
+  section_ref: string
+  remaining: number
+}
+
+export type DemoRunStatus = {
+  remaining: number
+  last?: DemoRunLast | null
+}
+
 export type DemoStep = {
   step: number
   actor: "agent" | "dealtrace"
@@ -912,6 +936,11 @@ export type NewCustomerLink = {
   revoked_at: string | null
   url: string
   qr_svg: string
+  qr_svg_es: string
+}
+
+export type NewCustomerLinkIn = {
+  base_url?: string | null
 }
 
 export type NotificationOut = {

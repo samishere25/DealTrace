@@ -902,8 +902,18 @@ export function downloadEvidencePack(packId: string): Promise<Blob> {
   return getBlob(`/evidence-packs/${encodeURIComponent(packId)}/download`)
 }
 
-export function createCustomerLink(dealId: string): Promise<G.NewCustomerLink> {
-  return post<G.NewCustomerLink>(`/deals/${encodeURIComponent(dealId)}/customer-links`)
+/** The Regulatory inbox's Run RegWatch button: how many tracked law sections are left, and the last run's outcome. */
+export function regwatchDemoStatus(): Promise<G.DemoRunStatus> {
+  return get<G.DemoRunStatus>('/regwatch/demo-run')
+}
+
+/** Sends the next undrafted tracked law section through RegWatch; the draft appears in the inbox. */
+export function runRegwatchDemo(): Promise<G.DemoRunOut> {
+  return post<G.DemoRunOut>('/regwatch/demo-run')
+}
+
+export function createCustomerLink(dealId: string, baseUrl?: string): Promise<G.NewCustomerLink> {
+  return post<G.NewCustomerLink>(`/deals/${encodeURIComponent(dealId)}/customer-links`, baseUrl ? { base_url: baseUrl } : {})
 }
 
 export function listCustomerLinks(dealId: string): Promise<G.CustomerLinkOut[]> {
@@ -1037,6 +1047,8 @@ export const api = {
   downloadEvidencePack,
   createCustomerLink,
   listCustomerLinks,
+  regwatchDemoStatus,
+  runRegwatchDemo,
   revokeCustomerLink,
   customerSummary,
   rulebookTimeline,

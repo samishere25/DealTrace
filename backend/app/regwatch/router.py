@@ -3,6 +3,7 @@ manual status changes (legal reviewer), and the watchlist. Global tables: no ten
 
 from __future__ import annotations
 
+import asyncio
 from typing import Annotated, Any
 from uuid import UUID
 
@@ -14,8 +15,9 @@ from sqlalchemy.orm import Session
 from app.auth.deps import CurrentUser, TenantDb, require
 from app.auth.permissions import Action
 from app.core import clock
+from app.core.db import tenant_session
 from app.core.errors import ErrorResponse, InvalidTransition, NotFound
-from app.regwatch import legal_status
+from app.regwatch import demo_run, legal_status
 from app.regwatch.models import (
     DocumentSection,
     DocumentVersion,
@@ -25,6 +27,9 @@ from app.regwatch.models import (
     WatchlistItem,
 )
 from app.regwatch.schemas import (
+    DemoRunLast,
+    DemoRunOut,
+    DemoRunStatus,
     DocumentDetail,
     DocumentOut,
     PollQueued,
@@ -85,6 +90,46 @@ async def poll_source(
 
     result = regwatch_poll.apply_async(args=(src.system,), queue="regwatch")
     return PollQueued(source=src.system, task_id=result.id)
+
+
+@router.get("/demo-run", response_model=DemoRunStatus, responses=ERR)
+async def demo_run_status(user: Reader, db: TenantDb) -> DemoRunStatus:
+    """How many tracked law sections the inbox's Run RegWatch button can still draft."""
+
+    def read(s: Session) -> DemoRunStatus:
+        last = demo_run.last_run(s)
+        return DemoRunStatus(
+            remaining=demo_run.remaining(s),
+            last=DemoRunLast(
+                **{**last.__dict__, "version_id": str(last.version_id) if last.version_id else None}
+            )
+            if last
+            else None,
+        )
+
+    return await db.run_sync(read)
+
+
+@router.post(
+    "/demo-run", response_model=DemoRunOut, status_code=status.HTTP_202_ACCEPTED,
+    responses={**ERR, 409: {"model": ErrorResponse}},
+)  # fmt: skip
+async def demo_run_start(
+    user: Annotated[CurrentUser, Depends(require(Action.REVIEW_RULE_VERSIONS))],
+) -> DemoRunOut:
+    """Send the next undrafted tracked law section through RegWatch: the worker drafts a rule card, validates it, and
+    the draft appears in the Regulatory inbox for a person to decide."""
+    from app.workers.tasks import enqueue_outbox
+
+    async with tenant_session(None) as session:
+        run = await session.run_sync(demo_run.queue_next)
+    if run is None:
+        raise InvalidTransition(
+            "Every tracked law section already has a draft. Decide the drafts in the inbox."
+        )
+    await asyncio.to_thread(enqueue_outbox, run.outbox_id)
+    return DemoRunOut(document=run.document, citation=run.citation, title=run.title, section_ref=run.section_ref,
+                      remaining=run.remaining)  # fmt: skip
 
 
 @router.get("/documents", response_model=list[DocumentOut], responses=ERR)

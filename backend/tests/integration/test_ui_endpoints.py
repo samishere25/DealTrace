@@ -385,6 +385,17 @@ def test_customer_link_shows_plain_terms_and_can_be_revoked(api: TestClient, pri
     assert gone.status_code == 404 and "expired or was turned off" in gone.text
     assert api.get("/api/v1/public/customer-links/" + "x" * 32).status_code == 404
 
+    # The web app sends its own network address, so the QR keeps working when the laptop's Wi-Fi address changes.
+    lan = api.post(
+        "/api/v1/deals/DT-10482/customer-links", headers=priya, json={"base_url": "http://192.168.1.17:5173"}
+    )
+    assert lan.status_code == 201, lan.text
+    assert lan.json()["url"].startswith("http://192.168.1.17:5173/t/") and "<svg" in lan.json()["qr_svg_es"]
+    bad = api.post(
+        "/api/v1/deals/DT-10482/customer-links", headers=priya, json={"base_url": "javascript:alert(1)"}
+    )
+    assert bad.status_code == 422
+
 
 def _ev_deal(api: TestClient, headers: dict[str, str], number: str) -> None:
     """The hero deal up to its terms, as an electric vehicle with no add-ons yet (the guardrail demo's starting point)."""
@@ -492,3 +503,17 @@ def test_one_click_demo_sign_in(api: TestClient) -> None:
         assert refused.status_code == 404
     finally:
         del api.app.dependency_overrides[get_settings]  # type: ignore[attr-defined]
+
+
+def test_run_regwatch_queues_the_next_undrafted_section(api: TestClient, priya: dict[str, str]) -> None:
+    before = api.get("/api/v1/regwatch/demo-run", headers=priya)
+    assert before.status_code == 200, before.text
+    left = before.json()["remaining"]
+    run = api.post("/api/v1/regwatch/demo-run", headers=priya)
+    if left == 0:
+        assert run.status_code == 409
+        return
+    assert run.status_code == 202, run.text
+    assert run.json()["section_ref"].startswith("§") and run.json()["remaining"] == left - 1
+    last = api.get("/api/v1/regwatch/demo-run", headers=priya).json()["last"]
+    assert last["section_ref"] == run.json()["section_ref"] and last["state"] in ("drafting", "failed")

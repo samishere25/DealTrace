@@ -86,8 +86,8 @@ def token_sha(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def link_url(token: str) -> str:
-    return f"{get_settings().public_base_url.rstrip('/')}/t/{token}"
+def link_url(token: str, base_url: str | None = None) -> str:
+    return f"{(base_url or get_settings().public_base_url).rstrip('/')}/t/{token}"
 
 
 def qr_svg(text: str, size: int = 220) -> str:

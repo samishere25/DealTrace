@@ -104,6 +104,34 @@ class WatchlistPatch(BaseModel):
     status: Literal["acknowledged", "dismissed", "promoted"]
 
 
+class DemoRunOut(BaseModel):
+    """One law section queued for drafting from the Regulatory inbox's demo button."""
+
+    document: str = Field(description="External id, e.g. CIV-2982.12")
+    citation: str | None
+    title: str
+    section_ref: str
+    remaining: int = Field(description="Undrafted demo sections left after this one")
+
+
+class DemoRunLast(BaseModel):
+    section_ref: str
+    document: str
+    queued_at: datetime
+    state: Literal["drafting", "waiting", "closed", "decided", "failed"]
+    version_id: str | None = None
+    rule_key: str | None = None
+    rule_title: str | None = None
+    reason: str | None = Field(
+        default=None, description="Why the checks closed it, e.g. auto:needs_new_check"
+    )
+
+
+class DemoRunStatus(BaseModel):
+    remaining: int
+    last: DemoRunLast | None = None
+
+
 class PollQueued(BaseModel):
     source: str
     task_id: str

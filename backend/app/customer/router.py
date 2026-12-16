@@ -8,7 +8,7 @@ from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Path, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -41,7 +41,16 @@ class CustomerLinkOut(BaseModel):
 
 class NewCustomerLink(CustomerLinkOut):
     url: str
-    qr_svg: str
+    qr_svg: str = Field(description="QR code of url (the page opens in the phone's language)")
+    qr_svg_es: str = Field(description="QR code of url with ?lang=es (the page opens in Spanish)")
+
+
+class NewCustomerLinkIn(BaseModel):
+    # Where a phone reaches the web app, e.g. http://192.168.1.17:5173. The web app sends its own network address so
+    # the QR code keeps working when the laptop's Wi-Fi address changes; without it, PUBLIC_BASE_URL is used.
+    base_url: str | None = Field(
+        default=None, max_length=200, pattern=r"^https?://[A-Za-z0-9.\-]+(:[0-9]{1,5})?/?$"
+    )
 
 
 class PublicAddOn(BaseModel):
@@ -112,7 +121,9 @@ async def _outs(db: Any, deal_number: str, links: list[CustomerLink]) -> list[Cu
 @router.post(
     "/deals/{deal_id}/customer-links", response_model=NewCustomerLink, status_code=201, responses=RESP
 )
-async def create_link(deal_id: str, user: Reader, db: TenantDb) -> NewCustomerLink:
+async def create_link(
+    deal_id: str, user: Reader, db: TenantDb, body: NewCustomerLinkIn | None = None
+) -> NewCustomerLink:
     """A new random link (30 days). The token appears only in this answer, inside the URL and the QR code."""
     _, deal = await visible_deal(db, user, deal_id)
     _can_share(user, deal)
@@ -123,8 +134,9 @@ async def create_link(deal_id: str, user: Reader, db: TenantDb) -> NewCustomerLi
 
     await db.run_sync(run)
     base = (await _outs(db, deal.deal_number, [out["link"]]))[0]
-    url = service.link_url(out["token"])
-    return NewCustomerLink(**base.model_dump(), url=url, qr_svg=service.qr_svg(url))
+    url = service.link_url(out["token"], body.base_url if body else None)
+    return NewCustomerLink(**base.model_dump(), url=url, qr_svg=service.qr_svg(url),
+                           qr_svg_es=service.qr_svg(f"{url}?lang=es"))  # fmt: skip
 
 
 @router.get("/deals/{deal_id}/customer-links", response_model=list[CustomerLinkOut], responses=RESP)

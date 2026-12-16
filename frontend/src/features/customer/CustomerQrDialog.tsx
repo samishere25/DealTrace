@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Copy, ExternalLink, LoaderCircle, MessageCircle, MessageSquareText, QrCode, Ban } from 'lucide-react'
+import { Copy, LoaderCircle, Laptop, MessageCircle, MessageSquareText, QrCode, Ban } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { LANGS, linkWithLang, smsHref, whatsAppHref, type Lang } from '@/features/customer/i18n'
+import { onThisComputer, phoneBaseUrl } from '@/features/customer/links'
 import { api } from '@/lib/api'
 import { formatDate, formatDateTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -48,7 +49,7 @@ export function CustomerQrDialog({ dealId, open, onOpenChange }: Props) {
   const canShare = useCan('add_finding_notes')
   const links = useQuery({ queryKey: ['customer-links', dealId], queryFn: () => api.listCustomerLinks(dealId), enabled: open })
   const create = useMutation({
-    mutationFn: () => api.createCustomerLink(dealId),
+    mutationFn: () => api.createCustomerLink(dealId, phoneBaseUrl(window.location, import.meta.env.VITE_LAN_IP)),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['customer-links', dealId] })
       toast.success('Customer link created. It works for 30 days unless you turn it off.')
@@ -65,7 +66,7 @@ export function CustomerQrDialog({ dealId, open, onOpenChange }: Props) {
   })
 
   const fresh: G.NewCustomerLink | undefined = create.data
-  // The language the customer reads; the QR page follows the phone's own language, the sent link carries this one.
+  // The language the customer reads: the QR code, the sent link and the laptop view all carry it.
   const [lang, setLang] = useState<Lang>('en')
   const shared = fresh ? linkWithLang(fresh.url, lang) : ''
   return (
@@ -90,7 +91,7 @@ export function CustomerQrDialog({ dealId, open, onOpenChange }: Props) {
 
         {fresh ? (
           <div className="flex flex-col items-center gap-3 rounded-md border bg-surface p-4">
-            <img src={qrDataUrl(fresh.qr_svg)} alt={`QR code for the customer page of ${dealId}`} className="size-48 rounded bg-white p-2" />
+            <img src={qrDataUrl(lang === 'es' ? fresh.qr_svg_es : fresh.qr_svg)} alt={`QR code for the customer page of ${dealId}`} className="size-48 rounded bg-white p-2" />
             <div role="group" aria-label="Customer's language" className="flex items-center gap-2 text-xs">
               <span className="text-text-muted">Customer's language</span>
               <div className="flex rounded-md border bg-card p-0.5">
@@ -129,16 +130,16 @@ export function CustomerQrDialog({ dealId, open, onOpenChange }: Props) {
                 </a>
               </Button>
               <Button variant="secondary" size="sm" asChild>
-                <a href={shared} target="_blank" rel="noreferrer">
-                  <ExternalLink />
-                  Open page
+                <a href={onThisComputer(shared, window.location.origin)} target="_blank" rel="noreferrer">
+                  <Laptop />
+                  Open on this laptop
                 </a>
               </Button>
             </div>
             <p className="text-center text-xs leading-4 text-text-muted">
-              Expires {formatDate(fresh.expires_at)}. The link is shown only now; DealTrace keeps only its hash. The QR page opens in the phone's language;
-              Text it and WhatsApp open the sender's own apps with the message filled in, in the language chosen above. For a phone on the same Wi-Fi,
-              PUBLIC_BASE_URL in backend/.env must be this computer's network address.
+              Expires {formatDate(fresh.expires_at)}. The link is shown only now; DealTrace keeps only its hash. The QR code, Text it, WhatsApp and
+              the laptop view carry the language chosen above (English follows the phone's language); the customer can switch on the page. The phone must be on the same Wi-Fi as
+              this computer.
             </p>
           </div>
         ) : (

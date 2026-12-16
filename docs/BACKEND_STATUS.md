@@ -115,7 +115,13 @@ is the gate working: a reviewer fixes the card or its tests before review.
   each role may do; a click signs in without a password (POST /auth/demo-login, audited as USER_LOGIN with method
   demo_one_click). Only those five addresses, and only while DEMO_QUICK_LOGIN is true; set it false on any deployment
   others can reach.
-- Checks (2026-12-16): backend 561 passed (ruff, mypy, unit and integration), frontend 184 passed plus build; the audit log and all
+- Customer QR (2026-12-16): the web app sends its own Wi-Fi address when it creates a link (vite.config.ts finds it
+  when the dev server runs with --host), so the QR keeps working when the router hands out a new address; the QR
+  follows the chosen language (qr_svg_es), and "Open on this laptop" opens the same page locally.
+- Run RegWatch (2026-12-16): a button in the Regulatory inbox (POST /regwatch/demo-run) sends the next tracked law
+  section with no AI draft (app/regwatch/demo_run.py) through the real drafting pipeline; the card under the header
+  shows each step and the outcome (waiting for a reviewer, or closed by the checks with the reason).
+- Checks (2026-12-16): backend 562 passed (ruff, mypy, unit and integration), frontend 188 passed plus build; the audit log and all
   2,050 deal chains verify; the tamper demo breaks seq 5 and restores it.
 
 Open:
